@@ -1,6 +1,7 @@
 from functools import lru_cache
 from pathlib import Path
 
+from pydantic import SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 ENV_FILE = Path(__file__).resolve().parents[3] / "env" / ".env"
@@ -12,14 +13,20 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=ENV_FILE, extra="ignore")
 
     database_url: str = "postgresql+psycopg://helix:helix@localhost:5432/helix"
+    database_url_direct: str = ""  # migrations only; empty = use database_url
+    session_secret: SecretStr = SecretStr("dev-only-session-secret-change-me")
     app_origin: str = "http://localhost:3000"
     allowed_origins: str = ""
     cookie_secure: bool = False
     log_level: str = "INFO"
+    api_docs: bool = False  # Swagger UI at /api/docs; development only
+    sentry_dsn: SecretStr | None = None
 
     llm_provider: str = "fake"
     llm_model: str = ""
     llm_fallback_models: str = ""
+    groq_api_key: SecretStr | None = None
+    ollama_base_url: str = "http://localhost:11434"
 
     embedding_model: str = "BAAI/bge-small-en-v1.5"
     embedding_dim: int = 384

@@ -25,6 +25,31 @@ async def test_unhandled_error_is_problem_without_details(app_with_boom: AsyncCl
     assert "secret-internal" not in r.text
 
 
+async def test_unhandled_error_never_logs_exception_text(
+    boom_client_raising: AsyncClient, caplog: pytest.LogCaptureFixture
+) -> None:
+    caplog.set_level(logging.DEBUG)
+    r = await boom_client_raising.get("/boom")
+    assert r.status_code == 500
+    assert r.json()["code"] == "internal_error"
+    assert r.json()["request_id"] == r.headers["x-request-id"]
+    assert "secret-internal" not in caplog.text
+    assert "RuntimeError" in caplog.text
+
+
+async def test_405_keeps_allow_header(client: AsyncClient) -> None:
+    r = await client.post("/api/v1/health")
+    assert r.status_code == 405
+    assert "GET" in r.headers["allow"]
+
+
+async def test_http_exception_headers_preserved(boom_client_raising: AsyncClient) -> None:
+    r = await boom_client_raising.get("/limited")
+    assert r.status_code == 429
+    assert r.headers["retry-after"] == "30"
+    assert r.json()["code"] == "rate_limited"
+
+
 async def test_access_log_is_json_line(
     client: AsyncClient, caplog: pytest.LogCaptureFixture
 ) -> None:
