@@ -47,7 +47,7 @@ async def upload(ctx: AdminUser, request: Request, db: Db) -> DocumentOut:
             raise ApiError(422, "validation_error", "Attach the document as the `file` field.")
         data = await file.read(cap + 1)
         name = file.filename or "document"
-    doc = await service.upload(db, ctx, name, data, settings)
+    doc = await service.upload(db, ctx.org_id, ctx.user_id, name, data, settings)
     return DocumentOut.model_validate(doc, from_attributes=True)
 
 

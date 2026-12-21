@@ -1,0 +1,25 @@
+Bricklore Supply Co. (demo) | Safety and Handling
+Synthetic demo document. Bricklore Supply Co. (demo) is a fictional company created for the HELIX AI portfolio project. Nothing here describes a real business.
+
+Safety and Handling Guide.
+
+1. Wet cement
+Wet cement and mortar are strongly alkaline and can cause chemical burns. Wear waterproof gloves, long sleeves and eye protection. If wet cement gets on the skin, wash it off with plenty of clean water at once. If it gets in the eyes, rinse for at least 15 minutes and get medical help.
+
+2. Manual handling
+A 25 kg bag should be lifted by one person only with good technique, keeping the load close to the body. Bags heavier than 25 kg and long lengths of timber should be carried by two people or moved with a sack truck.
+
+3. Cutting tiles, blocks and paving
+Cutting concrete, stone and ceramic products creates fine silica dust. Use a cutter with water suppression or dust extraction, and wear an FFP3 mask.
+Page 1 of 2
+---page---
+Bricklore Supply Co. (demo) | Safety and Handling
+4. Safety data sheets
+Safety data sheets for cement, adhesives, sealants and treated timber are available at every trade counter and can be emailed on request. Support agents should send the safety data sheet whenever a customer asks about hazards or first aid.
+
+5. Storing materials on site
+Stack bagged products no more than 10 bags high on a pallet. Keep walkways clear and store sheet materials flat. Do not lean pallets of blocks against walls.
+
+6. Reporting an incident
+Any injury involving a Bricklore product or delivery must be reported to the branch manager the same day, and the support agent must open a support ticket with priority URGENT.
+Page 2 of 2

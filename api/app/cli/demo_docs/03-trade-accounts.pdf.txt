@@ -1,0 +1,25 @@
+Bricklore Supply Co. (demo) | Trade Accounts
+Synthetic demo document. Bricklore Supply Co. (demo) is a fictional company created for the HELIX AI portfolio project. Nothing here describes a real business.
+
+Trade Account Terms, version 2.1.
+
+1. Who can open a trade account
+Builders, contractors, installers and other businesses that buy building materials regularly can apply for a trade account. Applicants need a registered business address, a VAT number and two trade references.
+
+2. Credit terms
+Approved accounts receive credit terms of 30 days from the end of the month in which the invoice was issued. The opening credit limit is usually 2,500 euros and is reviewed after 6 months of on-time payment.
+
+3. Trade discount tiers
+Bronze accounts receive 5 percent off list prices. Silver accounts, with more than 20,000 euros of purchases in the last 12 months, receive 8 percent. Gold accounts, above 60,000 euros, receive 12 percent and a named account manager.
+Page 1 of 2
+---page---
+Bricklore Supply Co. (demo) | Trade Accounts
+4. Late payment
+Invoices not paid within terms are charged interest at 1.5 percent per month. An account more than 15 days overdue is put on stop, which means new orders are held until the balance is cleared.
+
+5. Statements and credit notes
+Statements are emailed on the 3rd working day of each month. Returns on a trade account are issued as credit notes on the next statement, not as cash.
+
+6. Account changes
+Changes to authorised buyers, the billing address or the credit limit must be requested in writing by the account owner. Support agents must not change account details by phone; they should open a support ticket with priority LOW and attach the written request.
+Page 2 of 2

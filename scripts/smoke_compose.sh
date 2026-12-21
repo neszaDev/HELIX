@@ -54,6 +54,10 @@ code=$(curl -sS -o /dev/null -w '%{http_code}' -c "$jar" -H 'Content-Type: appli
 [[ "$code" == 200 ]] || fail "demo login returned $code"
 me=$(curl -fsS -b "$jar" http://localhost:3000/api/v1/auth/me) || fail "me failed"
 [[ "$me" == *'Bricklore Supply Co. (demo)'* ]] || fail "me returned: $me"
+docs=$(curl -fsS -b "$jar" 'http://localhost:3000/api/v1/documents?limit=100') || fail "documents failed"
+ready=$(python3 -c 'import json,sys; d=json.load(sys.stdin)["items"]; print(sum(x["status"]=="READY" for x in d), len(d))' <<<"$docs")
+[[ "$ready" == "8 8" ]] || fail "demo documents READY/total: $ready"
+check "8 seeded demo documents READY"
 csrf=$(awk '$6 == "helix_csrf" {print $7}' "$jar")
 code=$(curl -sS -o /dev/null -w '%{http_code}' -b "$jar" -X POST -H "X-CSRF-Token: $csrf" \
   http://localhost:3000/api/v1/auth/logout)

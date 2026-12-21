@@ -2,18 +2,26 @@
 
 import asyncio
 import secrets
+import time
+from collections.abc import Iterator
+from pathlib import Path
 from typing import NamedTuple
 
 from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.cli.pdf import text_pdf
 from app.core.config import get_settings
 from app.core.security import hash_password_async
 from app.infrastructure.db import make_engine, make_sessionmaker
 from app.modules.auth.models import Organization, User
+from app.modules.documents import service as documents
+from app.modules.documents.models import Document
 
 DEMO_ORG_NAME = "Bricklore Supply Co. (demo)"
 DEMO_DOMAIN = "bricklore.example"  # reserved: registration refuses it
+DEMO_DOCS_DIR = Path(__file__).parent / "demo_docs"
+PAGE_BREAK = "\n---page---\n"
 DEMO_AGENT_EMAIL = "demo-agent@bricklore.example"
 DEMO_ADMIN_EMAIL = "demo-admin@bricklore.example"
 
@@ -60,6 +68,36 @@ async def seed_demo(db: AsyncSession) -> DemoOrg:
     return DemoOrg(org, users[DEMO_AGENT_EMAIL], users[DEMO_ADMIN_EMAIL])
 
 
+def demo_document_files() -> Iterator[tuple[str, bytes]]:
+    """(filename, bytes) per authored document; `*.pdf.txt` sources are rendered to PDF."""
+    for path in sorted(DEMO_DOCS_DIR.glob("*.txt")):
+        source = path.read_text()
+        if path.name.endswith(".pdf.txt"):
+            yield path.name.removesuffix(".txt"), text_pdf(source.split(PAGE_BREAK))
+        else:
+            yield path.name, source.encode()
+
+
+async def seed_demo_documents(db: AsyncSession, demo: DemoOrg) -> int:
+    """Upload and ingest each authored document the demo org lacks; returns how many were added."""
+    existing = set(
+        await db.scalars(
+            select(Document.filename).where(
+                Document.organization_id == demo.org.id, Document.is_seeded.is_(True)
+            )
+        )
+    )
+    added = 0
+    for filename, data in demo_document_files():
+        if filename in existing:
+            continue
+        await documents.upload(
+            db, demo.org.id, demo.admin.id, filename, data, get_settings(), seeded=True
+        )
+        added += 1
+    return added
+
+
 async def main() -> None:
     settings = get_settings()
     if not settings.demo_mode:
@@ -68,8 +106,11 @@ async def main() -> None:
     engine = make_engine(settings)
     async with make_sessionmaker(engine)() as db:
         demo = await seed_demo(db)
+        started = time.perf_counter()
+        added = await seed_demo_documents(db, demo)
     await engine.dispose()
-    print(f"demo org ready: {demo.org.id}")
+    elapsed = time.perf_counter() - started
+    print(f"demo org ready: {demo.org.id}; {added} documents ingested in {elapsed:.1f}s")
 
 
 if __name__ == "__main__":
