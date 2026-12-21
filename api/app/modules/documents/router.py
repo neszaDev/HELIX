@@ -36,6 +36,9 @@ def _too_large(max_mb: int) -> ApiError:
 @router.post("", status_code=201, openapi_extra=_UPLOAD_SCHEMA)
 async def upload(ctx: AdminUser, request: Request, db: Db) -> DocumentOut:
     # The form is parsed here, after auth and CSRF, never for anonymous callers.
+    if ctx.is_demo:
+        # The demo org is shared by every visitor, so its knowledge base stays read-only.
+        raise ApiError(403, "demo_restricted", "The demo knowledge base is read-only.")
     settings = request.app.state.settings
     cap = settings.max_upload_mb * 1024 * 1024
     declared = request.headers.get("content-length", "")

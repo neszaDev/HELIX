@@ -77,7 +77,7 @@ Deviation from HelixAI.md: there is no `/auth/refresh`. Server-side sessions sli
 ### Documents
 | Method | Path | Notes |
 |---|---|---|
-| POST | `/documents` | **admin**. `multipart/form-data` field `file`. Stores the file, then ingests inside the request (ADR-0008) → 201 `{id, code, filename, status:"READY"\|"FAILED", chunk_count, error_message}`. While it runs, other viewers see PROCESSING. 409 when the same checksum already exists in the org |
+| POST | `/documents` | **admin**. `multipart/form-data` field `file`. Stores the file, then ingests inside the request (ADR-0008) → 201 `{id, code, filename, status:"READY"\|"FAILED", chunk_count, error_message}`. While it runs, other viewers see PROCESSING. 409 when the same checksum already exists in the org. Demo users get 403 `demo_restricted`: the shared demo knowledge base is read-only |
 | GET | `/documents` | `?status=&q=&cursor=&limit=` → items `{id, code, filename, mime_type, size_bytes, status, page_count, chunk_count, error_message, created_at}` |
 | GET | `/documents/{id}` | The above plus `created_by`, `attempts` |
 | GET | `/documents/{id}/chunks` | `?page=` → `[{id, chunk_index, page_number, content, token_count}]` (powers `/knowledge/[id]` and the citation viewer) |

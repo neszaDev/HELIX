@@ -5,7 +5,10 @@ from httpx import AsyncClient
 from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.cli.seed import seed_demo
+from app.core.config import get_settings
 from app.modules.auth.models import User
+from app.modules.documents import service as documents
 from app.modules.documents.models import Document, DocumentChunk, DocumentFile
 from tests.conftest import make_member, signed_in
 from tests.pdfgen import make_pdf
@@ -71,15 +74,19 @@ async def test_delete_removes_chunks(admin: AsyncClient, db: AsyncSession) -> No
 
 
 async def test_demo_seeded_doc_delete_forbidden(client: AsyncClient, db: AsyncSession) -> None:
+    demo = await seed_demo(db)
+    settings = get_settings()
+    seeded = await documents.upload(
+        db, demo.org.id, demo.admin.id, "seeded.txt", b"Seeded policy.", settings, seeded=True
+    )
+    other = await documents.upload(
+        db, demo.org.id, demo.admin.id, "other.txt", b"Not seeded.", settings
+    )
     await client.post("/api/v1/auth/demo", json={"role": "ADMIN"})
     client.headers["X-CSRF-Token"] = client.cookies["helix_csrf"]
-    seeded = (await upload(client, "seeded.txt", b"Seeded policy.", "text/plain")).json()
-    mine = (await upload(client, "mine.txt", b"Visitor upload.", "text/plain")).json()
-    await db.execute(update(Document).where(Document.id == seeded["id"]).values(is_seeded=True))
-    await db.commit()
-    r = await client.delete(f"{DOCS}/{seeded['id']}")
+    r = await client.delete(f"{DOCS}/{seeded.id}")
     assert r.status_code == 403 and r.json()["code"] == "demo_restricted"
-    assert (await client.delete(f"{DOCS}/{mine['id']}")).status_code == 204
+    assert (await client.delete(f"{DOCS}/{other.id}")).status_code == 204
 
 
 async def test_employee_cannot_delete_or_retry_403(
@@ -100,3 +107,15 @@ async def test_employee_cannot_delete_or_retry_403(
         await client.post(f"{DOCS}/{doc['id']}/retry"),
     ):
         assert r.status_code == 403 and r.json()["code"] == "forbidden"
+
+
+@pytest.mark.parametrize("role", ["ADMIN", "EMPLOYEE"])
+async def test_demo_user_cannot_upload_403(
+    client: AsyncClient, db: AsyncSession, role: str
+) -> None:
+    await client.post("/api/v1/auth/demo", json={"role": role})
+    client.headers["X-CSRF-Token"] = client.cookies["helix_csrf"]
+    r = await upload(client, "visitor.txt", b"Visitor content.", "text/plain")
+    assert r.status_code == 403
+    assert r.json()["code"] == ("demo_restricted" if role == "ADMIN" else "forbidden")
+    assert await _count(db, Document) == 0
