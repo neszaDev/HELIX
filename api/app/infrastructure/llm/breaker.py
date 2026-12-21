@@ -1,0 +1,54 @@
+"""Circuit breaker per (provider, model), in Postgres so every instance sees it."""
+
+from datetime import UTC, datetime, timedelta
+from typing import TYPE_CHECKING
+
+from sqlalchemy import DateTime, String, select
+from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import Mapped, mapped_column
+
+from app.infrastructure.db import Base
+
+if TYPE_CHECKING:
+    from app.infrastructure.llm.factory import ModelSlot
+
+
+class LlmBreaker(Base):
+    __tablename__ = "llm_breakers"
+    provider: Mapped[str] = mapped_column(String(50), primary_key=True)
+    model: Mapped[str] = mapped_column(String(100), primary_key=True)
+    open_until: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    reason: Mapped[str] = mapped_column(String(50))
+
+
+def open_until(retry_after: str | None, now: datetime | None = None) -> datetime:
+    """Retry-After seconds when given, else the next UTC midnight (daily free quotas reset)."""
+    now = now or datetime.now(UTC)
+    if retry_after and retry_after.strip().isdigit():
+        return now + timedelta(seconds=int(retry_after))
+    tomorrow = (now + timedelta(days=1)).date()
+    return datetime(tomorrow.year, tomorrow.month, tomorrow.day, tzinfo=UTC)
+
+
+async def closed_slots(db: AsyncSession, slots: "list[ModelSlot]") -> "list[ModelSlot]":
+    rows = await db.execute(
+        select(LlmBreaker.provider, LlmBreaker.model).where(
+            LlmBreaker.open_until > datetime.now(UTC)
+        )
+    )
+    tripped = {(p, m) for p, m in rows}
+    return [s for s in slots if (s.provider, s.model) not in tripped]
+
+
+async def trip(db: AsyncSession, slot: "ModelSlot", until: datetime, reason: str) -> None:
+    stmt = insert(LlmBreaker).values(
+        provider=slot.provider, model=slot.model, open_until=until, reason=reason
+    )
+    await db.execute(
+        stmt.on_conflict_do_update(
+            index_elements=["provider", "model"],
+            set_={"open_until": stmt.excluded.open_until, "reason": stmt.excluded.reason},
+        )
+    )
+    await db.commit()

@@ -1,0 +1,136 @@
+"""Every agent model call: breaker and global-cap checks, 429 rotation, and an llm_calls row.
+
+The llm_calls row holds provider, model, tokens, latency and status only, never content.
+"""
+
+import logging
+import time
+import uuid
+from collections.abc import Awaitable, Callable, Sequence
+from datetime import timedelta
+from typing import Any
+
+from fastapi import HTTPException
+from langchain_core.messages import AIMessage, AIMessageChunk, BaseMessage, message_chunk_to_message
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+
+from app.core.config import Settings
+from app.core.ratelimit import hit
+from app.infrastructure.llm.breaker import closed_slots, open_until, trip
+from app.infrastructure.llm.factory import ModelSlot
+from app.modules.agent.models import LlmCall
+from app.modules.tools.base import Tool
+
+log = logging.getLogger("helix.llm")
+OnToken = Callable[[str], Awaitable[None]]
+
+
+class QuotaExceeded(Exception):
+    """Every configured free model is rate limited, or the global daily cap is spent."""
+
+
+def _status_429(exc: BaseException) -> str | None:
+    """Retry-After ('' when absent) for a rate-limit error, else None."""
+    if getattr(exc, "status_code", None) != 429:
+        return None
+    headers = getattr(getattr(exc, "response", None), "headers", None) or {}
+    return str(headers.get("retry-after", ""))
+
+
+def tool_schemas(tools: Sequence[Tool]) -> list[dict[str, Any]]:
+    return [
+        {
+            "type": "function",
+            "function": {
+                "name": t.name,
+                "description": t.description,
+                "parameters": t.args_model.model_json_schema(),
+            },
+        }
+        for t in tools
+    ]
+
+
+async def any_slot_available(db: AsyncSession, slots: list[ModelSlot]) -> bool:
+    return bool(await closed_slots(db, slots))
+
+
+class GuardedModel:
+    def __init__(
+        self,
+        slots: list[ModelSlot],
+        sessionmaker: async_sessionmaker[AsyncSession],
+        org_id: uuid.UUID,
+        run_id: uuid.UUID | None,
+        settings: Settings,
+        request_id: str = "",
+    ) -> None:
+        self.slots, self.maker, self.org_id, self.run_id = slots, sessionmaker, org_id, run_id
+        self.settings, self.request_id = settings, request_id
+
+    async def _record(self, slot: ModelSlot, started: float, status: str, **extra: Any) -> None:
+        async with self.maker() as db:
+            db.add(
+                LlmCall(
+                    organization_id=self.org_id,
+                    agent_run_id=self.run_id,
+                    request_id=self.request_id[:40],
+                    purpose="agent",
+                    provider=slot.provider,
+                    model=slot.model,
+                    latency_ms=round((time.perf_counter() - started) * 1000),
+                    status=status,
+                    **extra,
+                )
+            )
+            await db.commit()
+
+    async def _count_global(self) -> None:
+        async with self.maker() as db:
+            try:
+                await hit(
+                    db, "global:llm:day", timedelta(days=1), self.settings.global_llm_calls_per_day
+                )
+            except HTTPException as exc:
+                if exc.status_code == 429:
+                    raise QuotaExceeded("global daily LLM call cap reached") from None
+                raise
+
+    async def call(
+        self, messages: list[BaseMessage], tools: Sequence[Tool], on_token: OnToken
+    ) -> tuple[AIMessage, ModelSlot]:
+        async with self.maker() as db:
+            available = await closed_slots(db, self.slots)
+        schemas = tool_schemas(tools)
+        for slot in available:
+            await self._count_global()
+            started = time.perf_counter()
+            acc: AIMessageChunk | None = None
+            try:
+                async for chunk in slot.chat.bind_tools(schemas).astream(messages):
+                    assert isinstance(chunk, AIMessageChunk)
+                    if isinstance(chunk.content, str) and chunk.content:
+                        await on_token(chunk.content)
+                    acc = chunk if acc is None else acc + chunk
+            except Exception as exc:
+                retry_after = _status_429(exc)
+                if retry_after is None or acc is not None:
+                    await self._record(slot, started, "ERROR", error_code=type(exc).__name__[:50])
+                    raise
+                async with self.maker() as db:
+                    await trip(db, slot, open_until(retry_after), "rate_limited")
+                await self._record(slot, started, "QUOTA", error_code="rate_limited")
+                log.warning("llm rate limited provider=%s model=%s", slot.provider, slot.model)
+                continue
+            message = message_chunk_to_message(acc or AIMessageChunk(content=""))
+            assert isinstance(message, AIMessage)
+            usage = message.usage_metadata
+            await self._record(
+                slot,
+                started,
+                "OK",
+                input_tokens=usage["input_tokens"] if usage else 0,
+                output_tokens=usage["output_tokens"] if usage else 0,
+            )
+            return message, slot
+        raise QuotaExceeded("every configured model is rate limited")

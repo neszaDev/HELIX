@@ -38,11 +38,13 @@ class Settings(BaseSettings):
     similarity_threshold: float = 0.60
 
     agent_max_iterations: int = 6
+    llm_max_output_tokens: int = 1024
     agent_max_tokens_per_run: int = 12000
     tool_timeout_s: int = 10
     run_timeout_s: int = 120
 
     quota_runs_per_day: int = 50
+    demo_quota_runs_per_day: int = 20
     global_llm_calls_per_day: int = 10000
     max_upload_mb: int = 4
     max_pdf_pages: int = 200

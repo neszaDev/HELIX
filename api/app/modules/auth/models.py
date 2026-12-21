@@ -27,6 +27,7 @@ class Organization(Base):
     last_doc_number: Mapped[int] = mapped_column(
         Integer, server_default="0"
     )  # DOC-nn, never reused
+    last_run_number: Mapped[int] = mapped_column(Integer, server_default="0")  # RUN-nnnn
     created_at: Mapped[datetime] = created_at()
 
 
