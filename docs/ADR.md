@@ -35,7 +35,7 @@ Format: context → decision → consequences. Status is Accepted unless noted.
 ## ADR-0008 Files in Postgres, ingestion in the request, 4 MB upload cap
 **Context.** Vercel caps function request bodies at 4.5 MB, and functions may freeze after responding.
 **Decision.** Store the original bytes in `document_files`, run ingestion synchronously in the upload or retry request, and cap uploads at 4 MB. No Blob, R2 or queue.
-**Consequences.** One provider fewer and one code path everywhere. Larger files and true background jobs are future work. Moving to Vercel Blob client uploads needs one new storage backend.
+**Consequences.** One provider fewer and one code path everywhere. Ingestion must finish inside the request: it is capped at 2 M characters and 600 chunks per document (about 60 s of embedding), and the Next.js rewrite proxy timeout is raised to 120 s. Larger files and true background jobs are future work. Moving to Vercel Blob client uploads needs one new storage backend.
 
 ## ADR-0009 Free LLM via Groq; at the quota limit, cap and replay
 **Context.** The verified free limits are about 100 requests/day per model (UNVERIFIED by plan; check in the Groq console), roughly 100–150 agent turns/day. Gemini's free tier trains on inputs and is not allowed for EEA/UK users.

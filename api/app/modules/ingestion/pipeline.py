@@ -18,6 +18,11 @@ log = logging.getLogger("helix.ingestion")
 NO_TEXT_PDF = "No extractable text (scanned PDF?)"
 NO_TEXT = "The document has no text."
 GENERIC_FAILURE = "Ingestion failed. Retry the document."
+# Keeps ingestion inside the 120 s proxy budget (embedding runs at roughly 10 chunks/s).
+MAX_CHUNKS = 600
+TOO_MANY_CHUNKS = (
+    f"This document is too long to index (over {MAX_CHUNKS} passages). Split it into smaller files."
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -31,6 +36,11 @@ def _prepare(data: bytes, mime: str, size: int, overlap: int) -> list[Chunk]:
     chunks = chunk(normalize(extract(data, mime)), size, overlap)
     if not chunks:
         raise ExtractError(NO_TEXT_PDF if mime == "application/pdf" else NO_TEXT)
+    if len(chunks) > MAX_CHUNKS:
+        raise ExtractError(
+            f"This document is too long to index (over {MAX_CHUNKS} passages). "
+            "Split it into smaller files."
+        )
     return chunks
 
 
@@ -46,6 +56,7 @@ async def ingest(db: AsyncSession, org_id: uuid.UUID, doc_id: uuid.UUID) -> Inge
     await db.commit()
     try:
         data = await get_file(db, doc.id)
+        await db.commit()  # release the connection while CPU-bound work runs
         chunks = await run_in_threadpool(
             _prepare, data, doc.mime_type, settings.chunk_tokens, settings.chunk_overlap
         )

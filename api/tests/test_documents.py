@@ -1,15 +1,16 @@
 import asyncio
 import logging
+from collections.abc import Callable
 
 import pytest
 from httpx import AsyncClient, Response
-from sqlalchemy import func, select
+from sqlalchemy import create_engine, func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.auth.models import User
 from app.modules.documents.models import DocumentChunk
 from tests.conftest import make_member, signed_in
-from tests.pdfgen import make_pdf
+from tests.pdfgen import cyclic_pdf, make_pdf, no_pages_pdf
 
 pytestmark = pytest.mark.anyio
 DOCS = "/api/v1/documents"
@@ -199,3 +200,56 @@ async def test_cross_org_document_404(client: AsyncClient, org_a: User, org_b: U
         assert r.status_code == 404, path
         assert r.json()["code"] == "not_found"
     assert (await client.get(DOCS)).json()["items"] == []
+
+
+@pytest.mark.parametrize("builder", [cyclic_pdf, no_pages_pdf])
+async def test_upload_rejects_malformed_pdf_400(
+    admin: AsyncClient, builder: Callable[[], bytes]
+) -> None:
+    r = await upload(admin, "broken.pdf", builder())
+    assert r.status_code == 400
+    assert r.json()["code"] == "unsupported_file"
+
+
+async def test_ingest_too_many_chunks_fails_cleanly(
+    admin: AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("app.modules.ingestion.pipeline.MAX_CHUNKS", 2)
+    body = (await upload(admin, "policy.pdf", make_pdf(POLICY))).json()
+    assert body["status"] == "FAILED" and body["chunk_count"] == 0
+    assert "too long" in body["error_message"]
+
+
+async def test_ingest_releases_db_connection_during_cpu_work(
+    admin: AsyncClient, monkeypatch: pytest.MonkeyPatch, migrated_test_db: str
+) -> None:
+    from app.modules.ingestion import pipeline
+
+    seen: list[int] = []
+    original = pipeline._prepare
+
+    def spy(*args: object) -> object:
+        eng = create_engine(migrated_test_db)
+        with eng.connect() as conn:
+            seen.append(
+                conn.execute(
+                    text(
+                        "select count(*) from pg_stat_activity where datname = current_database() "
+                        "and state = 'idle in transaction'"
+                    )
+                ).scalar_one()
+            )
+        eng.dispose()
+        return original(*args)  # type: ignore[arg-type]
+
+    monkeypatch.setattr(pipeline, "_prepare", spy)
+    assert (await upload(admin, "policy.pdf", make_pdf(POLICY))).json()["status"] == "READY"
+    assert seen == [0]
+
+
+async def test_doc_numbers_never_reused(admin: AsyncClient) -> None:
+    first = (await upload(admin, "a.txt", b"First.", "text/plain")).json()
+    second = (await upload(admin, "b.txt", b"Second.", "text/plain")).json()
+    assert (first["code"], second["code"]) == ("DOC-01", "DOC-02")
+    assert (await admin.delete(f"{DOCS}/{second['id']}")).status_code == 204
+    assert (await upload(admin, "c.txt", b"Third.", "text/plain")).json()["code"] == "DOC-03"

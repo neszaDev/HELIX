@@ -4,7 +4,7 @@ import hashlib
 import uuid
 from datetime import UTC, datetime, timedelta
 
-from sqlalchemy import delete, func, select, text, tuple_, update
+from sqlalchemy import delete, select, tuple_, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.concurrency import run_in_threadpool
@@ -12,6 +12,7 @@ from starlette.concurrency import run_in_threadpool
 from app.core.config import Settings
 from app.core.errors import ApiError
 from app.infrastructure.storage import put_file
+from app.modules.auth.models import Organization
 from app.modules.documents.models import Document, DocumentChunk
 from app.modules.documents.validation import validate_upload
 from app.modules.ingestion.pipeline import ingest
@@ -57,21 +58,24 @@ async def upload(
 ) -> Document:
     valid = await run_in_threadpool(validate_upload, filename, data, settings)
     checksum = hashlib.sha256(data).hexdigest()
-    # One upload per org at a time between here and commit: serialises doc_number and duplicates.
-    await db.execute(
-        text("select pg_advisory_xact_lock(hashtext('documents:' || :org))"),
-        {"org": str(org_id)},
+    # Bumping the org's counter row-locks it until commit: one upload per org at a time, so the
+    # duplicate check below is race-free and DOC numbers are never reused, even after deletes.
+    number = await db.scalar(
+        update(Organization)
+        .where(Organization.id == org_id)
+        .values(last_doc_number=Organization.last_doc_number + 1)
+        .returning(Organization.last_doc_number)
     )
     same = select(Document.id).where(
         Document.organization_id == org_id, Document.checksum == checksum
     )
     if await db.scalar(same) is not None:
+        await db.rollback()
         raise ApiError(409, "duplicate_document", DUPLICATE)
-    last = select(func.max(Document.doc_number)).where(Document.organization_id == org_id)
     doc = Document(
         organization_id=org_id,
         created_by=user_id,
-        doc_number=(await db.scalar(last) or 0) + 1,
+        doc_number=number,
         filename=valid.safe_name,
         mime_type=valid.mime,
         size_bytes=len(data),

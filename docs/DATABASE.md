@@ -36,6 +36,7 @@ Every tenant-owned table carries `organization_id`. The column is repeated on ch
 | id | UUID | PK |
 | name | VARCHAR(150) | NOT NULL |
 | is_demo | BOOLEAN | NOT NULL DEFAULT false |
+| last_doc_number | INTEGER | NOT NULL DEFAULT 0 (last `DOC-nn` handed out; never decreases, so codes are not reused after deletes) |
 | created_at | TIMESTAMPTZ | NOT NULL DEFAULT now() |
 
 ### users
@@ -68,6 +69,7 @@ Server-side sessions, used instead of JWT access/refresh tokens (ADR-0003). The 
 | id | UUID | PK |
 | organization_id | UUID | FK, NOT NULL |
 | created_by | UUID | FK → users ON DELETE SET NULL |
+| doc_number | INTEGER | NOT NULL, UNIQUE per org (shown as `DOC-nn`) |
 | filename | TEXT | NOT NULL (original name, display only) |
 | mime_type | VARCHAR(100) | NOT NULL, CHECK IN ('application/pdf','text/plain') |
 | size_bytes | INTEGER | NOT NULL, CHECK > 0 |

@@ -5,6 +5,9 @@ from app.infrastructure.embeddings import count_tokens, token_spans
 from app.modules.ingestion.extract import Page
 
 _SENTENCE_END = re.compile(r"(?<=[.!?])\s+")
+# The tokenizer maps any word over 100 chars to one [UNK]; cap such runs so token counts
+# keep bounding chunk length (base64, hashes, very long URLs).
+_LONG_RUN = re.compile(r"\S{101,}")
 
 
 @dataclass(frozen=True, slots=True)
@@ -22,10 +25,20 @@ def _units(text: str, size: int) -> list[tuple[str, int]]:
         for sentence in _SENTENCE_END.split(para):
             if not sentence.strip():
                 continue
+            sentence = _LONG_RUN.sub(lambda m: m.group()[:100], sentence)
             spans = token_spans(sentence)
-            for i in range(0, len(spans), size):
-                piece = spans[i : i + size]
-                units.append((sentence[piece[0][0] : piece[-1][1]], len(piece)))
+            start = 0
+            while start < len(spans):
+                end = min(start + size, len(spans))
+                while True:
+                    # Re-count: a piece cut mid-word re-tokenises (##c → c) and can grow.
+                    piece = sentence[spans[start][0] : spans[end - 1][1]]
+                    tokens = count_tokens(piece)
+                    if tokens <= size or end - start == 1:
+                        break
+                    end -= 1
+                units.append((piece, tokens))
+                start = end
     return units
 
 

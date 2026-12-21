@@ -45,6 +45,7 @@ Pydantic v2 models with `extra="forbid"` on every request body. Limits are confi
 |---|---|
 | Upload size | `MAX_UPLOAD_MB=4` (Vercel caps function request bodies at 4.5 MB, ADR-0008) |
 | PDF pages | `MAX_PDF_PAGES=200` |
+| Ingested text | 2 000 000 characters and 600 chunks per document; 2 MB of content stream per PDF page. Over the limit → FAILED with a user-safe message. Keeps in-request ingestion inside the 120 s proxy timeout |
 | Message length | 4 000 chars |
 | Docs per org (demo) | 50 |
 | Requests per user per minute | 30 general, 6 chat/agent |

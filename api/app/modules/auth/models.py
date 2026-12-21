@@ -8,6 +8,7 @@ from sqlalchemy import (
     DateTime,
     ForeignKey,
     Index,
+    Integer,
     String,
     Text,
     func,
@@ -23,6 +24,9 @@ class Organization(Base):
     id: Mapped[uuid.UUID] = uuid_pk()
     name: Mapped[str] = mapped_column(String(150))
     is_demo: Mapped[bool] = mapped_column(Boolean, server_default="false")
+    last_doc_number: Mapped[int] = mapped_column(
+        Integer, server_default="0"
+    )  # DOC-nn, never reused
     created_at: Mapped[datetime] = created_at()
 
 
