@@ -1,0 +1,30 @@
+# deps / builds
+node_modules/
+.next/
+out/
+dist/
+build/
+*.tsbuildinfo
+next-env.d.ts
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+api/models/
+coverage/
+playwright-report/
+test-results/
+# env & secrets (examples are committed)
+.env
+.env.*
+env/.env
+env/.env.*
+!env/*.example
+# local tooling
+.DS_Store
+.superpowers/
+.impeccable/review/
+.impeccable/mocks/
+.impeccable/config.local.json
