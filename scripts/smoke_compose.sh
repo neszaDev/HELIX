@@ -75,7 +75,8 @@ csrf=$(awk '$6 == "helix_csrf" {print $7}' "$chat_jar")
 conv=$(curl -fsS -b "$chat_jar" -H "X-CSRF-Token: $csrf" -H 'Content-Type: application/json' \
   -d '{"title":"smoke"}' http://localhost:3000/api/v1/conversations) || fail "create conversation failed"
 conv_id=$(python3 -c 'import json,sys; print(json.load(sys.stdin)["id"])' <<<"$conv")
-stream=$(curl -fsS -N -b "$chat_jar" -H "X-CSRF-Token: $csrf" -H 'Content-Type: application/json' \
+hdrs=$(mktemp)
+stream=$(curl -fsS -N --compressed -D "$hdrs" -b "$chat_jar" -H "X-CSRF-Token: $csrf" -H 'Content-Type: application/json' \
   -d '{"content":"Can a customer return opened boxes of tiles?"}' \
   "http://localhost:3000/api/v1/conversations/$conv_id/messages") || fail "chat stream failed"
 verdict=$(python3 -c '
@@ -87,7 +88,9 @@ done = json.loads(parsed[-1]["data"])
 print(names[0], names[-1], done.get("status"), names.count("citation") > 0)
 ' <<<"$stream")
 [[ "$verdict" == "run done COMPLETED True" ]] || fail "chat stream verdict: $verdict"
-check "agent chat streams run..done COMPLETED with a citation through :3000"
+if grep -qi '^content-encoding' "$hdrs"; then fail "SSE was compressed by the proxy (buffers tokens)"; fi
+rm -f "$hdrs"
+check "agent chat streams run..done COMPLETED with a citation through :3000, uncompressed"
 
 # Demo admin runs the retrieval eval (proves evals/ and the model ship in the image).
 admin_jar=$(mktemp)

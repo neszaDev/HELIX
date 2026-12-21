@@ -3,12 +3,12 @@ import logging
 import uuid
 from collections.abc import AsyncIterator
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from functools import cache
 from typing import Any
 
 from langchain_core.messages import BaseMessage, HumanMessage, SystemMessage
-from sqlalchemy import update
+from sqlalchemy import func, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core.config import Settings
@@ -96,32 +96,52 @@ async def _fail(deps: AgentDeps, code: str) -> None:
 async def run_agent(
     deps: AgentDeps, conversation_id: uuid.UUID, history: list[BaseMessage], text: str
 ) -> AsyncIterator[Event]:
-    """Run the graph for one user message; yields the SSE events in order."""
-    async with deps.sessionmaker() as db:
-        run = await db.get(AgentRun, deps.run_id)
-        org = await db.get(Organization, deps.auth.org_id)
-        assert run is not None and org is not None
-    yield Event(
-        "run", {"run_id": str(run.id), "code": run_code(run.run_number), "status": "RUNNING"}
-    )
-    state: AgentState = {
-        "messages": [SystemMessage(SYSTEM.format(org=org.name)), *history, HumanMessage(text)],
-        "iterations": 0,
-        "input_tokens": 0,
-        "output_tokens": 0,
-        "retrieved": [],
-        "steps": [],
-        "model": "",
-        "stop": None,
-    }
+    """Run the graph for one user message; yields the SSE events in order.
+
+    Every exit marks the run: a timeout, an error or a cancellation (shutdown) ends it FAILED,
+    so no run is left RUNNING.
+    """
     try:
+        async with deps.sessionmaker() as db:
+            run = await db.get(AgentRun, deps.run_id)
+            org = await db.get(Organization, deps.auth.org_id)
+            assert run is not None and org is not None
+        yield Event(
+            "run", {"run_id": str(run.id), "code": run_code(run.run_number), "status": "RUNNING"}
+        )
+        state: AgentState = {
+            "messages": [SystemMessage(SYSTEM.format(org=org.name)), *history, HumanMessage(text)],
+            "iterations": 0,
+            "input_tokens": 0,
+            "output_tokens": 0,
+            "retrieved": [],
+            "steps": [],
+            "model": "",
+            "stop": None,
+        }
         async with asyncio.timeout(deps.settings.run_timeout_s):
             async for chunk in _graph().astream(state, context=deps, stream_mode="custom"):
                 yield Event(chunk["event"], chunk["data"])
     except TimeoutError:
         await _fail(deps, "run_timeout")
         yield Event("error", _problem("run_timeout", "The run took too long and was stopped."))
+    except asyncio.CancelledError:
+        await asyncio.shield(_fail(deps, "interrupted"))
+        raise
     except Exception as exc:
         log.exception("agent run failed run=%s error=%s", deps.run_id, type(exc).__name__)
         await _fail(deps, "internal_error")
         yield Event("error", _problem("internal_error", "The run failed. Try again."))
+
+
+async def reap_stale_runs(db: AsyncSession, settings: Settings) -> int:
+    """RUNNING past RUN_TIMEOUT_S (+60 s margin) means its process died: mark it FAILED."""
+    # The DB clock, like started_at's server default: host and DB clocks can drift apart.
+    cutoff = func.now() - timedelta(seconds=settings.run_timeout_s + 60)
+    result = await db.execute(
+        update(AgentRun)
+        .where(AgentRun.status == "RUNNING", AgentRun.started_at < cutoff)
+        .values(status="FAILED", error_code="interrupted", completed_at=datetime.now(UTC))
+    )
+    await db.commit()
+    return int(result.rowcount)  # type: ignore[attr-defined]

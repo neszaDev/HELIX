@@ -118,6 +118,7 @@ Unique: `(document_id, chunk_index)`.
 | organization_id | UUID | FK, NOT NULL |
 | user_id | UUID | FK → users ON DELETE CASCADE, NOT NULL |
 | title | VARCHAR(200) | |
+| session_id | UUID | FK → sessions ON DELETE SET NULL, indexed (migration 0005). Demo only: every visitor signs in as the same demo user, so a demo chat belongs to the visitor's session and is invisible to other visitors |
 | created_at / updated_at | TIMESTAMPTZ | NOT NULL |
 
 ### messages

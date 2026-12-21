@@ -64,7 +64,9 @@ async def test_sse_event_order(client: AsyncClient, db: AsyncSession, org_a: Use
     r = await ask(client, conv, "Check ORD-1042")
     assert r.status_code == 200
     assert r.headers["content-type"].startswith("text/event-stream")
-    assert r.headers["cache-control"] == "no-cache" and r.headers["x-accel-buffering"] == "no"
+    # no-transform: proxies (Next.js compression) must not gzip-buffer the stream
+    assert r.headers["cache-control"] == "no-cache, no-transform"
+    assert r.headers["x-accel-buffering"] == "no"
     events = parse_sse(r.text)
     ids = [i for i, _, _ in events]
     assert ids == list(range(1, len(ids) + 1))
@@ -238,3 +240,56 @@ async def test_conversation_cross_org_404_and_delete(
     await signed_in(client, org_a)
     assert (await client.delete(f"{API}/conversations/{conv}")).status_code == 204
     assert (await client.get(f"{API}/conversations/{conv}")).status_code == 404
+
+
+async def test_shutdown_cancels_live_runs(
+    client: AsyncClient, db: AsyncSession, org_a: User, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from app.infrastructure.llm.factory import ModelSlot
+    from tests.test_agent import Hangs
+
+    monkeypatch.setattr(conversations, "llm_slots", lambda _: [ModelSlot("fake", "fake", Hangs())])
+    conv = Conversation(organization_id=org_a.organization_id, user_id=org_a.id)
+    db.add(conv)
+    await db.commit()
+    auth = AuthContext(org_a.id, org_a.organization_id, "ADMIN", False, uuid.uuid4())
+    app_state = client._transport.app.state  # type: ignore[attr-defined]
+    task, _ = await conversations.post_message(db, app_state, auth, conv.id, "hi", "r1")
+    await asyncio.sleep(0.5)
+    await conversations.shutdown_runs(grace_s=0.1)
+    assert task.done()
+    run = await db.scalar(select(AgentRun).where(AgentRun.conversation_id == conv.id))
+    assert run is not None
+    await db.refresh(run)
+    assert (run.status, run.error_code) == ("FAILED", "interrupted")
+
+
+async def test_demo_visitors_cannot_see_each_others_chats(
+    client: AsyncClient, db: AsyncSession
+) -> None:
+    from app.cli.seed import seed_demo
+
+    await seed_demo(db)
+
+    async def visitor() -> dict[str, str]:
+        client.cookies.clear()
+        r = await client.post(f"{API}/auth/demo", json={"role": "EMPLOYEE"})
+        assert r.status_code == 200
+        client.headers["X-CSRF-Token"] = client.cookies["helix_csrf"]
+        return dict(client.cookies)
+
+    first = await visitor()
+    conv = await new_conversation(client)
+    run_id = parse_sse((await ask(client, conv, "Check ORD-1042")).text)[0][2]["run_id"]
+    for _ in range(5):  # the visitor spends the whole per-minute chat allowance
+        assert (await ask(client, conv, "Check ORD-1042")).status_code == 200
+
+    second = await visitor()
+    assert second["helix_session"] != first["helix_session"]
+    assert (await client.get(f"{API}/conversations")).json()["items"] == []
+    assert (await client.get(f"{API}/conversations/{conv}")).status_code == 404
+    assert (await client.get(f"{API}/conversations/{conv}/messages")).status_code == 404
+    assert (await client.get(f"{API}/agent/runs")).json()["items"] == []
+    assert (await client.get(f"{API}/agent/runs/{run_id}")).status_code == 404
+    own = await new_conversation(client)  # and the first visitor's limit is not theirs
+    assert (await ask(client, own, "Check ORD-1042")).status_code == 200

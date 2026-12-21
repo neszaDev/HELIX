@@ -10,8 +10,10 @@ from app.core.schema_check import check_embedding_dim
 from app.infrastructure.db import make_engine, make_sessionmaker
 from app.modules import health
 from app.modules.agent.router import router as agent_router
+from app.modules.agent.service import reap_stale_runs
 from app.modules.auth.router import router as auth_router
 from app.modules.conversations.router import router as conversations_router
+from app.modules.conversations.service import shutdown_runs
 from app.modules.documents.router import router as documents_router
 from app.modules.evaluations.router import router as evaluations_router
 
@@ -27,7 +29,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         async with engine.connect() as conn:
             await check_embedding_dim(conn, settings.embedding_dim)
+        async with app.state.sessionmaker() as db:
+            await reap_stale_runs(db, settings)
         yield
+        await shutdown_runs(grace_s=10)
         await engine.dispose()
 
     app = FastAPI(

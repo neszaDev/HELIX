@@ -154,7 +154,7 @@ async def test_token_budget_stops_run(
 ) -> None:
     loop = FakeChatModel(script=[call("lookup_product", {"query": "tile"})])
     s = app_settings.model_copy(
-        update={"agent_max_tokens_per_run": 300, "llm_max_output_tokens": 50}
+        update={"agent_max_tokens_per_run": 1300, "llm_max_output_tokens": 50}
     )
     _, agent_run = await run(db, maker, org_a, s, loop, "find tiles")
     assert (agent_run.status, agent_run.error_code) == ("FAILED", "token_budget")
@@ -271,3 +271,102 @@ async def test_run_timeout_stops_a_hung_model(
     assert time.perf_counter() - started < 5
     assert (agent_run.status, agent_run.error_code) == ("FAILED", "run_timeout")
     assert events[-1].name == "error" and events[-1].data["code"] == "run_timeout"
+
+
+async def test_tool_timeout_inside_a_query_keeps_the_run_going(
+    db: AsyncSession,
+    maker: async_sessionmaker[AsyncSession],
+    org_a: User,
+    app_settings: Settings,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from sqlalchemy import text as sql
+
+    async def slow_query(ctx: Any, args: Any) -> ToolOutcome:
+        await ctx.db.execute(sql("select pg_sleep(5)"))
+        return ToolOutcome({})
+
+    original = REGISTRY["lookup_product"]
+    monkeypatch.setitem(
+        REGISTRY,
+        "lookup_product",
+        Tool(original.name, original.description, original.args_model, "read", slow_query),
+    )
+    script = [call("lookup_product", {"query": "tile"}), AIMessage("The lookup timed out.")]
+    s = app_settings.model_copy(update={"tool_timeout_s": 1})
+    _, agent_run = await run(db, maker, org_a, s, FakeChatModel(script=script), "tiles")
+    rows = await tool_rows(db, agent_run.id)
+    assert [r.status for r in rows] == ["TIMED_OUT"] and agent_run.status == "COMPLETED"
+
+
+async def test_cancelled_run_is_marked_interrupted(
+    db: AsyncSession, maker: async_sessionmaker[AsyncSession], org_a: User, app_settings: Settings
+) -> None:
+    auth = AuthContext(org_a.id, org_a.organization_id, "EMPLOYEE", False, uuid.uuid4())
+    conv = Conversation(organization_id=org_a.organization_id, user_id=org_a.id)
+    db.add(conv)
+    await db.commit()
+    agent_run = await create_run(db, auth, conv.id, "x")
+    guarded = GuardedModel(
+        [ModelSlot("fake", "fake", Hangs())],
+        maker,
+        org_a.organization_id,
+        agent_run.id,
+        app_settings,
+    )
+    deps = AgentDeps(auth, maker, app_settings, agent_run.id, guarded, time.perf_counter())
+
+    async def consume() -> None:
+        async for _ in run_agent(deps, conv.id, [], "x"):
+            pass
+
+    task = asyncio.create_task(consume())
+    await asyncio.sleep(0.5)
+    task.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await task
+    await db.refresh(agent_run)
+    assert (agent_run.status, agent_run.error_code) == ("FAILED", "interrupted")
+
+
+async def test_stale_running_runs_are_reaped(
+    db: AsyncSession, org_a: User, app_settings: Settings
+) -> None:
+    from datetime import timedelta
+
+    from sqlalchemy import func, update
+
+    from app.modules.agent.service import reap_stale_runs
+
+    auth = AuthContext(org_a.id, org_a.organization_id, "EMPLOYEE", False, uuid.uuid4())
+    conv = Conversation(organization_id=org_a.organization_id, user_id=org_a.id)
+    db.add(conv)
+    await db.commit()
+    old = await create_run(db, auth, conv.id, "old")
+    fresh = await create_run(db, auth, conv.id, "fresh")
+    await db.execute(
+        update(AgentRun)
+        .where(AgentRun.id == old.id)
+        .values(started_at=func.now() - timedelta(seconds=app_settings.run_timeout_s + 120))
+    )
+    await db.commit()
+    assert await reap_stale_runs(db, app_settings) == 1
+    await db.refresh(old)
+    await db.refresh(fresh)
+    assert (old.status, old.error_code) == ("FAILED", "interrupted")
+    assert fresh.status == "RUNNING"
+
+
+def test_budget_estimate_counts_tool_schemas_with_margin() -> None:
+    import json
+
+    from langchain_core.messages import HumanMessage
+
+    from app.infrastructure.embeddings import count_tokens
+    from app.infrastructure.llm.guarded import tool_schemas
+    from app.modules.agent.nodes import budget_estimate
+
+    messages = [HumanMessage("Check ORD-1042")]
+    tools = list(REGISTRY.values())
+    bare = count_tokens("Check ORD-1042[]") + count_tokens(json.dumps(tool_schemas(tools)))
+    assert budget_estimate(messages, tools) >= int(bare * 1.15)

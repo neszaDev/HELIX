@@ -25,7 +25,12 @@ def _out(c: Conversation) -> ConversationOut:
 
 @router.post("", status_code=201)
 async def create(body: ConversationIn, ctx: CurrentUser, db: Db) -> ConversationOut:
-    conv = Conversation(organization_id=ctx.org_id, user_id=ctx.user_id, title=body.title)
+    conv = Conversation(
+        organization_id=ctx.org_id,
+        user_id=ctx.user_id,
+        title=body.title,
+        session_id=ctx.session_id if ctx.is_demo else None,
+    )
     db.add(conv)
     await db.commit()
     await db.refresh(conv)

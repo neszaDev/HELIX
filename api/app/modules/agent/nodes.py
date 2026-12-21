@@ -13,14 +13,14 @@ from pydantic import ValidationError
 from sqlalchemy import update
 
 from app.infrastructure.embeddings import count_tokens
-from app.infrastructure.llm.guarded import QuotaExceeded
+from app.infrastructure.llm.guarded import QuotaExceeded, tool_schemas
 from app.modules.agent.models import AgentRun, ToolCall
 from app.modules.agent.prompts import STOPPED
 from app.modules.agent.state import AgentState
 from app.modules.agent.summary import summarise
 from app.modules.conversations.models import Conversation, Message
 from app.modules.rag.citations import validate_citations
-from app.modules.tools.base import ToolContext
+from app.modules.tools.base import Tool, ToolContext
 from app.modules.tools.registry import REGISTRY
 
 if TYPE_CHECKING:  # avoids an import cycle with service
@@ -40,9 +40,14 @@ def _text(message: BaseMessage) -> str:
     return "".join(p["text"] for p in message.content if isinstance(p, dict) and "text" in p)
 
 
-def _estimate(messages: list[BaseMessage]) -> int:
+ESTIMATE_MARGIN = 1.15  # bge's tokenizer is not the provider's; chat templates add tokens
+
+
+def budget_estimate(messages: list[BaseMessage], tools: list[Tool]) -> int:
+    """Input tokens of the next call: messages plus the tool schemas sent with every call."""
     parts = [_text(m) + json.dumps(getattr(m, "tool_calls", []) or []) for m in messages]
-    return count_tokens("\n".join(parts))
+    raw = count_tokens("\n".join(parts)) + count_tokens(json.dumps(tool_schemas(tools)))
+    return int(raw * ESTIMATE_MARGIN) + 1
 
 
 async def agent(state: AgentState, runtime: Ctx) -> dict[str, Any]:
@@ -50,7 +55,10 @@ async def agent(state: AgentState, runtime: Ctx) -> dict[str, Any]:
     if state["iterations"] >= s.agent_max_iterations:
         return {"stop": "iteration_limit"}
     used = state["input_tokens"] + state["output_tokens"]
-    if used + _estimate(state["messages"]) + s.llm_max_output_tokens > s.agent_max_tokens_per_run:
+    tools = list(REGISTRY.values())
+    if used + budget_estimate(state["messages"], tools) + s.llm_max_output_tokens > (
+        s.agent_max_tokens_per_run
+    ):
         return {"stop": "token_budget"}
     emit("status", {"phase": "generating" if state["steps"] else "thinking"})
 
@@ -58,9 +66,7 @@ async def agent(state: AgentState, runtime: Ctx) -> dict[str, Any]:
         emit("token", {"content": token})
 
     try:
-        message, slot = await deps.guarded.call(
-            state["messages"], list(REGISTRY.values()), on_token
-        )
+        message, slot = await deps.guarded.call(state["messages"], tools, on_token)
     except QuotaExceeded:
         return {"stop": "quota_exceeded"}
     usage = message.usage_metadata
@@ -137,6 +143,7 @@ async def _run_tool(
                     outcome = await tool.run(ctx, args)
                 status, result, retrieved = "SUCCEEDED", outcome.result, outcome.retrieved
             except TimeoutError:
+                await db.rollback()  # a query cancelled mid-flight leaves the session unusable
                 status, error = "TIMED_OUT", f"timed out after {deps.settings.tool_timeout_s}s"
             except Exception as exc:
                 log.warning("tool failed tool=%s error=%s", name, type(exc).__name__)

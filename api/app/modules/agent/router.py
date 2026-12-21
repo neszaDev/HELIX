@@ -1,7 +1,7 @@
 import uuid
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, Query, Request
 from sqlalchemy import exists, func, select, tuple_
 
 from app.core.deps import AuthContext, CurrentUser, Db
@@ -16,8 +16,8 @@ from app.modules.agent.schemas import (
     RunPage,
     ToolCallOut,
 )
-from app.modules.agent.service import run_code
-from app.modules.conversations.models import Message
+from app.modules.agent.service import reap_stale_runs, run_code
+from app.modules.conversations.models import Conversation, Message
 
 router = APIRouter(prefix="/agent", tags=["agent"])
 Status = Literal["RUNNING", "AWAITING_APPROVAL", "COMPLETED", "FAILED", "REJECTED", "CANCELLED"]
@@ -26,7 +26,10 @@ Status = Literal["RUNNING", "AWAITING_APPROVAL", "COMPLETED", "FAILED", "REJECTE
 def _visible(ctx: AuthContext) -> list[object]:
     """Admins see the org's runs; employees only their own."""
     where: list[object] = [AgentRun.organization_id == ctx.org_id]
-    if ctx.role != "ADMIN":
+    if ctx.is_demo:  # the shared demo user: only this visitor's session, whatever the role
+        mine = select(Conversation.id).where(Conversation.session_id == ctx.session_id)
+        where.append(AgentRun.conversation_id.in_(mine))
+    elif ctx.role != "ADMIN":
         where.append(AgentRun.user_id == ctx.user_id)
     return where
 
@@ -35,11 +38,13 @@ def _visible(ctx: AuthContext) -> list[object]:
 async def list_runs(
     ctx: CurrentUser,
     db: Db,
+    request: Request,
     status: Status | None = None,
     mine: bool = False,
     cursor: str | None = None,
     limit: Annotated[int, Query(ge=1, le=100)] = 20,
 ) -> RunPage:
+    await reap_stale_runs(db, request.app.state.settings)
     tool_count = (
         select(func.count(ToolCall.id)).where(ToolCall.agent_run_id == AgentRun.id)
     ).scalar_subquery()
@@ -76,7 +81,8 @@ async def list_runs(
 
 
 @router.get("/runs/{run_id}")
-async def run_detail(run_id: uuid.UUID, ctx: CurrentUser, db: Db) -> RunDetail:
+async def run_detail(run_id: uuid.UUID, ctx: CurrentUser, db: Db, request: Request) -> RunDetail:
+    await reap_stale_runs(db, request.app.state.settings)
     run = await db.scalar(select(AgentRun).where(AgentRun.id == run_id, *_visible(ctx)))  # type: ignore[arg-type]
     if run is None:
         raise ApiError(404, "not_found", "Run not found.")

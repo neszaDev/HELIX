@@ -18,6 +18,10 @@ class Conversation(Base):
     organization_id: Mapped[uuid.UUID] = org_fk()
     user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
     title: Mapped[str | None] = mapped_column(String(200))
+    # Demo only: every visitor shares one demo user, so a chat belongs to the visitor's session.
+    session_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("sessions.id", ondelete="SET NULL"), index=True
+    )
     created_at: Mapped[datetime] = created_at()
     updated_at: Mapped[datetime] = updated_at()
 

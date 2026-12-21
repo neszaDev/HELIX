@@ -5,7 +5,7 @@ from datetime import timedelta
 from typing import Any
 
 from langchain_core.messages import AIMessage, BaseMessage, HumanMessage
-from sqlalchemy import exists, select, tuple_
+from sqlalchemy import ColumnElement, exists, select, tuple_
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.deps import AuthContext
@@ -23,14 +23,21 @@ HISTORY = 10  # prior user/assistant messages given to the agent
 _RUNS: set["asyncio.Task[None]"] = set()  # strong refs: a run outlives its SSE response
 
 
+def owned(auth: AuthContext) -> list[ColumnElement[bool]]:
+    """The caller's conversations; for the shared demo user, only this visitor's session."""
+    where = [Conversation.organization_id == auth.org_id, Conversation.user_id == auth.user_id]
+    if auth.is_demo:
+        where.append(Conversation.session_id == auth.session_id)
+    return where
+
+
+def limit_key(auth: AuthContext) -> str:
+    """Per-visitor limits: demo visitors share a user id, so they are keyed by session."""
+    return f"session:{auth.session_id}" if auth.is_demo else f"user:{auth.user_id}"
+
+
 async def get_own(db: AsyncSession, auth: AuthContext, conv_id: uuid.UUID) -> Conversation:
-    conv = await db.scalar(
-        select(Conversation).where(
-            Conversation.id == conv_id,
-            Conversation.organization_id == auth.org_id,
-            Conversation.user_id == auth.user_id,
-        )
-    )
+    conv = await db.scalar(select(Conversation).where(Conversation.id == conv_id, *owned(auth)))
     if conv is None:
         raise ApiError(404, "not_found", "Conversation not found.")
     return conv
@@ -39,9 +46,7 @@ async def get_own(db: AsyncSession, auth: AuthContext, conv_id: uuid.UUID) -> Co
 async def list_own(
     db: AsyncSession, auth: AuthContext, cursor: str | None, limit: int
 ) -> tuple[list[Conversation], str | None]:
-    stmt = select(Conversation).where(
-        Conversation.organization_id == auth.org_id, Conversation.user_id == auth.user_id
-    )
+    stmt = select(Conversation).where(*owned(auth))
     if cursor:
         stmt = stmt.where(tuple_(Conversation.updated_at, Conversation.id) < decode_cursor(cursor))
     order = (Conversation.updated_at.desc(), Conversation.id.desc())
@@ -98,9 +103,9 @@ async def post_message(
     """Check limits, store the user message, create the run and start it in its own task."""
     settings = app_state.settings
     conv = await get_own(db, auth, conv_id)
-    await hit(db, f"user:{auth.user_id}:chat:min", timedelta(minutes=1), 6)
+    await hit(db, f"{limit_key(auth)}:chat:min", timedelta(minutes=1), 6)
     daily = settings.demo_quota_runs_per_day if auth.is_demo else settings.quota_runs_per_day
-    await hit(db, f"user:{auth.user_id}:runs:day", timedelta(days=1), daily)
+    await hit(db, f"{limit_key(auth)}:runs:day", timedelta(days=1), daily)
     slots = llm_slots(app_state)
     if not await any_slot_available(db, slots):
         replay = bool(await db.scalar(select(exists().where(AgentRun.is_showcase.is_(True)))))
@@ -129,3 +134,13 @@ async def post_message(
     _RUNS.add(task)
     task.add_done_callback(_RUNS.discard)
     return task, queue
+
+
+async def shutdown_runs(grace_s: float) -> None:
+    """On shutdown: let live runs finish briefly, then cancel them (they mark themselves FAILED)."""
+    if not _RUNS:
+        return
+    _, pending = await asyncio.wait(set(_RUNS), timeout=grace_s)
+    for task in pending:
+        task.cancel()
+    await asyncio.gather(*pending, return_exceptions=True)
