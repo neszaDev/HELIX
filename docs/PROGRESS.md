@@ -65,9 +65,9 @@ Plan: `docs/superpowers/plans/2026-12-21-m0-bootstrap.md` (executed inline, TDD 
 - `vercel.json` was deferred to M9 (Services schema UNVERIFIED; no deploy allowed now).
 - `/health/ready` reports `db` only; `migrations` arrives in M1, `provider` in M4.
 
-**M0 acceptance status:** every criterion verified locally **except** "CI gate is green", which needs a GitHub remote and a push (outward-facing; awaiting the author's decision). M1 has not started.
+**M0 acceptance status:** ACCEPTED on 2026-12-21 by the author on local evidence. "CI gate is green" is waived until a GitHub remote exists; the first push must run `ci.yml` and record its result here.
 
-**Next actions:** the author decides on the GitHub remote, then the CI run, then M1.
+**Next actions:** M1.
 
 ## Definition of Done (master prompt §11)
 
