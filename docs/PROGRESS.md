@@ -179,9 +179,9 @@ Plan: `docs/superpowers/plans/2026-12-21-m0-bootstrap.md` (executed inline, TDD 
 - The README does not define `passed`.
 - The dataset is saturated.
 
-**M3 acceptance status:** awaiting the author's review of local evidence. CI not run (no remote).
+**M3 acceptance status:** ACCEPTED on 2026-12-21 by the author on local evidence. CI still not run (no remote).
 
-**Next actions:** M4 (LLM provider abstraction and grounded RAG chat with streaming) after acceptance.
+**Next actions:** M4 (LLM provider abstraction and grounded RAG chat with streaming).
 
 ## Definition of Done (master prompt §11)
 
