@@ -15,7 +15,7 @@ async def test_health_ok(client: AsyncClient) -> None:
 async def test_ready_reports_db(client: AsyncClient) -> None:
     r = await client.get("/api/v1/health/ready")
     assert r.status_code == 200
-    assert r.json() == {"status": "ok", "db": "ok"}
+    assert r.json() == {"status": "ok", "db": "ok", "migrations": "head"}
 
 
 async def test_ready_503_when_db_unreachable(client_bad_db: AsyncClient) -> None:

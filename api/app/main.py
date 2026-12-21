@@ -6,7 +6,8 @@ from fastapi import FastAPI
 from app.core.config import Settings, get_settings
 from app.core.errors import install_error_handlers
 from app.core.logging import RequestContextMiddleware, configure_logging
-from app.infrastructure.db import make_engine
+from app.core.schema_check import check_embedding_dim
+from app.infrastructure.db import make_engine, make_sessionmaker
 from app.modules import health
 
 API_PREFIX = "/api/v1"
@@ -19,6 +20,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+        async with engine.connect() as conn:
+            await check_embedding_dim(conn, settings.embedding_dim)
         yield
         await engine.dispose()
 
@@ -32,6 +35,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     )
     app.state.settings = settings
     app.state.engine = engine
+    app.state.sessionmaker = make_sessionmaker(engine)
     app.add_middleware(RequestContextMiddleware)
     install_error_handlers(app)
     app.include_router(health.router, prefix=API_PREFIX)

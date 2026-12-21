@@ -1,16 +1,80 @@
-from collections.abc import AsyncIterator
+import os
+from collections.abc import AsyncIterator, Iterator
+from pathlib import Path
 
 import pytest
+from alembic import command
+from alembic.config import Config
 from fastapi import FastAPI, HTTPException
 from httpx import ASGITransport, AsyncClient
+from sqlalchemy import create_engine, text
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
+from app.infrastructure.db import make_engine, make_sessionmaker
 from app.main import create_app
+
+PG = os.environ.get("TEST_PG", "postgresql+psycopg://helix:helix@localhost:5432")
+TEST_DB = "helix_test"
+TEST_URL = f"{PG}/{TEST_DB}"
+API_DIR = Path(__file__).resolve().parents[1]
+
+
+def recreate_database(name: str) -> str:
+    admin = create_engine(f"{PG}/helix", isolation_level="AUTOCOMMIT")
+    with admin.connect() as conn:
+        conn.execute(text(f'DROP DATABASE IF EXISTS "{name}" WITH (FORCE)'))
+        conn.execute(text(f'CREATE DATABASE "{name}"'))
+    admin.dispose()
+    return f"{PG}/{name}"
+
+
+def alembic_config(url: str) -> Config:
+    cfg = Config(str(API_DIR / "alembic.ini"))
+    cfg.set_main_option("script_location", str(API_DIR / "migrations"))
+    cfg.attributes["url"] = url
+    return cfg
+
+
+@pytest.fixture(scope="session")
+def anyio_backend() -> str:
+    return "asyncio"
+
+
+@pytest.fixture(scope="session", autouse=True)
+def migrated_test_db() -> Iterator[str]:
+    url = recreate_database(TEST_DB)
+    command.upgrade(alembic_config(url), "head")
+    yield url
+
+
+@pytest.fixture(autouse=True)
+def clean_tables(migrated_test_db: str) -> Iterator[None]:
+    yield
+    eng = create_engine(migrated_test_db)
+    with eng.begin() as conn:
+        tables = conn.execute(
+            text(
+                "select string_agg(quote_ident(tablename), ',') from pg_tables "
+                "where schemaname = 'public' and tablename <> 'alembic_version'"
+            )
+        ).scalar_one()
+        if tables:
+            conn.execute(text(f"TRUNCATE {tables} CASCADE"))
+    eng.dispose()
 
 
 @pytest.fixture
-def anyio_backend() -> str:
-    return "asyncio"
+def app_settings() -> Settings:
+    return Settings(database_url=TEST_URL)
+
+
+@pytest.fixture
+async def db(app_settings: Settings) -> AsyncIterator[AsyncSession]:
+    engine = make_engine(app_settings)
+    async with make_sessionmaker(engine)() as session:
+        yield session
+    await engine.dispose()
 
 
 async def _client(app: FastAPI) -> AsyncIterator[AsyncClient]:
@@ -19,8 +83,8 @@ async def _client(app: FastAPI) -> AsyncIterator[AsyncClient]:
 
 
 @pytest.fixture
-async def client() -> AsyncIterator[AsyncClient]:
-    async for c in _client(create_app()):
+async def client(app_settings: Settings) -> AsyncIterator[AsyncClient]:
+    async for c in _client(create_app(app_settings)):
         yield c
 
 
@@ -32,8 +96,14 @@ async def client_bad_db() -> AsyncIterator[AsyncClient]:
 
 
 @pytest.fixture
-async def app_with_boom() -> AsyncIterator[AsyncClient]:
-    app = create_app()
+async def client_with_docs(app_settings: Settings) -> AsyncIterator[AsyncClient]:
+    async for c in _client(create_app(app_settings.model_copy(update={"api_docs": True}))):
+        yield c
+
+
+@pytest.fixture
+async def app_with_boom(app_settings: Settings) -> AsyncIterator[AsyncClient]:
+    app = create_app(app_settings)
 
     @app.get("/boom")
     async def boom() -> None:
@@ -45,15 +115,9 @@ async def app_with_boom() -> AsyncIterator[AsyncClient]:
 
 
 @pytest.fixture
-async def client_with_docs() -> AsyncIterator[AsyncClient]:
-    async for c in _client(create_app(Settings(api_docs=True))):
-        yield c
-
-
-@pytest.fixture
-async def boom_client_raising() -> AsyncIterator[AsyncClient]:
+async def boom_client_raising(app_settings: Settings) -> AsyncIterator[AsyncClient]:
     """Default transport (raise_app_exceptions=True): an escaping exception fails the request."""
-    app = create_app()
+    app = create_app(app_settings)
 
     @app.get("/boom")
     async def boom() -> None:
