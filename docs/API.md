@@ -50,7 +50,8 @@ Pydantic v2 models with `extra="forbid"` on every request body. Limits are confi
 | Requests per user per minute | 30 general, 6 chat/agent |
 | Agent runs per user per day | `QUOTA_RUNS_PER_DAY=50` (demo: 20) |
 | Tokens per run | `AGENT_MAX_TOKENS_PER_RUN=12000` |
-| Sign-in attempts | 5 per 15 min per IP+email |
+| Sign-in attempts | 5 per 15 min per email (every attempt counts; behind the same-origin rewrite the client IP is not trustworthy) |
+| Demo sign-in | 60 per minute, global |
 
 Rate limits and quotas are fixed-window counters in Postgres (`usage_counters`), because serverless instances share no memory (ADR-0002). Responses carry `RateLimit-Limit`, `RateLimit-Remaining` and `RateLimit-Reset`.
 
@@ -66,8 +67,8 @@ Rate limits and quotas are fixed-window counters in Postgres (`usage_counters`),
 | Method | Path | Notes |
 |---|---|---|
 | POST | `/auth/register` | **public**. `{email, password (≥12 chars), full_name, organization_name}` creates a new org with the user as ADMIN → 201 + session cookies. Can be disabled with `REGISTRATION_ENABLED=false` |
-| POST | `/auth/login` | **public**. `{email, password}` → 200 `{user}` + cookies. Same error for unknown email and wrong password |
-| POST | `/auth/demo` | **public**. `{role:"EMPLOYEE"\|"ADMIN"}` → signs in to the seeded demo org. Only when `DEMO_MODE=true` |
+| POST | `/auth/login` | **public**. `{email, password}` → 200 `{user, organization}` (same shape as `/auth/me`) + cookies. Same error for unknown email and wrong password |
+| POST | `/auth/demo` | **public**. `{role:"EMPLOYEE"\|"ADMIN"}` → signs in to the seeded demo org (seeded on first use if missing). Only when `DEMO_MODE=true`, otherwise 404. Registration refuses the reserved demo domain `bricklore.example` |
 | POST | `/auth/logout` | Deletes the session row and clears cookies → 204 |
 | GET | `/auth/me` | `{user:{id,email,full_name,role,is_demo}, organization:{id,name,is_demo}}` |
 

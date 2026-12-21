@@ -51,7 +51,7 @@ Every tenant-owned table carries `organization_id`. The column is repeated on ch
 | created_at | TIMESTAMPTZ | NOT NULL |
 
 ### sessions
-Server-side sessions, used instead of JWT access/refresh tokens (ADR-0003). The cookie holds a random 256-bit token; only its SHA-256 is stored.
+Server-side sessions, used instead of JWT access/refresh tokens (ADR-0003). The cookie holds a random 256-bit token; only `HMAC-SHA256(SESSION_SECRET, token)` (hex) is stored, so a leaked table cannot be replayed without the secret.
 | Column | Type | Constraints |
 |---|---|---|
 | id | UUID | PK |
@@ -295,7 +295,7 @@ Row-Level Security is **not** used in the MVP (ADR-0004): the app connects with 
 | Data | Lifecycle |
 |---|---|
 | Documents | Delete → chunks and `document_files` cascade in one transaction |
-| Sessions | Expire after 7 days (sliding 24 h idle); expired rows purged on sign-in and by maintenance |
+| Sessions | Expire after 7 days (sliding 24 h idle); expired and idle rows are purged whenever a session is created, and a sign-in replaces the browser's previous session |
 | Checkpoints | Deleted when a run reaches COMPLETED / FAILED / REJECTED; AWAITING_APPROVAL runs older than 7 days → CANCELLED |
 | Agent runs, tool calls, LLM calls | Kept (audit). Demo org: reset nightly by `scripts/reset_demo` (GitHub Actions cron) |
 | Demo org | Seeded rows flagged `is_seeded`; reset restores the seed |

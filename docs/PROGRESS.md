@@ -69,6 +69,37 @@ Plan: `docs/superpowers/plans/2026-12-21-m0-bootstrap.md` (executed inline, TDD 
 
 **Next actions:** M1.
 
+## 2026-12-21 · M1 Database and auth (branch `m1-db-auth`, commits 6a577c6..HEAD)
+
+**Completed (plan `docs/superpowers/plans/2026-12-21-m1-db-auth.md`, Tasks 1–4)**
+- Full schema from DATABASE.md as Alembic `0001` (18 tables, HNSW cosine index, partial indexes). The vector width comes from `EMBEDDING_DIM`; the API refuses to start when the column disagrees.
+- `/health/ready` reports `migrations: head|behind|unknown`.
+- Argon2id hashing (OWASP 19 MiB / t=2 / p=1, at most 2 hashes at once), HMAC-SHA256 session token digests, 43-char CSRF tokens, Postgres fixed-window rate limiter (`usage_counters`).
+- `POST /auth/register|login|logout|demo`, `GET /auth/me`: server-side sessions (7 d absolute, 24 h idle, sliding), CSRF enforced on every unsafe authenticated request, `require_admin`, problem+json codes from API.md.
+- Demo org "Bricklore Supply Co. (demo)" (fictional, reserved `.example` domain), seeded idempotently under an advisory lock; demo users cannot sign in with a password; registration refuses the demo domain.
+- The API container runs `alembic upgrade head` and the demo seed before uvicorn.
+
+**Evidence (local, 2026-12-21)**
+- `cd api && uv run pytest`: 63 passed. `ruff check`, `ruff format --check`, `mypy app` (strict): clean.
+- Migration round trip (upgrade → base → upgrade) and model-vs-migration drift check (`compare_metadata` → `[]`, run by the reviewer).
+- Clean Compose: `docker compose down -v && docker compose build --no-cache && docker compose up -d --wait && scripts/smoke_compose.sh` → SMOKE PASSED. The smoke now also checks `migrations: head` and demo login → `/auth/me` → logout (204) through `:3000`.
+- Live probe: registering `demo-agent@bricklore.example` → 409.
+- Web: unchanged in M1 (no files under `src/` touched); its M0 gates still stand.
+
+**Final review:** a fresh reviewer (opus) returned 1 Critical, 4 Important, 8 Minor. Fixed, each RED→GREEN:
+- C1 demo-account squatting (seed now matches only `is_demo` rows, completes a partial demo org, registration refuses the demo domain).
+- I1 Argon2 memory/CPU exhaustion via login floods (OWASP parameters, hashing capped at 2 concurrent).
+- I2 unbounded `sessions` growth (purge on session creation, sign-in replaces the browser's old session, global demo cap 60/min).
+- I3/I4 this entry, and API.md/DATABASE.md aligned with the rulings (email-keyed sign-in limit, login response shape, HMAC token digest).
+
+**Deferred minors** (ledger): readiness on an unmigrated DB returns 503 `db:error` instead of `behind`, and `behind` still reports 200; concurrent replicas race on `alembic upgrade` (no advisory lock); `RateLimit-*` headers not sent; rate-limit scope uses unsalted sha256(email); no Origin check on unsafe requests (CSRF relies on FastAPI strict content type + SameSite=Lax + session-bound token); 2 s DB connect timeout fails startup on a slow cold wake; a failed login clears an existing valid session cookie; register has no rate limit; `Cache-Control: no-store` not yet sent on authenticated JSON.
+
+**Known trade-offs:** the sign-in limit counts every attempt per email, so anyone can lock a known email for 15 min and a user making 6 good logins in 15 min is limited.
+
+**M1 acceptance status:** awaiting the author. CI still not run (no remote).
+
+**Next actions:** M2 (document upload and ingestion) after acceptance.
+
 ## Definition of Done (master prompt §11)
 
 - [x] Product documentation exists (`PRODUCT.md`, `docs/PRD.md`)
@@ -76,9 +107,9 @@ Plan: `docs/superpowers/plans/2026-12-21-m0-bootstrap.md` (executed inline, TDD 
 - [x] Application flows are documented
 - [x] Design brief exists
 - [x] Architecture is documented
-- [ ] Database schema and migrations work (designed, not built)
+- [x] Database schema and migrations work (M1: round-trip test, clean Compose migrate)
 - [x] API documentation exists (design; OpenAPI generated at M0+)
-- [ ] Authentication works
+- [ ] Authentication works (API verified in M1; sign-in UI not built yet)
 - [ ] Document upload works
 - [ ] Ingestion pipeline works
 - [ ] Vector retrieval works

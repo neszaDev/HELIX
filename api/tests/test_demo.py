@@ -61,3 +61,36 @@ async def test_demo_user_cannot_password_login(client: AsyncClient, db: AsyncSes
     )
     assert r.status_code == 401
     assert r.json()["code"] == "invalid_credentials"
+
+
+async def test_register_rejects_demo_domain(client: AsyncClient) -> None:
+    body = {
+        "password": "a long enough passphrase",
+        "full_name": "Evil",
+        "organization_name": "Evil",
+    }
+    for email in (DEMO_AGENT_EMAIL, "Demo-Admin@Bricklore.Example", "other@bricklore.example"):
+        r = await client.post(f"{API}/register", json={**body, "email": email})
+        assert r.status_code == 409, email
+        assert r.json()["code"] == "email_taken"
+    r = await client.post(f"{API}/demo", json={"role": "EMPLOYEE"})
+    assert r.json()["organization"]["name"] == "Bricklore Supply Co. (demo)"
+
+
+async def test_seed_completes_partial_demo_org(client: AsyncClient, db: AsyncSession) -> None:
+    demo = await seed_demo(db)
+    await db.delete(demo.admin)
+    await db.commit()
+    r = await client.post(f"{API}/demo", json={"role": "ADMIN"})
+    assert r.status_code == 200
+    assert r.json()["organization"]["id"] == str(demo.org.id)
+
+
+async def test_demo_login_rate_limited(
+    client: AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("app.modules.auth.router.DEMO_LIMIT", 2)
+    for _ in range(2):
+        assert (await client.post(f"{API}/demo", json={"role": "EMPLOYEE"})).status_code == 200
+    r = await client.post(f"{API}/demo", json={"role": "EMPLOYEE"})
+    assert r.status_code == 429

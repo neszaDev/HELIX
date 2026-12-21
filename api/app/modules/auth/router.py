@@ -1,19 +1,27 @@
+from datetime import timedelta
+
 from fastapi import APIRouter, Request, Response
 
 from app.cli.seed import seed_demo
 from app.core.deps import CurrentUser, Db
 from app.core.errors import ApiError
-from app.core.security import clear_session_cookies, set_session_cookies
+from app.core.ratelimit import hit
+from app.core.security import SESSION_COOKIE, clear_session_cookies, set_session_cookies
 from app.modules.auth import service
 from app.modules.auth.models import User
 from app.modules.auth.schemas import DemoIn, LoginIn, MeOut, RegisterIn
 
 router = APIRouter(prefix="/auth", tags=["auth"])
+# Global cap: demo sign-in needs no credentials, so bound how fast anyone can mint sessions.
+DEMO_LIMIT = 60
+DEMO_WINDOW = timedelta(minutes=1)
 
 
 async def _signed_in(request: Request, response: Response, db: Db, user: User) -> MeOut:
     settings = request.app.state.settings
-    token, csrf = await service.start_session(db, user, settings.session_secret.get_secret_value())
+    token, csrf = await service.start_session(
+        db, user, settings.session_secret.get_secret_value(), request.cookies.get(SESSION_COOKIE)
+    )
     set_session_cookies(response, token, csrf, settings.cookie_secure)
     return await service.me(db, user.id)
 
@@ -36,6 +44,7 @@ async def login(data: LoginIn, request: Request, response: Response, db: Db) -> 
 async def demo(data: DemoIn, request: Request, response: Response, db: Db) -> MeOut:
     if not request.app.state.settings.demo_mode:
         raise ApiError(404, "not_found")
+    await hit(db, "demo:global", DEMO_WINDOW, DEMO_LIMIT)
     seeded = await seed_demo(db)
     user = seeded.admin if data.role == "ADMIN" else seeded.agent
     return await _signed_in(request, response, db, user)

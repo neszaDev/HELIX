@@ -218,3 +218,21 @@ async def test_orgs_isolated_me(client: AsyncClient, org_a: User, org_b: User) -
     client.cookies.clear()
     await signed_in(client, org_b)
     assert (await client.get(f"{API}/me")).json()["organization"]["name"] == "Org B"
+
+
+async def test_new_session_purges_expired_rows(
+    client: AsyncClient, org_a: User, db: AsyncSession
+) -> None:
+    await signed_in(client, org_a)
+    await _age_session(db, last_seen_at=datetime.now(UTC) - timedelta(hours=25))
+    client.cookies.clear()
+    await signed_in(client, org_a)
+    assert (await db.scalar(select(func.count()).select_from(AuthSession))) == 1
+
+
+async def test_login_replaces_incoming_session(
+    client: AsyncClient, org_a: User, db: AsyncSession
+) -> None:
+    await signed_in(client, org_a)
+    await signed_in(client, org_a)
+    assert (await db.scalar(select(func.count()).select_from(AuthSession))) == 1
