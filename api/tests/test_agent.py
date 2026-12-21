@@ -254,3 +254,20 @@ def test_reasoning_summary_is_deterministic() -> None:
         " → rejected unknown tool run_sql → answered"
     )
     assert summarise([], "iteration_limit") == "Stopped: iteration limit reached"
+
+
+class Hangs(FakeChatModel):
+    async def _astream(self, *args: Any, **kwargs: Any) -> Any:
+        await asyncio.sleep(30)
+        yield  # pragma: no cover
+
+
+async def test_run_timeout_stops_a_hung_model(
+    db: AsyncSession, maker: async_sessionmaker[AsyncSession], org_a: User, app_settings: Settings
+) -> None:
+    s = app_settings.model_copy(update={"run_timeout_s": 1})
+    started = time.perf_counter()
+    events, agent_run = await run(db, maker, org_a, s, Hangs(), "anything")
+    assert time.perf_counter() - started < 5
+    assert (agent_run.status, agent_run.error_code) == ("FAILED", "run_timeout")
+    assert events[-1].name == "error" and events[-1].data["code"] == "run_timeout"

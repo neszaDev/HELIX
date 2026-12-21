@@ -62,6 +62,7 @@ def build_slots(settings: Settings) -> list[ModelSlot]:
                     base_url=settings.ollama_base_url,
                     temperature=0,
                     num_predict=settings.llm_max_output_tokens,
+                    reasoning=False,  # no thinking tokens: faster, none leak into answers
                 ),
             )
             for name in _names(settings)

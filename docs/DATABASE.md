@@ -37,6 +37,7 @@ Every tenant-owned table carries `organization_id`. The column is repeated on ch
 | name | VARCHAR(150) | NOT NULL |
 | is_demo | BOOLEAN | NOT NULL DEFAULT false |
 | last_doc_number | INTEGER | NOT NULL DEFAULT 0 (last `DOC-nn` handed out; never decreases, so codes are not reused after deletes) |
+| last_run_number | INTEGER | NOT NULL DEFAULT 0 (last `RUN-nnnn` handed out; `UPDATE … RETURNING` serialises concurrent runs) |
 | created_at | TIMESTAMPTZ | NOT NULL DEFAULT now() |
 
 ### users
@@ -202,6 +203,16 @@ Unique: `(agent_run_id, step)`.
 | order_lines | type |
 |---|---|
 | id UUID PK, order_id FK CASCADE, product_id FK, qty_ordered INTEGER, qty_delivered INTEGER | CHECK qty_delivered ≤ qty_ordered |
+
+### llm_breakers (circuit breaker, migration 0004)
+| Column | Type | Constraints |
+|---|---|---|
+| provider | VARCHAR(50) | PK |
+| model | VARCHAR(100) | PK |
+| open_until | TIMESTAMPTZ | NOT NULL. The model is skipped until then: `Retry-After` seconds, else the next UTC midnight |
+| reason | VARCHAR(50) | NOT NULL (`rate_limited`) |
+
+Shared by every instance, because serverless instances share no memory. A 429 upserts the row; nothing deletes it (an expired row is simply ignored).
 
 ### usage_counters (rate limits and quotas)
 | Column | Type | Constraints |

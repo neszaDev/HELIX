@@ -92,11 +92,11 @@ Every chat message is handled by the agent. The agent decides whether to call `s
 | Method | Path | Notes |
 |---|---|---|
 | POST | `/conversations` | `{title?}` → 201 |
-| GET | `/conversations` | Own conversations only, newest first |
+| GET | `/conversations` | `{items, next_cursor}`: own conversations only, most recently active first |
 | GET | `/conversations/{id}` | `{id, title, created_at, updated_at}` |
 | DELETE | `/conversations/{id}` | → 204 |
 | GET | `/conversations/{id}/messages` | `[{id, role, content, citations[], agent_run_id, created_at}]` |
-| POST | `/conversations/{id}/messages` | `{content}` → **`text/event-stream`** (below). Creates the user message and an agent run |
+| POST | `/conversations/{id}/messages` | `{content}` (1–4000 chars after trimming) → **`text/event-stream`** (below). Creates the user message and an agent run (`RUN-nnnn`). 6 per user per minute and `QUOTA_RUNS_PER_DAY` runs per user per day (demo `DEMO_QUOTA_RUNS_PER_DAY`) → 429 `rate_limited`. Every free model open on the circuit breaker → 429 `quota_exceeded` before anything is stored |
 
 ### SSE stream format
 `Content-Type: text/event-stream`, `Cache-Control: no-cache`, `X-Accel-Buffering: no`. A heartbeat comment `: ping` is sent every 15 s. Each event carries `id:` (sequence) and one JSON `data:` line.
@@ -116,6 +116,8 @@ Every chat message is handled by the agent. The agent decides whether to call `s
 
 A client that disconnects doesn't cancel the run: the run finishes server-side and the trace is still persisted.
 
+Notes (M4): `token` events stream the model's raw text. Citations are validated when the run finishes, so the stored assistant message (fetch it by `done.message_id`) is authoritative and may differ from the streamed text when an invalid marker was dropped. A run stopped by `AGENT_MAX_ITERATIONS`, the token budget or provider quota still ends with `usage` and `done{status:"FAILED"}` and an explanatory assistant message, and `agent_runs.error_code` is `iteration_limit`, `token_budget` or `quota_exceeded`. `error` is reserved for a run timeout or an internal failure. A tool name outside the allowlist yields `step`/`step_result` with status FAILED but is never stored in `tool_calls`, because the database allowlist refuses it.
+
 ### Agent runs and approvals
 | Method | Path | Notes |
 |---|---|---|
@@ -134,7 +136,7 @@ Deviation from HelixAI.md: `POST /agent/run` is folded into the messages endpoin
 | GET | `/showcase/runs` | **public** when `DEMO_MODE=true`. Recorded real runs from the demo org (`agent_runs.is_showcase`) |
 | GET | `/showcase/runs/{id}/stream` | Re-emits the persisted run as the same SSE events, paced at the recorded timings, with an extra first event `replay {recorded_at}`. Makes no LLM call |
 
-When the live quota is exhausted, `POST /conversations/{id}/messages` returns 429 `quota_exceeded` with `{"replay_available": true}`.
+When the live quota is exhausted, `POST /conversations/{id}/messages` returns 429 `quota_exceeded` with `{"replay_available": <bool>}`. The flag is true only when a showcase run exists; showcase runs are recorded at M8.
 
 ### Tickets
 | Method | Path | Notes |

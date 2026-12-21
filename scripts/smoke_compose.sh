@@ -64,6 +64,31 @@ code=$(curl -sS -o /dev/null -w '%{http_code}' -b "$jar" -X POST -H "X-CSRF-Toke
 [[ "$code" == 204 ]] || fail "logout returned $code"
 check "demo login, me and logout through :3000"
 
+# Demo employee asks a policy question; the agent streams SSE through :3000 (LLM_PROVIDER=fake
+# unless configured otherwise) and the answer carries a validated citation.
+chat_jar=$(mktemp)
+trap 'rm -f "$probe" "$jar" "$chat_jar" "${admin_jar:-}"' EXIT
+code=$(curl -sS -o /dev/null -w '%{http_code}' -c "$chat_jar" -H 'Content-Type: application/json' \
+  -d '{"role":"EMPLOYEE"}' http://localhost:3000/api/v1/auth/demo)
+[[ "$code" == 200 ]] || fail "demo employee login returned $code"
+csrf=$(awk '$6 == "helix_csrf" {print $7}' "$chat_jar")
+conv=$(curl -fsS -b "$chat_jar" -H "X-CSRF-Token: $csrf" -H 'Content-Type: application/json' \
+  -d '{"title":"smoke"}' http://localhost:3000/api/v1/conversations) || fail "create conversation failed"
+conv_id=$(python3 -c 'import json,sys; print(json.load(sys.stdin)["id"])' <<<"$conv")
+stream=$(curl -fsS -N -b "$chat_jar" -H "X-CSRF-Token: $csrf" -H 'Content-Type: application/json' \
+  -d '{"content":"Can a customer return opened boxes of tiles?"}' \
+  "http://localhost:3000/api/v1/conversations/$conv_id/messages") || fail "chat stream failed"
+verdict=$(python3 -c '
+import json, sys
+events = [b for b in sys.stdin.read().strip().split("\n\n") if b and not b.startswith(":")]
+parsed = [dict(l.split(": ", 1) for l in b.splitlines()) for b in events]
+names = [p["event"] for p in parsed]
+done = json.loads(parsed[-1]["data"])
+print(names[0], names[-1], done.get("status"), names.count("citation") > 0)
+' <<<"$stream")
+[[ "$verdict" == "run done COMPLETED True" ]] || fail "chat stream verdict: $verdict"
+check "agent chat streams run..done COMPLETED with a citation through :3000"
+
 # Demo admin runs the retrieval eval (proves evals/ and the model ship in the image).
 admin_jar=$(mktemp)
 trap 'rm -f "$probe" "$jar" "$admin_jar"' EXIT
