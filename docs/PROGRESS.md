@@ -96,7 +96,7 @@ Plan: `docs/superpowers/plans/2026-12-21-m0-bootstrap.md` (executed inline, TDD 
 
 **Known trade-offs:** the sign-in limit counts every attempt per email, so anyone can lock a known email for 15 min and a user making 6 good logins in 15 min is limited.
 
-**M1 acceptance status:** awaiting the author. CI still not run (no remote).
+**M1 acceptance status:** ACCEPTED on 2026-12-21 by the author on local evidence. CI still not run (no remote).
 
 **Next actions:** M2 (document upload and ingestion) after acceptance.
 
