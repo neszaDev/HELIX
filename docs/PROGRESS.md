@@ -183,6 +183,69 @@ Plan: `docs/superpowers/plans/2026-12-21-m0-bootstrap.md` (executed inline, TDD 
 
 **Next actions:** M4 (LLM provider abstraction and grounded RAG chat with streaming).
 
+## 2026-12-21/22 · M4 LLM infrastructure, agent core and streaming (branch `m4-chat`, commits 79d21dc..HEAD)
+
+**Completed (plan `docs/superpowers/plans/2026-12-21-m4-chat.md`, Tasks 1–4, Task 5 partly)**
+- Read tools behind an allowlist registry: `search_knowledge`, `lookup_product`, `get_order_status`.
+  - Pydantic arguments with `extra="forbid"`. Org and user come from the session, never from the model.
+  - Demo business data: 60 products in 6 categories and 40 orders (ORD-1010..ORD-1049), including ORD-1042, which is partially delivered.
+- LLM layer:
+  - Providers `groq | ollama | fake` only; any other value is refused, so a paid fallback cannot exist.
+  - A Postgres circuit breaker per (provider, model) opens on a 429 until `Retry-After`, or else until the next UTC midnight, and calls rotate to the next same-provider model.
+  - A global daily call cap.
+  - An `llm_calls` row for every call, with no prompt or answer content.
+- LangGraph agent `agent → tools → … → finalize`, with these limits:
+  - `AGENT_MAX_ITERATIONS`.
+  - A token budget checked before each call (messages plus tool schemas plus a 15% margin).
+  - `TOOL_TIMEOUT_S` → TIMED_OUT.
+  - `RUN_TIMEOUT_S`.
+- Every tool call is persisted. Citations are validated at finalize. The reasoning summary is built from the steps, with no extra LLM call.
+- API:
+  - Conversations CRUD.
+  - `POST /conversations/{id}/messages` streams SSE (run, status, step, step_result, token, citation, usage, done/error; ids; a 15 s ping; `no-cache, no-transform`).
+  - `GET /agent/runs` and `GET /agent/runs/{id}`, with the full trace.
+- A run runs in its own task, so a disconnect doesn't stop it. Shutdown cancels live runs and marks them `interrupted`, and stale RUNNING runs are reaped.
+- Limits: 6 chats per user per minute, 50 runs per day (demo 20).
+- Demo visitors share one demo user, so their chats, runs and limits are scoped to their own session (migration 0005).
+- Migrations: 0004 (`organizations.last_run_number`, `llm_breakers`) and 0005 (`conversations.session_id`).
+
+**Evidence (local)**
+- `cd api && uv run pytest`: 180 passed. `ruff check`, `ruff format --check`, `mypy app` (strict): clean. `alembic check`: no drift.
+- Clean Compose (`down -v`, `build --no-cache`, `up --wait`, `scripts/smoke_compose.sh`) → SMOKE PASSED.
+  - A new check has the demo employee ask a policy question through `:3000`. The SSE runs `run … done` COMPLETED with a validated citation and arrives uncompressed: it was gzip-buffered by the Next.js proxy before the review fix, verified with `curl --compressed`.
+- The seed adds 100 business rows. A restart adds none.
+
+**Real-model run: not yet done.**
+- Ollama `qwen3:4b` in Docker on this Mac is CPU-only (no Metal):
+  - 40–120 s per call.
+  - It narrated its reasoning as plain text.
+  - It never called a tool: "Check ORD-1042" was answered without `get_order_status`.
+  - One call hit the 1024-token output cap.
+- That output is not evidence of anything working, so no transcript is recorded.
+- Early attempts were also stalled by the host's idle sleep pausing Docker.
+- The DoD's real-model SSE transcript is pending the author's choice: a free Groq key, native Ollama with Metal, or closing M4 without it.
+
+**Final review:** a fresh reviewer (opus) returned 0 Critical, 5 Important and 10 Minor findings. All 5 Important findings were fixed, each RED→GREEN:
+- A tool timeout inside a DB query broke the run.
+- The SSE was gzip-buffered by the proxy.
+- Runs could be left RUNNING forever after a cancel, a shutdown or an early error.
+- The budget estimate ignored the tool schemas.
+- Demo visitors could read each other's chats and shared one quota.
+
+**Deferred minors** (ledger):
+- A 429 `quota_exceeded` still spends one daily-run count.
+- The 429 `quota_exceeded` carries no `Retry-After`.
+- A fractional `Retry-After` opens the breaker until midnight.
+- A 429 after tokens have streamed doesn't trip the breaker.
+- Timeouts and internal failures store no assistant message.
+- SQL tracebacks may log bound parameters (`hide_parameters`).
+- Order and product fields reach the model unfenced (matters at M5).
+- 10 history messages can exceed the budget in long chats.
+- The ORD/SKU patterns reject lowercase.
+- A missing `GROQ_API_KEY` fails on the first chat, not at startup.
+
+**M4 acceptance status:** awaiting the author's decision on the real-model transcript, then acceptance. CI not run (no remote).
+
 ## Definition of Done (master prompt §11)
 
 - [x] Product documentation exists (`PRODUCT.md`, `docs/PRD.md`)
@@ -197,9 +260,9 @@ Plan: `docs/superpowers/plans/2026-12-21-m0-bootstrap.md` (executed inline, TDD 
 - [x] Ingestion pipeline works (M2: tests + clean Compose seed + live uploads)
 - [x] Vector retrieval works (M3: org/READY-filtered pgvector retrieval tests, eval pinned to the DB path; HNSW plan not exercised at test sizes)
 - [ ] RAG chat works with real citations
-- [ ] Agent executes authorized tools
+- [ ] Agent executes authorized tools (M4: allowlist, validation, org scoping and timeouts verified with the deterministic model; real-model run pending)
 - [ ] Human approval works
-- [ ] Agent traces are persisted
+- [x] Agent traces are persisted (M4: agent_runs, tool_calls, llm_calls, messages; tests + Compose smoke)
 - [ ] Evaluation dataset runs successfully (M3: retrieval suite runs via API, CLI and Compose smoke; answer and tool evals come with the LLM/agent)
 - [ ] Frontend is fully integrated
 - [ ] Tests pass
