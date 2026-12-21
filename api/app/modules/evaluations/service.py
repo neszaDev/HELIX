@@ -1,0 +1,140 @@
+import logging
+import uuid
+from datetime import UTC, datetime, timedelta
+from typing import Any
+
+from sqlalchemy import select, tuple_, update
+from sqlalchemy.ext.asyncio import AsyncSession
+from starlette.concurrency import run_in_threadpool
+
+from app.core.errors import ApiError
+from app.core.pagination import decode_cursor, encode_cursor
+from app.modules.auth.models import Organization
+from app.modules.evaluations.models import EvaluationResult, EvaluationRun
+from app.modules.evaluations.runner import evaluate, load_dataset
+from app.modules.evaluations.schemas import EvalConfig
+
+log = logging.getLogger("helix.evaluations")
+STALE_AFTER = timedelta(minutes=10)
+DELTA_KEYS = (
+    "recall_at_k",
+    "precision_at_k",
+    "mrr",
+    "context_recall",
+    "context_precision",
+    "negative_rejection",
+    "positive_grounded",
+)
+
+
+async def run_retrieval_eval(
+    db: AsyncSession,
+    org_id: uuid.UUID,
+    user_id: uuid.UUID | None,
+    dataset_name: str,
+    config: EvalConfig,
+) -> EvaluationRun:
+    """Claim the org's single eval slot, score the dataset in-request, persist run and results."""
+    dataset = load_dataset(dataset_name)
+    # The org row lock serialises the RUNNING check, so two clicks cannot start two runs.
+    await db.execute(select(Organization.id).where(Organization.id == org_id).with_for_update())
+    await db.execute(
+        update(EvaluationRun)
+        .where(
+            EvaluationRun.organization_id == org_id,
+            EvaluationRun.status == "RUNNING",
+            EvaluationRun.started_at < datetime.now(UTC) - STALE_AFTER,
+        )
+        .values(status="FAILED", completed_at=datetime.now(UTC))
+    )
+    running = select(EvaluationRun.id).where(
+        EvaluationRun.organization_id == org_id, EvaluationRun.status == "RUNNING"
+    )
+    if await db.scalar(running) is not None:
+        await db.rollback()
+        raise ApiError(409, "evaluation_running", "An evaluation is already running.")
+    run = EvaluationRun(
+        organization_id=org_id,
+        started_by=user_id,
+        dataset_name=dataset.name,
+        dataset_version=dataset.version,
+        config=config.model_dump(),
+        status="RUNNING",
+    )
+    db.add(run)
+    await db.commit()
+    try:
+        summary, rows = await run_in_threadpool(evaluate, dataset, config.model_dump())
+    except Exception as exc:
+        log.warning("evaluation failed run=%s error=%s", run.id, type(exc).__name__)
+        run.status, run.completed_at = "FAILED", datetime.now(UTC)
+        await db.commit()
+        return run
+    db.add_all(EvaluationResult(evaluation_run_id=run.id, **row) for row in rows)
+    run.status, run.summary, run.completed_at = "COMPLETED", summary, datetime.now(UTC)
+    await db.commit()
+    return run
+
+
+async def get_run(db: AsyncSession, org_id: uuid.UUID, run_id: uuid.UUID) -> EvaluationRun:
+    run = await db.scalar(
+        select(EvaluationRun).where(
+            EvaluationRun.id == run_id, EvaluationRun.organization_id == org_id
+        )
+    )
+    if run is None:
+        raise ApiError(404, "not_found", "Evaluation not found.")
+    return run
+
+
+async def results(db: AsyncSession, run_id: uuid.UUID) -> list[EvaluationResult]:
+    stmt = select(EvaluationResult).where(EvaluationResult.evaluation_run_id == run_id)
+    return list(await db.scalars(stmt.order_by(EvaluationResult.case_id)))
+
+
+async def baseline_delta(db: AsyncSession, run: EvaluationRun) -> dict[str, Any] | None:
+    base = await db.scalar(
+        select(EvaluationRun).where(
+            EvaluationRun.organization_id == run.organization_id,
+            EvaluationRun.dataset_name == run.dataset_name,
+            EvaluationRun.is_baseline.is_(True),
+        )
+    )
+    if base is None or base.id == run.id or run.status != "COMPLETED":
+        return None
+    delta: dict[str, Any] = {"baseline_id": str(base.id)}
+    for key in DELTA_KEYS:
+        if key in run.summary and key in base.summary:
+            delta[key] = round(run.summary[key] - base.summary[key], 4)
+    return delta
+
+
+async def list_runs(
+    db: AsyncSession, org_id: uuid.UUID, cursor: str | None, limit: int
+) -> tuple[list[EvaluationRun], str | None]:
+    stmt = select(EvaluationRun).where(EvaluationRun.organization_id == org_id)
+    if cursor:
+        stmt = stmt.where(
+            tuple_(EvaluationRun.started_at, EvaluationRun.id) < decode_cursor(cursor)
+        )
+    rows = list(
+        await db.scalars(
+            stmt.order_by(EvaluationRun.started_at.desc(), EvaluationRun.id.desc()).limit(limit + 1)
+        )
+    )
+    more = len(rows) > limit
+    rows = rows[:limit]
+    return rows, encode_cursor(rows[-1].started_at, rows[-1].id) if more else None
+
+
+async def set_baseline(db: AsyncSession, run: EvaluationRun) -> None:
+    await db.execute(
+        update(EvaluationRun)
+        .where(
+            EvaluationRun.organization_id == run.organization_id,
+            EvaluationRun.dataset_name == run.dataset_name,
+        )
+        .values(is_baseline=False)
+    )
+    run.is_baseline = True
+    await db.commit()

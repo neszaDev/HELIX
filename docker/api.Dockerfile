@@ -12,6 +12,7 @@ ENV HF_HUB_OFFLINE=1
 COPY app ./app
 COPY alembic.ini ./
 COPY migrations ./migrations
+COPY evals ./evals
 COPY --chmod=755 docker-entrypoint.sh ./
 RUN useradd --system --uid 10001 helix
 USER helix

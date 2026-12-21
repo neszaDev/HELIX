@@ -1,5 +1,3 @@
-import base64
-import binascii
 import hashlib
 import uuid
 from datetime import UTC, datetime, timedelta
@@ -11,6 +9,7 @@ from starlette.concurrency import run_in_threadpool
 
 from app.core.config import Settings
 from app.core.errors import ApiError
+from app.core.pagination import decode_cursor, encode_cursor
 from app.infrastructure.storage import put_file
 from app.modules.auth.models import Organization
 from app.modules.documents.models import Document, DocumentChunk
@@ -125,19 +124,6 @@ async def delete_document(db: AsyncSession, org_id: uuid.UUID, doc_id: uuid.UUID
     await db.commit()
 
 
-def _encode_cursor(doc: Document) -> str:
-    raw = f"{doc.created_at.isoformat()}|{doc.id}"
-    return base64.urlsafe_b64encode(raw.encode()).decode()
-
-
-def _decode_cursor(cursor: str) -> tuple[datetime, uuid.UUID]:
-    try:
-        created, ident = base64.urlsafe_b64decode(cursor.encode()).decode().split("|")
-        return datetime.fromisoformat(created), uuid.UUID(ident)
-    except (ValueError, binascii.Error, UnicodeDecodeError):
-        raise ApiError(400, "bad_request", "Invalid cursor.") from None
-
-
 async def list_documents(
     db: AsyncSession,
     org_id: uuid.UUID,
@@ -155,7 +141,7 @@ async def list_documents(
         escaped = q.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
         stmt = stmt.where(Document.filename.ilike(f"%{escaped}%", escape="\\"))
     if cursor:
-        stmt = stmt.where(tuple_(Document.created_at, Document.id) < _decode_cursor(cursor))
+        stmt = stmt.where(tuple_(Document.created_at, Document.id) < decode_cursor(cursor))
     rows = list(
         await db.scalars(
             stmt.order_by(Document.created_at.desc(), Document.id.desc()).limit(limit + 1)
@@ -163,7 +149,7 @@ async def list_documents(
     )
     more = len(rows) > limit
     rows = rows[:limit]
-    return rows, _encode_cursor(rows[-1]) if more else None
+    return rows, encode_cursor(rows[-1].created_at, rows[-1].id) if more else None
 
 
 async def list_chunks(

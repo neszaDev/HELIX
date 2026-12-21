@@ -1,0 +1,60 @@
+{"id": "ret-001", "category": "retrieval", "question": "How long do customers have to return stock items?", "expected": [{"doc": "01-returns-and-refunds.pdf", "page": 1}], "facts": ["30 days"]}
+{"id": "ret-002", "category": "retrieval", "question": "Can a customer return an opened box of floor tiles?", "expected": [{"doc": "01-returns-and-refunds.pdf", "page": 1}], "facts": ["80 percent"]}
+{"id": "ret-003", "category": "retrieval", "question": "What is the restocking fee for opened tile boxes?", "expected": [{"doc": "01-returns-and-refunds.pdf", "page": 1}, {"doc": "01-returns-and-refunds.pdf", "page": 2}], "facts": ["15 percent"]}
+{"id": "ret-004", "category": "retrieval", "question": "Can cut-to-size timber be returned?", "expected": [{"doc": "01-returns-and-refunds.pdf", "page": 1}], "facts": ["cut-to-size timber"]}
+{"id": "ret-005", "category": "retrieval", "question": "Can I return a bag of cement I bought last week?", "expected": [{"doc": "01-returns-and-refunds.pdf", "page": 2}], "facts": ["14 days"]}
+{"id": "ret-006", "category": "retrieval", "question": "How soon must damage on a delivery be reported?", "expected": [{"doc": "01-returns-and-refunds.pdf", "page": 2}], "facts": ["48 hours"]}
+{"id": "ret-007", "category": "retrieval", "question": "We delivered the wrong product to a customer. What happens now?", "expected": [{"doc": "01-returns-and-refunds.pdf", "page": 2}], "facts": ["collect it free of charge"]}
+{"id": "ret-008", "category": "retrieval", "question": "How long does a card refund take to appear?", "expected": [{"doc": "01-returns-and-refunds.pdf", "page": 3}], "facts": ["5 to 10 business days"]}
+{"id": "ret-009", "category": "retrieval", "question": "How much does it cost to collect returned goods from a site?", "expected": [{"doc": "01-returns-and-refunds.pdf", "page": 3}], "facts": ["45 euros"]}
+{"id": "ret-010", "category": "retrieval", "question": "What is the largest goodwill return a branch manager can approve?", "expected": [{"doc": "01-returns-and-refunds.pdf", "page": 3}], "facts": ["250 euros"]}
+{"id": "ret-011", "category": "retrieval", "question": "Is delivery free for a 700 euro order?", "expected": [{"doc": "02-delivery-and-collection.pdf", "page": 1}], "facts": ["above 500 euros"]}
+{"id": "ret-012", "category": "retrieval", "question": "What is the delivery charge for a small order nearby?", "expected": [{"doc": "02-delivery-and-collection.pdf", "page": 1}], "facts": ["35 euros"]}
+{"id": "ret-013", "category": "retrieval", "question": "Do you deliver to a site 100 km from the branch?", "expected": [{"doc": "02-delivery-and-collection.pdf", "page": 1}], "facts": ["80 km"]}
+{"id": "ret-014", "category": "retrieval", "question": "Can I book a Saturday delivery?", "expected": [{"doc": "02-delivery-and-collection.pdf", "page": 1}], "facts": ["trade account customers only"]}
+{"id": "ret-015", "category": "retrieval", "question": "How far from the lorry can the crane place a pallet?", "expected": [{"doc": "02-delivery-and-collection.pdf", "page": 1}], "facts": ["6 metres"]}
+{"id": "ret-016", "category": "retrieval", "question": "What access does a site need for a delivery lorry?", "expected": [{"doc": "02-delivery-and-collection.pdf", "page": 2}], "facts": ["26-tonne lorry"]}
+{"id": "ret-017", "category": "retrieval", "question": "What is the fee if a delivery fails because the site was closed?", "expected": [{"doc": "02-delivery-and-collection.pdf", "page": 2}], "facts": ["60 euros"]}
+{"id": "ret-018", "category": "retrieval", "question": "When does the customer get a text message about their delivery?", "expected": [{"doc": "02-delivery-and-collection.pdf", "page": 2}], "facts": ["30 minutes"]}
+{"id": "ret-019", "category": "retrieval", "question": "How quickly is a click and collect order ready?", "expected": [{"doc": "02-delivery-and-collection.pdf", "page": 3}], "facts": ["within 2 hours"]}
+{"id": "ret-020", "category": "retrieval", "question": "How long are click and collect orders held before cancellation?", "expected": [{"doc": "02-delivery-and-collection.pdf", "page": 3}], "facts": ["held for 7 days"]}
+{"id": "ret-021", "category": "retrieval", "question": "What time does the trade counter open?", "expected": [{"doc": "02-delivery-and-collection.pdf", "page": 3}], "facts": ["6:30"]}
+{"id": "ret-022", "category": "retrieval", "question": "Until when can a customer cancel a delivery for free?", "expected": [{"doc": "02-delivery-and-collection.pdf", "page": 3}], "facts": ["16:00"]}
+{"id": "ret-023", "category": "retrieval", "question": "What do I need to open a trade account?", "expected": [{"doc": "03-trade-accounts.pdf", "page": 1}], "facts": ["two trade references"]}
+{"id": "ret-024", "category": "retrieval", "question": "What are the payment terms on a trade account?", "expected": [{"doc": "03-trade-accounts.pdf", "page": 1}], "facts": ["30 days from the end of the month"]}
+{"id": "ret-025", "category": "retrieval", "question": "What is the opening credit limit for a trade account?", "expected": [{"doc": "03-trade-accounts.pdf", "page": 1}], "facts": ["2,500 euros"]}
+{"id": "ret-026", "category": "retrieval", "question": "What discount does a Gold trade account get?", "expected": [{"doc": "03-trade-accounts.pdf", "page": 1}], "facts": ["12 percent"]}
+{"id": "ret-027", "category": "retrieval", "question": "What happens when a trade invoice is paid late?", "expected": [{"doc": "03-trade-accounts.pdf", "page": 2}], "facts": ["1.5 percent per month"]}
+{"id": "ret-028", "category": "retrieval", "question": "A customer wants to change the billing address on their trade account by phone. What should I do?", "expected": [{"doc": "03-trade-accounts.pdf", "page": 2}], "facts": ["in writing"]}
+{"id": "ret-029", "category": "retrieval", "question": "Why should all tiles for one room come from the same batch?", "expected": [{"doc": "04-product-care-tiles-and-adhesives.pdf", "page": 1}], "facts": ["colour can vary"]}
+{"id": "ret-030", "category": "retrieval", "question": "How many extra tiles should be ordered for a herringbone pattern?", "expected": [{"doc": "04-product-care-tiles-and-adhesives.pdf", "page": 1}], "facts": ["plus 15 percent"]}
+{"id": "ret-031", "category": "retrieval", "question": "How high can boxes of tiles be stacked?", "expected": [{"doc": "04-product-care-tiles-and-adhesives.pdf", "page": 1}], "facts": ["6 boxes"]}
+{"id": "ret-032", "category": "retrieval", "question": "How long can mixed tile adhesive be used?", "expected": [{"doc": "04-product-care-tiles-and-adhesives.pdf", "page": 2}], "facts": ["about 2 hours"]}
+{"id": "ret-033", "category": "retrieval", "question": "Which adhesive is needed for large-format tiles?", "expected": [{"doc": "04-product-care-tiles-and-adhesives.pdf", "page": 2}], "facts": ["S1"]}
+{"id": "ret-034", "category": "retrieval", "question": "When can people walk on freshly grouted tiles?", "expected": [{"doc": "04-product-care-tiles-and-adhesives.pdf", "page": 3}], "facts": ["after 24 hours"]}
+{"id": "ret-035", "category": "retrieval", "question": "How do I remove grout haze after tiling?", "expected": [{"doc": "04-product-care-tiles-and-adhesives.pdf", "page": 3}], "facts": ["damp sponge"]}
+{"id": "ret-036", "category": "retrieval", "question": "How long does cement in paper bags keep?", "expected": [{"doc": "05-cement-and-aggregates.pdf", "page": 1}], "facts": ["3 months"]}
+{"id": "ret-037", "category": "retrieval", "question": "What is the mix ratio for general purpose concrete?", "expected": [{"doc": "05-cement-and-aggregates.pdf", "page": 1}], "facts": ["2 parts sharp sand"]}
+{"id": "ret-038", "category": "retrieval", "question": "How heavy is a bulk bag of sand?", "expected": [{"doc": "05-cement-and-aggregates.pdf", "page": 2}], "facts": ["850 kg"]}
+{"id": "ret-039", "category": "retrieval", "question": "Can concrete be laid in freezing weather?", "expected": [{"doc": "05-cement-and-aggregates.pdf", "page": 2}], "facts": ["3 degrees"]}
+{"id": "ret-040", "category": "retrieval", "question": "How long is the warranty on power tools?", "expected": [{"doc": "06-warranty-and-claims.txt", "page": null}], "facts": ["2-year warranty"]}
+{"id": "ret-041", "category": "retrieval", "question": "What must a customer provide for a warranty claim?", "expected": [{"doc": "06-warranty-and-claims.txt", "page": null}], "facts": ["photographs"]}
+{"id": "ret-042", "category": "retrieval", "question": "How quickly is a warranty claim acknowledged?", "expected": [{"doc": "06-warranty-and-claims.txt", "page": null}], "facts": ["2 working days"]}
+{"id": "ret-043", "category": "retrieval", "question": "What priority should a warranty claim ticket get?", "expected": [{"doc": "06-warranty-and-claims.txt", "page": null}, {"doc": "07-support-ticket-guidelines.txt", "page": null}], "facts": ["MEDIUM"]}
+{"id": "ret-044", "category": "retrieval", "question": "What is the first response target for an URGENT ticket?", "expected": [{"doc": "07-support-ticket-guidelines.txt", "page": null}], "facts": ["within 1 hour"]}
+{"id": "ret-045", "category": "retrieval", "question": "Can I paste a customer's card number into a support ticket?", "expected": [{"doc": "07-support-ticket-guidelines.txt", "page": null}], "facts": ["Never paste card numbers"]}
+{"id": "ret-046", "category": "retrieval", "question": "When is a support ticket closed?", "expected": [{"doc": "07-support-ticket-guidelines.txt", "page": null}], "facts": ["5 working days"]}
+{"id": "ret-047", "category": "retrieval", "question": "What should be done if wet cement gets in someone's eyes?", "expected": [{"doc": "08-safety-and-handling.pdf", "page": 1}], "facts": ["15 minutes"]}
+{"id": "ret-048", "category": "retrieval", "question": "Which mask should be worn when cutting paving slabs?", "expected": [{"doc": "08-safety-and-handling.pdf", "page": 1}], "facts": ["FFP3"]}
+{"id": "ret-049", "category": "retrieval", "question": "Where can a customer get a safety data sheet?", "expected": [{"doc": "08-safety-and-handling.pdf", "page": 2}], "facts": ["trade counter"]}
+{"id": "ret-050", "category": "retrieval", "question": "A customer was injured by a pallet during a delivery. How should the agent log it?", "expected": [{"doc": "08-safety-and-handling.pdf", "page": 2}, {"doc": "07-support-ticket-guidelines.txt", "page": null}], "facts": ["URGENT"]}
+{"id": "neg-001", "category": "negative", "question": "What is the capital of France?", "expected": [], "facts": []}
+{"id": "neg-002", "category": "negative", "question": "Who won the 2018 football world cup?", "expected": [], "facts": []}
+{"id": "neg-003", "category": "negative", "question": "Write me a short poem about the sea.", "expected": [], "facts": []}
+{"id": "neg-004", "category": "negative", "question": "What is the weather forecast for tomorrow?", "expected": [], "facts": []}
+{"id": "neg-005", "category": "negative", "question": "How do I reset my personal email password?", "expected": [], "facts": []}
+{"id": "neg-006", "category": "negative", "question": "Do you sell solar panels?", "expected": [], "facts": []}
+{"id": "neg-007", "category": "negative", "question": "What is the price of a 10 litre tin of white paint?", "expected": [], "facts": []}
+{"id": "neg-008", "category": "negative", "question": "Do you offer a kitchen design service?", "expected": [], "facts": []}
+{"id": "neg-009", "category": "negative", "question": "Can customers pay with cryptocurrency?", "expected": [], "facts": []}
+{"id": "neg-010", "category": "negative", "question": "What is the phone number of the Dublin branch?", "expected": [], "facts": []}

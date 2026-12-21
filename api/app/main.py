@@ -11,6 +11,7 @@ from app.infrastructure.db import make_engine, make_sessionmaker
 from app.modules import health
 from app.modules.auth.router import router as auth_router
 from app.modules.documents.router import router as documents_router
+from app.modules.evaluations.router import router as evaluations_router
 
 API_PREFIX = "/api/v1"
 
@@ -43,6 +44,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(health.router, prefix=API_PREFIX)
     app.include_router(auth_router, prefix=API_PREFIX)
     app.include_router(documents_router, prefix=API_PREFIX)
+    app.include_router(evaluations_router, prefix=API_PREFIX)
     return app
 
 

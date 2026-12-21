@@ -147,10 +147,10 @@ Tickets are created **only** by an approved `create_support_ticket` tool call. T
 ### Evaluations — admin
 | Method | Path | Notes |
 |---|---|---|
-| POST | `/evaluations` | `{dataset:"helix-core", config_overrides?:{chunk_size?, overlap?, top_k?, threshold?}}` → 202 `{id, status:"RUNNING"}`. One running eval per org (409) |
-| GET | `/evaluations` | Run list with summary metrics |
-| GET | `/evaluations/{id}` | Summary, config, per-metric means, `results[]`, `baseline_delta` |
-| POST | `/evaluations/{id}/baseline` | Marks the run as the baseline for its dataset |
+| POST | `/evaluations` | `{dataset:"helix-core", config_overrides?:{chunk_size? 64–1000, overlap? ≤ chunk_size/2, top_k? 1–20, threshold? 0–1}}` → 201 with the finished run (`status:"COMPLETED"`, `config`, `summary`). Synchronous: the retrieval suite runs in seconds (ADR-0008). One running eval per org (409 `evaluation_running`); a run stuck in RUNNING for 10 min is marked FAILED. Unknown keys → 422 |
+| GET | `/evaluations` | `{items, next_cursor}`, newest first, with summary metrics |
+| GET | `/evaluations/{id}` | Run plus `results[]` (per case) and `baseline_delta` (`{baseline_id, <metric>: run − baseline}`, `null` without a baseline) |
+| POST | `/evaluations/{id}/baseline` | Marks the run as the baseline for its dataset (unmarks the previous one). 409 `not_completed` unless COMPLETED |
 
 ### Dashboard and settings
 | Method | Path | Notes |
