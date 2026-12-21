@@ -30,6 +30,7 @@ class Settings(BaseSettings):
 
     embedding_model: str = "BAAI/bge-small-en-v1.5"
     embedding_dim: int = 384
+    models_dir: Path = Path(__file__).resolve().parents[2] / "models"
     chunk_tokens: int = 700
     chunk_overlap: int = 100
     top_k: int = 5
