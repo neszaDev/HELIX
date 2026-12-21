@@ -100,6 +100,34 @@ Plan: `docs/superpowers/plans/2026-12-21-m0-bootstrap.md` (executed inline, TDD 
 
 **Next actions:** M2 (document upload and ingestion) after acceptance.
 
+## 2026-12-21 · M2 Documents and ingestion (branch `m2-ingestion`, commits 5f99c16..HEAD)
+
+**Completed (plan `docs/superpowers/plans/2026-12-21-m2-ingestion.md`, Tasks 1–4)**
+- Ingestion core: pypdf per-page extraction (TXT: UTF-8/BOM, cp1252 fallback), normalisation (NFKC, de-hyphenation, page numbers and repeated PDF headers/footers removed at page edges only), sentence-window chunking with the embedding model's own tokenizer (700/100 tokens, one page per chunk), fastembed `BAAI/bge-small-en-v1.5` (384-dim, normalised, model-card query prefix) loaded offline from bundled files.
+- `POST /documents` (admin; multipart parsed only after auth and CSRF): validation by magic bytes plus extension, 4 MB / 200 pages, encrypted and malformed PDFs rejected with 400, duplicates 409, ingestion in the request (ADR-0008). `GET /documents` (cursor pagination, status and filename filters), `GET /documents/{id}`, `/chunks?page=`, `/file` (attachment, sanitised filename, nosniff). `POST /documents/{id}/retry` (FAILED only, atomic claim), `DELETE` (cascade), 10-minute reaper for interrupted ingestion.
+- Bounds: 2 M characters, 600 chunks, 2 MB of content stream per PDF page; the DB connection is released during CPU work; Next.js rewrite proxy timeout raised to 120 s.
+- Stable `DOC-nn` codes from a per-org counter (migrations 0002, 0003); numbers are never reused after deletes.
+- Demo: 8 authored synthetic policy documents for "Bricklore Supply Co. (demo)" (6 rendered as PDF, 2 TXT), ingested by the container seed, undeletable. Demo users cannot upload (author decision, 2026-12-21): the shared demo knowledge base is read-only.
+- The API image bundles the embedding model at build time and runs with `HF_HUB_OFFLINE=1`; CI fetches the model with a cache.
+
+**Evidence (local, 2026-12-21)**
+- `cd api && uv run pytest`: 114 passed. `ruff check`, `ruff format --check`, `mypy app` (strict): clean. `alembic check`: no drift.
+- Web (touched `next.config.ts`): `pnpm lint`, `pnpm typecheck`, `pnpm test` (4 passed), `pnpm build`: pass.
+- Clean Compose: `docker compose down -v && docker compose build --no-cache && docker compose up -d --wait && scripts/smoke_compose.sh` → SMOKE PASSED, including "8 seeded demo documents READY".
+- DoD timing: the seed ingested the 8 demo documents in **0.9 s** (target < 60 s). A restart ingests 0 (idempotent).
+- Live through `:3000`: a 1.55 MB TXT → 513 chunks, 201 READY in 57 s (past Next's former 30 s proxy default); an 18 KB PDF whose content stream inflates to ~6 MB → FAILED "This PDF is too complex to index." in 0.02 s; a renamed `.exe` → 400 `unsupported_file`.
+- actionlint: clean.
+
+**Final review:** a fresh reviewer (opus) returned 1 Critical, 4 Important, 10 Minor. Fixed, each RED→GREEN: C1 demo uploads into the shared org; I1 malformed PDFs returning 500; I2 unbounded extraction and an idle-in-transaction connection during CPU work; I3 the 30 s proxy cut-off; I4 the normaliser deleting table numbers, step headings and mid-page lines; two minors re-graded Important (DOC numbers reused after delete; hard-split chunks 1–2 tokens over size); unbounded chunk length folded into I2.
+
+**Deferred minors** (ledger): deleting a document mid-ingestion returns 500 to the uploader; filenames over 200 characters lose their extension and are rejected; one bad UTF-8 byte switches a TXT to cp1252 and UTF-16 TXT is rejected; a model cache file is unreadable by the non-root user (log noise); a chunked upload over 10 MB via `:3000` gets 422 instead of 413; paragraph breaks become spaces inside chunks.
+
+**Known trade-offs:** an identical line at the top or bottom of at least half of a PDF's pages (3+ pages) is treated as a header/footer and removed. Runs of more than 100 non-space characters are truncated to 100 in chunk text (the file itself is untouched).
+
+**M2 acceptance status:** awaiting the author. CI still not run (no remote).
+
+**Next actions:** M3 (retrieval, citations and the retrieval eval baseline) after acceptance.
+
 ## Definition of Done (master prompt §11)
 
 - [x] Product documentation exists (`PRODUCT.md`, `docs/PRD.md`)
@@ -110,8 +138,8 @@ Plan: `docs/superpowers/plans/2026-12-21-m0-bootstrap.md` (executed inline, TDD 
 - [x] Database schema and migrations work (M1: round-trip test, clean Compose migrate)
 - [x] API documentation exists (design; OpenAPI generated at M0+)
 - [ ] Authentication works (API verified in M1; sign-in UI not built yet)
-- [ ] Document upload works
-- [ ] Ingestion pipeline works
+- [ ] Document upload works (API verified in M2; upload UI not built yet)
+- [x] Ingestion pipeline works (M2: tests + clean Compose seed + live uploads)
 - [ ] Vector retrieval works
 - [ ] RAG chat works with real citations
 - [ ] Agent executes authorized tools
