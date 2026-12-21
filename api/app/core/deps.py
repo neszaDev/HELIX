@@ -68,3 +68,6 @@ async def require_admin(ctx: CurrentUser) -> AuthContext:
     if ctx.role != "ADMIN":
         raise ApiError(403, "forbidden", "Only admins can do this.")
     return ctx
+
+
+AdminUser = Annotated[AuthContext, Depends(require_admin)]

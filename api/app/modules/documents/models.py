@@ -30,6 +30,7 @@ class Document(Base):
         CheckConstraint("size_bytes > 0", name="size_positive"),
         CheckConstraint("status IN ('PENDING','PROCESSING','READY','FAILED')", name="status"),
         UniqueConstraint("organization_id", "checksum"),
+        UniqueConstraint("organization_id", "doc_number"),
         Index("ix_documents_org_status", "organization_id", "status"),
     )
     id: Mapped[uuid.UUID] = uuid_pk()
@@ -37,6 +38,7 @@ class Document(Base):
     created_by: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("users.id", ondelete="SET NULL")
     )
+    doc_number: Mapped[int] = mapped_column(Integer)  # per org; shown as DOC-nn
     filename: Mapped[str] = mapped_column(Text)
     mime_type: Mapped[str] = mapped_column(String(100))
     size_bytes: Mapped[int] = mapped_column(Integer)
