@@ -28,3 +28,9 @@ env/.env.*
 .impeccable/review/
 .impeccable/mocks/
 .impeccable/config.local.json
+
+# next / vercel
+.vercel
+*.pem
+.pnp
+.pnp.*

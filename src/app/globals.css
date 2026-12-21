@@ -1,0 +1,50 @@
+@import "tailwindcss";
+
+/* Permit-to-Work tokens: docs/DESIGN_BRIEF.md §7 */
+:root {
+  --ground: #f2f3f1;
+  --surface: #ffffff;
+  --ink: #16191c;
+  --ink-muted: #5b6166;
+  --rule: #d5d8d4;
+  --mandatory: #0b5394;
+  --safe: #1e7b4a;
+  --warning: #f2c200;
+  --prohibition: #c1272d;
+}
+
+@theme inline {
+  --color-ground: var(--ground);
+  --color-surface: var(--surface);
+  --color-ink: var(--ink);
+  --color-ink-muted: var(--ink-muted);
+  --color-rule: var(--rule);
+  --color-mandatory: var(--mandatory);
+  --color-safe: var(--safe);
+  --color-warning: var(--warning);
+  --color-prohibition: var(--prohibition);
+  --font-sans: var(--font-overpass);
+  --font-mono: var(--font-overpass-mono);
+}
+
+html {
+  background: var(--ground);
+  color: var(--ink);
+  font-family: var(--font-overpass), system-ui, sans-serif;
+  caret-color: var(--mandatory);
+  accent-color: var(--mandatory);
+}
+
+::selection {
+  background: var(--mandatory);
+  color: var(--surface);
+}
+
+:focus-visible {
+  outline: 2px solid var(--mandatory);
+  outline-offset: 2px;
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
