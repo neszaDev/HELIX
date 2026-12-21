@@ -1,0 +1,47 @@
+from functools import lru_cache
+from pathlib import Path
+
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+ENV_FILE = Path(__file__).resolve().parents[3] / "env" / ".env"
+
+
+class Settings(BaseSettings):
+    """Runtime configuration. Names and defaults mirror docs/DEPLOYMENT.md §2."""
+
+    model_config = SettingsConfigDict(env_file=ENV_FILE, extra="ignore")
+
+    database_url: str = "postgresql+psycopg://helix:helix@localhost:5432/helix"
+    app_origin: str = "http://localhost:3000"
+    allowed_origins: str = ""
+    cookie_secure: bool = False
+    log_level: str = "INFO"
+
+    llm_provider: str = "fake"
+    llm_model: str = ""
+    llm_fallback_models: str = ""
+
+    embedding_model: str = "BAAI/bge-small-en-v1.5"
+    embedding_dim: int = 384
+    chunk_tokens: int = 700
+    chunk_overlap: int = 100
+    top_k: int = 5
+    similarity_threshold: float = 0.35
+
+    agent_max_iterations: int = 6
+    agent_max_tokens_per_run: int = 12000
+    tool_timeout_s: int = 10
+    run_timeout_s: int = 120
+
+    quota_runs_per_day: int = 50
+    global_llm_calls_per_day: int = 10000
+    max_upload_mb: int = 4
+    max_pdf_pages: int = 200
+
+    demo_mode: bool = True
+    registration_enabled: bool = True
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()

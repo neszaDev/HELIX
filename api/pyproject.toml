@@ -1,0 +1,38 @@
+[project]
+name = "helix-api"
+version = "0.1.0"
+description = "HELIX AI backend"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+  "fastapi>=0.168,<0.169",
+  "uvicorn[standard]>=0.58",
+  "pydantic>=2.14",
+  "pydantic-settings>=2.6",
+  "sqlalchemy[asyncio]>=2.1,<2.2",
+  "psycopg[binary]>=3.3",
+]
+
+[dependency-groups]
+dev = [
+  "pytest>=9.2",
+  "anyio>=4",
+  "httpx>=0.29",
+  "ruff>=0.17",
+  "mypy>=2.5",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "S", "ASYNC", "RUF"]
+ignore = ["S101"]
+
+[tool.mypy]
+strict = true
+plugins = ["pydantic.mypy"]
