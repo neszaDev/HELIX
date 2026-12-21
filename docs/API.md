@@ -96,10 +96,10 @@ Every chat message is handled by the agent. The agent decides whether to call `s
 | GET | `/conversations/{id}` | `{id, title, created_at, updated_at}` |
 | DELETE | `/conversations/{id}` | → 204 |
 | GET | `/conversations/{id}/messages` | `[{id, role, content, citations[], agent_run_id, created_at}]` |
-| POST | `/conversations/{id}/messages` | `{content}` (1–4000 chars after trimming) → **`text/event-stream`** (below). Creates the user message and an agent run (`RUN-nnnn`). 6 per user per minute and `QUOTA_RUNS_PER_DAY` runs per user per day (demo `DEMO_QUOTA_RUNS_PER_DAY`) → 429 `rate_limited`. Every free model open on the circuit breaker → 429 `quota_exceeded` before anything is stored |
+| POST | `/conversations/{id}/messages` | `{content}` (1–4000 chars after trimming) → **`text/event-stream`** (below). Creates the user message and an agent run (`RUN-nnnn`). 6 per user per minute and `QUOTA_RUNS_PER_DAY` runs per user per day (demo `DEMO_QUOTA_RUNS_PER_DAY`) → 429 `rate_limited`. Every free model open on the circuit breaker → 429 `quota_exceeded` before any message or run is stored. Demo visitors share one demo user, so their chats, runs and chat limits are scoped to their own session |
 
 ### SSE stream format
-`Content-Type: text/event-stream`, `Cache-Control: no-cache`, `X-Accel-Buffering: no`. A heartbeat comment `: ping` is sent every 15 s. Each event carries `id:` (sequence) and one JSON `data:` line.
+`Content-Type: text/event-stream`, `Cache-Control: no-cache, no-transform` (`no-transform` stops the Next.js proxy from gzip-buffering the stream), `X-Accel-Buffering: no`. A heartbeat comment `: ping` is sent every 15 s. Each event carries `id:` (sequence) and one JSON `data:` line.
 
 | event | data | When |
 |---|---|---|
