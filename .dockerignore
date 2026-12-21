@@ -1,0 +1,9 @@
+.git
+node_modules
+.next
+api
+docs
+.superpowers
+.impeccable
+env/.env
+**/.DS_Store
