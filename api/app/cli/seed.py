@@ -10,6 +10,7 @@ from typing import NamedTuple
 from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.cli.business_data import seed_business_data
 from app.cli.pdf import text_pdf
 from app.core.config import get_settings
 from app.core.security import hash_password_async
@@ -136,11 +137,13 @@ async def main() -> None:
         started = time.perf_counter()
         added = await seed_demo_documents(db, demo)
         baseline = await seed_demo_baseline(db, demo)
+        business = await seed_business_data(db, demo.org.id)
     await engine.dispose()
     elapsed = time.perf_counter() - started
     print(
         f"demo org ready: {demo.org.id}; {added} documents ingested and"
-        f" {'an' if baseline else 'no new'} eval baseline in {elapsed:.1f}s"
+        f" {'an' if baseline else 'no new'} eval baseline, {business} business rows"
+        f" in {elapsed:.1f}s"
     )
 
 
