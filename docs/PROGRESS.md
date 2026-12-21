@@ -124,7 +124,7 @@ Plan: `docs/superpowers/plans/2026-12-21-m0-bootstrap.md` (executed inline, TDD 
 
 **Known trade-offs:** an identical line at the top or bottom of at least half of a PDF's pages (3+ pages) is treated as a header/footer and removed. Runs of more than 100 non-space characters are truncated to 100 in chunk text (the file itself is untouched).
 
-**M2 acceptance status:** awaiting the author. CI still not run (no remote).
+**M2 acceptance status:** ACCEPTED on 2026-12-21 by the author on local evidence. CI still not run (no remote).
 
 **Next actions:** M3 (retrieval, citations and the retrieval eval baseline) after acceptance.
 
