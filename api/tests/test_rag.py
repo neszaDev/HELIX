@@ -170,3 +170,16 @@ async def test_below_threshold_returns_insufficient_context(
     )
     assert not on.insufficient and on.items[0].text == TILES
     assert all(i.score >= 0.3 for i in on.items) and "[1] DOC-01 p.1" in on.context
+
+
+def test_validate_citations_handles_page_words_ranges_and_odd_hyphens() -> None:
+    retrieved = [item("DOC-02", 4, score=0.9), item("DOC-02", 5, score=0.6)]
+    answer, citations, dropped = validate_citations(
+        "F [DOC-02 page 5]. G [DOC-02 pp. 4-5]. H [DOC-02 p.4-5]. I [DOC-02 p.4 and p.5]. "
+        "J [DOC\u201102 p.4]. K [DOC-12345]. L DOC-02 page 5.",
+        retrieved,
+    )
+    assert answer == (
+        "F [DOC-02 p.5]. G [DOC-02 p.4]. H [DOC-02 p.4]. I. J [DOC-02 p.4]. K. L [DOC-02 p.5]."
+    )
+    assert [c.code for c in citations] == ["DOC-02 p.5", "DOC-02 p.4"] and dropped == 2

@@ -128,6 +128,61 @@ Plan: `docs/superpowers/plans/2026-12-21-m0-bootstrap.md` (executed inline, TDD 
 
 **Next actions:** M3 (retrieval, citations and the retrieval eval baseline) after acceptance.
 
+## 2026-12-21 · M3 Retrieval, citations and the retrieval eval (branch `m3-rag`, commits 6e9cd7a..HEAD)
+
+**Completed (plan `docs/superpowers/plans/2026-12-21-m3-rag.md`, Tasks 1–3)**
+- Retrieval: query embedding off the event loop, pgvector HNSW cosine with `hnsw.iterative_scan = relaxed_order`, filtered by the caller's org and `status = READY`, top-k by score.
+- Context: numbered source blocks (`[n] DOC-02 p.4 · filename`). Quoted chunk text is fenced, and every line is prefixed `| `, so text inside a document cannot forge a source header.
+- Citation validator: accepts `[DOC-02 p.4]`, `(DOC-2, p. 4)`, `DOC-02 p4`, `page 4`, `pp. 4-5` (cites the first page), lowercase and Unicode hyphens. Keeps only retrieved chunks, canonicalises them and dedupes. Strips anything else, including bracketed text it cannot parse.
+- `search_knowledge` tool: results below the similarity threshold are dropped. No result clearing it means insufficient context.
+- Retrieval eval `helix-core` v1 (`api/evals/`): 50 answerable questions with expected pages and fact phrases, plus 10 unanswerable ones.
+  - Metrics: recall@k, precision@k, MRR, context recall and precision, negative rejection, and a threshold sweep. No LLM judge.
+  - API: `POST/GET /evaluations` and `GET /evaluations/{id}`, with per-case results and `baseline_delta`. Also `POST /evaluations/{id}/baseline`.
+  - Admin only. One run at a time per org (409). 20 runs per org per hour.
+  - CLI: `app.cli.run_eval`.
+  - The demo baseline is seeded at startup and demo users cannot move it.
+- Defaults set from measurements, with the selection rule written down before the runs (TECHNICAL_REQUIREMENTS §9–10): `CHUNK_TOKENS=400`, `CHUNK_OVERLAP=60`, `SIMILARITY_THRESHOLD=0.60`.
+
+**Measured (committed JSON in `api/evals/results/`, 60 cases, top-5)**
+
+| Config | recall@5 | precision@5 | MRR | context recall | context precision |
+|---|---|---|---|---|---|
+| 700/100 | 1.0 | 0.212 | 0.925 | 1.0 | 0.224 |
+| 400/60 (chosen) | 1.0 | 0.212 | 0.925 | 1.0 | 0.224 |
+| 200/30 (sensitivity only) | 1.0 | 0.288 | 0.943 | 1.0 | 0.252 |
+
+- 700/100 and 400/60 are identical because no demo page exceeds 299 tokens, so both produce one chunk per page. The tie-break chose 400/60 because it fits bge-small's 512-token window. This is not a measured win.
+- Threshold sweep (400/60): at 0.35, the old guess, 100% of answerable questions are grounded but 0% of unanswerable ones are rejected. At 0.60, 98% are grounded and 90% rejected (balanced accuracy 0.94, the best value in 0.30–0.80).
+- The threshold was tuned and is reported on the same 60 cases, so expect it to do worse on new questions.
+- The 17-chunk corpus saturates recall@5. Dataset v2 needs longer, harder documents.
+
+**Evidence (local, 2026-12-21)**
+- `cd api && uv run pytest`: 139 passed. `ruff check`, `ruff format --check`, `mypy app` (strict): clean. `alembic check`: no drift.
+- Clean Compose (`down -v`, `build --no-cache`, `up --wait`, `scripts/smoke_compose.sh`) → SMOKE PASSED. The smoke now has the demo admin run the eval through `:3000`: it returns COMPLETED over 60 cases with a delta of 0 against the seeded baseline.
+  - After the review fixes, the stack was rebuilt with the dependency cache and the smoke passed again.
+  - A restart seeds no second baseline.
+- The eval run inside the container reproduces the committed 400/60 numbers exactly.
+- `test_in_memory_index_matches_db_retrieval` pins the eval's in-memory index to the DB retrieval path. It checks the first 12 cases, by text.
+
+**Final review:** a fresh reviewer (opus) returned 0 Critical, 2 Important and 8 Minor findings. Both Important findings were fixed, each RED→GREEN:
+- I1: the validator cited the wrong page or left debris for `page 4`, `pp. 4-5`, `p.4-5` and `p.4 and p.5`, and missed U+2011 hyphens.
+- I2: any demo visitor could move the shared baseline, and none was seeded.
+
+**Deferred minors** (ledger):
+- The org-filter test never reaches the HNSW plan at test sizes.
+- The pinning test covers 12 cases by text, not all 60 by score.
+- A failed eval returns 201 with FAILED, and a failed results commit leaves RUNNING for 10 minutes.
+- The `_quote` comment overclaims.
+- Filenames can carry U+2028 into a source header (admin upload only).
+- The eval quota is shared by all demo visitors, and the index cache rebuilds on each new chunking override.
+- `docs/DEPLOYMENT.md` still lists the old defaults, and the CLAUDE.md layout line says `evals/` is at the repo root.
+- The README does not define `passed`.
+- The dataset is saturated.
+
+**M3 acceptance status:** awaiting the author's review of local evidence. CI not run (no remote).
+
+**Next actions:** M4 (LLM provider abstraction and grounded RAG chat with streaming) after acceptance.
+
 ## Definition of Done (master prompt §11)
 
 - [x] Product documentation exists (`PRODUCT.md`, `docs/PRD.md`)
@@ -140,12 +195,12 @@ Plan: `docs/superpowers/plans/2026-12-21-m0-bootstrap.md` (executed inline, TDD 
 - [ ] Authentication works (API verified in M1; sign-in UI not built yet)
 - [ ] Document upload works (API verified in M2; upload UI not built yet)
 - [x] Ingestion pipeline works (M2: tests + clean Compose seed + live uploads)
-- [ ] Vector retrieval works
+- [x] Vector retrieval works (M3: org/READY-filtered pgvector retrieval tests, eval pinned to the DB path; HNSW plan not exercised at test sizes)
 - [ ] RAG chat works with real citations
 - [ ] Agent executes authorized tools
 - [ ] Human approval works
 - [ ] Agent traces are persisted
-- [ ] Evaluation dataset runs successfully
+- [ ] Evaluation dataset runs successfully (M3: retrieval suite runs via API, CLI and Compose smoke; answer and tool evals come with the LLM/agent)
 - [ ] Frontend is fully integrated
 - [ ] Tests pass
 - [ ] Production builds succeed

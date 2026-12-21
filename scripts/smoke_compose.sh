@@ -75,6 +75,10 @@ run=$(curl -fsS -b "$admin_jar" -H "X-CSRF-Token: $csrf" -H 'Content-Type: appli
   -d '{"dataset":"helix-core"}' http://localhost:3000/api/v1/evaluations) || fail "evaluation failed"
 summary=$(python3 -c 'import json,sys; d=json.load(sys.stdin); print(d["status"], d["summary"]["cases"])' <<<"$run")
 [[ "$summary" == "COMPLETED 60" ]] || fail "evaluation status/cases: $summary"
-check "retrieval eval COMPLETED over 60 cases through :3000"
+run_id=$(python3 -c 'import json,sys; print(json.load(sys.stdin)["id"])' <<<"$run")
+detail=$(curl -fsS -b "$admin_jar" "http://localhost:3000/api/v1/evaluations/$run_id") || fail "eval detail failed"
+python3 -c 'import json,sys; assert json.load(sys.stdin)["baseline_delta"]["recall_at_k"] == 0' <<<"$detail" \
+  || fail "no seeded baseline delta: $detail"
+check "retrieval eval COMPLETED over 60 cases, delta vs seeded baseline is 0"
 
 echo "SMOKE PASSED"

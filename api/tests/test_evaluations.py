@@ -6,7 +6,7 @@ from httpx import AsyncClient
 from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.cli.seed import seed_demo, seed_demo_documents
+from app.cli.seed import seed_demo, seed_demo_baseline, seed_demo_documents
 from app.core.config import get_settings
 from app.modules.auth.models import User
 from app.modules.evaluations.corpus import corpus_index, corpus_pages
@@ -167,3 +167,22 @@ async def test_eval_runs_are_rate_limited_per_org(
     r = await admin.post(EVALS, json=BODY)
     assert r.status_code == 429 and r.json()["code"] == "rate_limited"
     assert len((await admin.get(EVALS)).json()["items"]) == 2
+
+
+async def test_demo_baseline_is_seeded_once_and_locked(
+    client: AsyncClient, db: AsyncSession
+) -> None:
+    demo = await seed_demo(db)
+    assert await seed_demo_baseline(db, demo) is True
+    assert await seed_demo_baseline(db, demo) is False
+    base = await db.scalar(select(EvaluationRun).where(EvaluationRun.is_baseline.is_(True)))
+    assert base is not None and base.organization_id == demo.org.id
+    assert base.config["threshold"] == get_settings().similarity_threshold
+    await client.post("/api/v1/auth/demo", json={"role": "ADMIN"})
+    client.headers["X-CSRF-Token"] = client.cookies["helix_csrf"]
+    run = (await client.post(EVALS, json={**BODY, "config_overrides": {"top_k": 1}})).json()
+    assert run["status"] == "COMPLETED"
+    r = await client.post(f"{EVALS}/{run['id']}/baseline")
+    assert r.status_code == 403 and r.json()["code"] == "demo_restricted"
+    detail = (await client.get(f"{EVALS}/{run['id']}")).json()
+    assert detail["baseline_delta"]["baseline_id"] == str(base.id)

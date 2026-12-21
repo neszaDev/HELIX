@@ -5,9 +5,16 @@ from dataclasses import dataclass
 from app.modules.rag.context import citation_code
 from app.modules.rag.retrieve import Retrieved
 
-# [DOC-02 p.4], (DOC-2, p. 4), DOC-02 p4, doc-02 — with an optional leading space to remove.
+_DASH = "[-\u2010\u2011\u2012\u2013\u2014]"
+# "p.4", ", p 4", "page 4", "pp. 4-5" (a range cites its first page).
+_PAGE = rf"\s*,?\s*(?:pp?\.?|pages?)\s*(\d+)(?:\s*{_DASH}\s*\d+)?"
+_PAGE_ONLY = re.compile(rf"(?:{_PAGE})?\s*", re.IGNORECASE)
+# Bracketed "[DOC-02 …]" / "(DOC-2, …)" takes everything up to the closing bracket, so text it
+# cannot parse ("p.4 and p.5") drops the citation instead of leaving debris; bare "DOC-02 p4".
+# Each with an optional leading space to remove.
 _MARKER = re.compile(
-    r"\s?[\[(]?\s*\bDOC-(\d{1,4})(?:\s*,?\s*p\.?\s*(\d{1,4}))?\s*[\])]?", re.IGNORECASE
+    rf"\s?(?:[\[(]\s*DOC{_DASH}\s*(\d+)([^\[\]()\n]*)[\])]|\bDOC{_DASH}(\d+)((?:{_PAGE})?))",
+    re.IGNORECASE,
 )
 
 
@@ -37,9 +44,12 @@ def validate_citations(answer: str, retrieved: list[Retrieved]) -> tuple[str, li
 
     def replace(m: re.Match[str]) -> str:
         nonlocal dropped
-        doc = f"DOC-{int(m.group(1)):02d}"
-        page = int(m.group(2)) if m.group(2) else None
-        hit = _match(doc, page, retrieved)
+        number, rest = (m.group(1), m.group(2)) if m.group(1) else (m.group(3), m.group(4))
+        parsed = _PAGE_ONLY.fullmatch(rest)
+        hit = None
+        if parsed and len(number) <= 4:
+            page = int(parsed.group(1)) if parsed.group(1) else None
+            hit = _match(f"DOC-{int(number):02d}", page, retrieved)
         if hit is None:
             dropped += 1
             return ""

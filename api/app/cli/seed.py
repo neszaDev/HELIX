@@ -98,6 +98,33 @@ async def seed_demo_documents(db: AsyncSession, demo: DemoOrg) -> int:
     return added
 
 
+async def seed_demo_baseline(db: AsyncSession, demo: DemoOrg) -> bool:
+    """Run the retrieval eval at the configured defaults and mark it the demo baseline, once."""
+    # Local import: the eval corpus imports this module for the demo documents.
+    from app.modules.evaluations import service as evaluations
+    from app.modules.evaluations.models import EvaluationRun
+    from app.modules.evaluations.schemas import EvalConfig
+
+    existing = select(EvaluationRun.id).where(
+        EvaluationRun.organization_id == demo.org.id, EvaluationRun.is_baseline.is_(True)
+    )
+    if await db.scalar(existing) is not None:
+        return False
+    s = get_settings()
+    config = EvalConfig(
+        chunk_size=s.chunk_tokens,
+        overlap=s.chunk_overlap,
+        top_k=s.top_k,
+        threshold=s.similarity_threshold,
+        embedding_model=s.embedding_model,
+    )
+    run = await evaluations.run_retrieval_eval(db, demo.org.id, None, "helix-core", config)
+    if run.status != "COMPLETED":
+        return False
+    await evaluations.set_baseline(db, run)
+    return True
+
+
 async def main() -> None:
     settings = get_settings()
     if not settings.demo_mode:
@@ -108,9 +135,13 @@ async def main() -> None:
         demo = await seed_demo(db)
         started = time.perf_counter()
         added = await seed_demo_documents(db, demo)
+        baseline = await seed_demo_baseline(db, demo)
     await engine.dispose()
     elapsed = time.perf_counter() - started
-    print(f"demo org ready: {demo.org.id}; {added} documents ingested in {elapsed:.1f}s")
+    print(
+        f"demo org ready: {demo.org.id}; {added} documents ingested and"
+        f" {'an' if baseline else 'no new'} eval baseline in {elapsed:.1f}s"
+    )
 
 
 if __name__ == "__main__":

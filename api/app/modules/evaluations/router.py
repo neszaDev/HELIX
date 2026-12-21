@@ -77,6 +77,8 @@ async def detail(run_id: uuid.UUID, ctx: AdminUser, db: Db) -> EvalDetail:
 
 @router.post("/{run_id}/baseline")
 async def mark_baseline(run_id: uuid.UUID, ctx: AdminUser, db: Db) -> EvalRunOut:
+    if ctx.is_demo:  # the demo org is shared by every visitor; its baseline is seeded
+        raise ApiError(403, "demo_restricted", "The demo baseline is read-only.")
     run = await service.get_run(db, ctx.org_id, run_id)
     if run.status != "COMPLETED":
         raise ApiError(409, "not_completed", "Only a completed run can be the baseline.")
