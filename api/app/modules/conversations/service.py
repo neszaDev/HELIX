@@ -1,0 +1,131 @@
+import asyncio
+import time
+import uuid
+from datetime import timedelta
+from typing import Any
+
+from langchain_core.messages import AIMessage, BaseMessage, HumanMessage
+from sqlalchemy import exists, select, tuple_
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core.deps import AuthContext
+from app.core.errors import ApiError
+from app.core.pagination import decode_cursor, encode_cursor
+from app.core.ratelimit import hit
+from app.infrastructure.llm.factory import ModelSlot, build_slots
+from app.infrastructure.llm.guarded import GuardedModel, any_slot_available
+from app.modules.agent.events import Event
+from app.modules.agent.models import AgentRun
+from app.modules.agent.service import AgentDeps, create_run, run_agent
+from app.modules.conversations.models import Conversation, Message
+
+HISTORY = 10  # prior user/assistant messages given to the agent
+_RUNS: set["asyncio.Task[None]"] = set()  # strong refs: a run outlives its SSE response
+
+
+async def get_own(db: AsyncSession, auth: AuthContext, conv_id: uuid.UUID) -> Conversation:
+    conv = await db.scalar(
+        select(Conversation).where(
+            Conversation.id == conv_id,
+            Conversation.organization_id == auth.org_id,
+            Conversation.user_id == auth.user_id,
+        )
+    )
+    if conv is None:
+        raise ApiError(404, "not_found", "Conversation not found.")
+    return conv
+
+
+async def list_own(
+    db: AsyncSession, auth: AuthContext, cursor: str | None, limit: int
+) -> tuple[list[Conversation], str | None]:
+    stmt = select(Conversation).where(
+        Conversation.organization_id == auth.org_id, Conversation.user_id == auth.user_id
+    )
+    if cursor:
+        stmt = stmt.where(tuple_(Conversation.updated_at, Conversation.id) < decode_cursor(cursor))
+    order = (Conversation.updated_at.desc(), Conversation.id.desc())
+    rows = list(await db.scalars(stmt.order_by(*order).limit(limit + 1)))
+    more, rows = len(rows) > limit, rows[:limit]
+    return rows, encode_cursor(rows[-1].updated_at, rows[-1].id) if more else None
+
+
+async def messages(db: AsyncSession, conv_id: uuid.UUID) -> list[Message]:
+    stmt = select(Message).where(Message.conversation_id == conv_id)
+    return list(await db.scalars(stmt.order_by(Message.created_at, Message.id)))
+
+
+def llm_slots(app_state: Any) -> list[ModelSlot]:
+    slots: list[ModelSlot] | None = getattr(app_state, "llm_slots", None)
+    if slots is None:
+        slots = app_state.llm_slots = build_slots(app_state.settings)
+    return slots
+
+
+async def _history(db: AsyncSession, conv_id: uuid.UUID) -> list[BaseMessage]:
+    stmt = (
+        select(Message)
+        .where(Message.conversation_id == conv_id)
+        .order_by(Message.created_at.desc(), Message.id.desc())
+        .limit(HISTORY)
+    )
+    rows = reversed(list(await db.scalars(stmt)))
+    return [HumanMessage(m.content) if m.role == "user" else AIMessage(m.content) for m in rows]
+
+
+async def _drive(
+    deps: AgentDeps,
+    conv_id: uuid.UUID,
+    history: list[BaseMessage],
+    text: str,
+    queue: "asyncio.Queue[Event | None]",
+) -> None:
+    try:
+        async for event in run_agent(deps, conv_id, history, text):
+            queue.put_nowait(event)
+    finally:
+        queue.put_nowait(None)
+
+
+async def post_message(
+    db: AsyncSession,
+    app_state: Any,
+    auth: AuthContext,
+    conv_id: uuid.UUID,
+    text: str,
+    request_id: str,
+) -> tuple["asyncio.Task[None]", "asyncio.Queue[Event | None]"]:
+    """Check limits, store the user message, create the run and start it in its own task."""
+    settings = app_state.settings
+    conv = await get_own(db, auth, conv_id)
+    await hit(db, f"user:{auth.user_id}:chat:min", timedelta(minutes=1), 6)
+    daily = settings.demo_quota_runs_per_day if auth.is_demo else settings.quota_runs_per_day
+    await hit(db, f"user:{auth.user_id}:runs:day", timedelta(days=1), daily)
+    slots = llm_slots(app_state)
+    if not await any_slot_available(db, slots):
+        replay = bool(await db.scalar(select(exists().where(AgentRun.is_showcase.is_(True)))))
+        raise ApiError(
+            429,
+            "quota_exceeded",
+            "The free model quota is used up for now. Try again later.",
+            extra={"replay_available": replay},
+        )
+    history = await _history(db, conv.id)
+    run = await create_run(db, auth, conv.id, text)
+    db.add(
+        Message(
+            conversation_id=conv.id,
+            organization_id=auth.org_id,
+            role="user",
+            content=text,
+            agent_run_id=run.id,
+        )
+    )
+    await db.commit()
+    guarded = GuardedModel(slots, app_state.sessionmaker, auth.org_id, run.id, settings, request_id)
+    deps = AgentDeps(auth, app_state.sessionmaker, settings, run.id, guarded, time.perf_counter())
+    queue: asyncio.Queue[Event | None] = asyncio.Queue()
+    task = asyncio.create_task(_drive(deps, conv.id, history, text, queue))
+    _RUNS.add(task)
+    task.add_done_callback(_RUNS.discard)
+    return task, queue

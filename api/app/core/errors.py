@@ -33,9 +33,11 @@ class ApiError(HTTPException):
         code: str,
         detail: str | None = None,
         headers: Mapping[str, str] | None = None,
+        extra: Mapping[str, object] | None = None,
     ) -> None:
         super().__init__(status, detail, dict(headers) if headers else None)
         self.code = code
+        self.extra = dict(extra or {})  # extension members of the problem object
 
 
 def _request_id(request: Request) -> str:
@@ -49,6 +51,7 @@ def problem(
     detail: str | None = None,
     errors: list[dict[str, object]] | None = None,
     headers: Mapping[str, str] | None = None,
+    extra: Mapping[str, object] | None = None,
 ) -> JSONResponse:
     rid = _request_id(request)
     body: dict[str, object] = {
@@ -61,6 +64,7 @@ def problem(
     }
     if errors:
         body["errors"] = errors
+    body |= dict(extra or {})
     merged = dict(headers or {})
     if rid:
         merged["X-Request-ID"] = rid
@@ -72,7 +76,8 @@ def install_error_handlers(app: FastAPI) -> None:
     async def http_error(request: Request, exc: StarletteHTTPException) -> JSONResponse:
         detail = exc.detail if isinstance(exc.detail, str) else None
         code = getattr(exc, "code", None)
-        response = problem(request, exc.status_code, code, detail, headers=exc.headers)
+        extra = getattr(exc, "extra", None)
+        response = problem(request, exc.status_code, code, detail, headers=exc.headers, extra=extra)
         if exc.status_code == 401 and SESSION_COOKIE in request.cookies:
             clear_session_cookies(response, request.app.state.settings.cookie_secure)
         return response
