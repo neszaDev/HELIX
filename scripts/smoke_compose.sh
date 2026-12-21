@@ -29,7 +29,7 @@ DOCKERFILE
 check "root .env* excluded from build context"
 
 ready=$(curl -fsS http://localhost:8000/api/v1/health/ready) || fail "api readiness unreachable"
-[[ "$ready" == *'"db":"ok"'* ]] || fail "api readiness: $ready"
+[[ "$ready" == *'"db":"ok"'* && "$ready" == *'"migrations":"head"'* ]] || fail "api readiness: $ready"
 check "api ready with db: $ready"
 
 proxied=$(curl -fsS http://localhost:3000/api/v1/health) || fail "web rewrite unreachable"
@@ -45,5 +45,19 @@ ext=$(docker compose exec -T db psql -U helix -d helix -Atc \
   "select string_agg(extname, ',' order by extname) from pg_extension") || fail "psql failed"
 [[ "$ext" == *citext* && "$ext" == *vector* ]] || fail "extensions: $ext"
 check "db extensions: $ext"
+
+# Demo sign-in, me and logout through the web origin, as a browser would.
+jar=$(mktemp)
+trap 'rm -f "$probe" "$jar"' EXIT
+code=$(curl -sS -o /dev/null -w '%{http_code}' -c "$jar" -H 'Content-Type: application/json' \
+  -d '{"role":"EMPLOYEE"}' http://localhost:3000/api/v1/auth/demo)
+[[ "$code" == 200 ]] || fail "demo login returned $code"
+me=$(curl -fsS -b "$jar" http://localhost:3000/api/v1/auth/me) || fail "me failed"
+[[ "$me" == *'Bricklore Supply Co. (demo)'* ]] || fail "me returned: $me"
+csrf=$(awk '$6 == "helix_csrf" {print $7}' "$jar")
+code=$(curl -sS -o /dev/null -w '%{http_code}' -b "$jar" -X POST -H "X-CSRF-Token: $csrf" \
+  http://localhost:3000/api/v1/auth/logout)
+[[ "$code" == 204 ]] || fail "logout returned $code"
+check "demo login, me and logout through :3000"
 
 echo "SMOKE PASSED"

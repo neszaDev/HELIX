@@ -52,7 +52,9 @@ async def authenticate(db: AsyncSession, data: LoginIn) -> User:
     )
     user = await db.scalar(select(User).where(User.email == data.email))
     stored = user.password_hash if user else DUMMY_HASH
-    if not await run_in_threadpool(verify_password, stored, data.password) or user is None:
+    valid = await run_in_threadpool(verify_password, stored, data.password)
+    # Demo users sign in only through POST /auth/demo.
+    if not valid or user is None or user.is_demo:
         raise ApiError(401, "invalid_credentials", "Email or password is incorrect.")
     return user
 

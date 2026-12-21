@@ -8,8 +8,10 @@ RUN uv sync --frozen --no-dev --no-install-project
 COPY app ./app
 COPY alembic.ini ./
 COPY migrations ./migrations
+COPY --chmod=755 docker-entrypoint.sh ./
 RUN useradd --system --uid 10001 helix
 USER helix
 ENV PATH=/app/.venv/bin:$PATH
 EXPOSE 8000
+ENTRYPOINT ["./docker-entrypoint.sh"]
 CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--proxy-headers", "--no-access-log"]

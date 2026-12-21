@@ -1,11 +1,12 @@
 from fastapi import APIRouter, Request, Response
 
+from app.cli.seed import seed_demo
 from app.core.deps import CurrentUser, Db
 from app.core.errors import ApiError
 from app.core.security import clear_session_cookies, set_session_cookies
 from app.modules.auth import service
 from app.modules.auth.models import User
-from app.modules.auth.schemas import LoginIn, MeOut, RegisterIn
+from app.modules.auth.schemas import DemoIn, LoginIn, MeOut, RegisterIn
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -28,6 +29,15 @@ async def register(data: RegisterIn, request: Request, response: Response, db: D
 @router.post("/login")
 async def login(data: LoginIn, request: Request, response: Response, db: Db) -> MeOut:
     user = await service.authenticate(db, data)
+    return await _signed_in(request, response, db, user)
+
+
+@router.post("/demo")
+async def demo(data: DemoIn, request: Request, response: Response, db: Db) -> MeOut:
+    if not request.app.state.settings.demo_mode:
+        raise ApiError(404, "not_found")
+    seeded = await seed_demo(db)
+    user = seeded.admin if data.role == "ADMIN" else seeded.agent
     return await _signed_in(request, response, db, user)
 
 

@@ -1,5 +1,5 @@
 import uuid
-from typing import Annotated
+from typing import Annotated, Literal
 
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, StringConstraints
 
@@ -36,6 +36,11 @@ class RegisterIn(BaseModel):
     password: Annotated[str, Field(max_length=256), AfterValidator(_new_password)]
     full_name: Annotated[Name, Field(max_length=120)]
     organization_name: Annotated[Name, Field(max_length=150)]
+
+
+class DemoIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    role: Literal["EMPLOYEE", "ADMIN"]
 
 
 class UserOut(BaseModel):
