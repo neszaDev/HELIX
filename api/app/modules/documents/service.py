@@ -2,9 +2,9 @@ import base64
 import binascii
 import hashlib
 import uuid
-from datetime import datetime
+from datetime import UTC, datetime, timedelta
 
-from sqlalchemy import func, select, text, tuple_
+from sqlalchemy import delete, func, select, text, tuple_, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.concurrency import run_in_threadpool
@@ -18,6 +18,23 @@ from app.modules.documents.validation import validate_upload
 from app.modules.ingestion.pipeline import ingest
 
 DUPLICATE = "This file is already in the knowledge base."
+STALE_AFTER = timedelta(minutes=10)
+INTERRUPTED = "Processing was interrupted. Retry."
+
+
+async def reap_stale(db: AsyncSession, org_id: uuid.UUID) -> int:
+    """Mark ingestion a crashed request left PENDING/PROCESSING as FAILED, so it can be retried."""
+    result = await db.execute(
+        update(Document)
+        .where(
+            Document.organization_id == org_id,
+            Document.status.in_(["PENDING", "PROCESSING"]),
+            Document.updated_at < datetime.now(UTC) - STALE_AFTER,
+        )
+        .values(status="FAILED", error_message=INTERRUPTED)
+    )
+    await db.commit()
+    return int(getattr(result, "rowcount", 0) or 0)
 
 
 async def get_document(db: AsyncSession, org_id: uuid.UUID, doc_id: uuid.UUID) -> Document:
@@ -68,6 +85,35 @@ async def upload(
     return await get_document(db, ctx.org_id, doc.id)
 
 
+async def retry(db: AsyncSession, org_id: uuid.UUID, doc_id: uuid.UUID) -> Document:
+    await reap_stale(db, org_id)
+    await get_document(db, org_id, doc_id)
+    # Claim atomically so two clicks cannot ingest twice.
+    claimed = await db.scalar(
+        update(Document)
+        .where(
+            Document.id == doc_id, Document.organization_id == org_id, Document.status == "FAILED"
+        )
+        .values(status="PROCESSING")
+        .returning(Document.id)
+    )
+    await db.commit()
+    if claimed is None:
+        raise ApiError(409, "not_retryable", "Only failed documents can be retried.")
+    await ingest(db, org_id, doc_id)
+    db.expire_all()
+    return await get_document(db, org_id, doc_id)
+
+
+async def delete_document(db: AsyncSession, org_id: uuid.UUID, doc_id: uuid.UUID) -> None:
+    doc = await get_document(db, org_id, doc_id)
+    if doc.is_seeded:
+        raise ApiError(403, "demo_restricted", "Demo documents cannot be deleted.")
+    # Chunks and the file row go with it (ON DELETE CASCADE).
+    await db.execute(delete(Document).where(Document.id == doc.id))
+    await db.commit()
+
+
 def _encode_cursor(doc: Document) -> str:
     raw = f"{doc.created_at.isoformat()}|{doc.id}"
     return base64.urlsafe_b64encode(raw.encode()).decode()
@@ -90,6 +136,7 @@ async def list_documents(
     cursor: str | None,
     limit: int,
 ) -> tuple[list[Document], str | None]:
+    await reap_stale(db, org_id)
     stmt = select(Document).where(Document.organization_id == org_id)
     if status:
         stmt = stmt.where(Document.status == status)

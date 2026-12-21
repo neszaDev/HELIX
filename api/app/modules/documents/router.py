@@ -69,6 +69,7 @@ async def list_documents(
 
 @router.get("/{doc_id}")
 async def get_document(doc_id: uuid.UUID, ctx: CurrentUser, db: Db) -> DocumentDetail:
+    await service.reap_stale(db, ctx.org_id)
     doc = await service.get_document(db, ctx.org_id, doc_id)
     return DocumentDetail.model_validate(doc, from_attributes=True)
 
@@ -93,3 +94,15 @@ async def download(doc_id: uuid.UUID, ctx: CurrentUser, db: Db) -> Response:
         media_type=doc.mime_type,
         headers={"Content-Disposition": disposition, "X-Content-Type-Options": "nosniff"},
     )
+
+
+@router.post("/{doc_id}/retry")
+async def retry(doc_id: uuid.UUID, ctx: AdminUser, db: Db) -> DocumentOut:
+    doc = await service.retry(db, ctx.org_id, doc_id)
+    return DocumentOut.model_validate(doc, from_attributes=True)
+
+
+@router.delete("/{doc_id}", status_code=204)
+async def delete(doc_id: uuid.UUID, ctx: AdminUser, db: Db) -> Response:
+    await service.delete_document(db, ctx.org_id, doc_id)
+    return Response(status_code=204)
