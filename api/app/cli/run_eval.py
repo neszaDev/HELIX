@@ -36,7 +36,8 @@ async def main(args: argparse.Namespace) -> int:
     if run.status != "COMPLETED":
         print(f"evaluation {run.id} {run.status}", file=sys.stderr)
         return 1
-    out = EVALS_DIR / "results" / f"retrieval-c{config.chunk_size}-o{config.overlap}.json"
+    out = EVALS_DIR / "results" / f"retrieval-v1-c{config.chunk_size}-o{config.overlap}.json"
+    out.parent.mkdir(exist_ok=True)
     out.write_text(
         json.dumps(
             {

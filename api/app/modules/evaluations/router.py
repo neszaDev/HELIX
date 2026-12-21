@@ -1,4 +1,5 @@
 import uuid
+from datetime import timedelta
 from typing import Annotated
 
 from fastapi import APIRouter, Query, Request
@@ -6,6 +7,7 @@ from pydantic import ValidationError
 
 from app.core.deps import AdminUser, Db
 from app.core.errors import ApiError
+from app.core.ratelimit import hit
 from app.modules.evaluations import service
 from app.modules.evaluations.schemas import (
     EvalConfig,
@@ -17,6 +19,9 @@ from app.modules.evaluations.schemas import (
 )
 
 router = APIRouter(prefix="/evaluations", tags=["evaluations"])
+# Each run stores ~60 result rows; cap per org so a public demo cannot fill a free-tier DB.
+EVAL_WINDOW = timedelta(hours=1)
+EVAL_LIMIT = 20
 
 
 def _config(request: Request, body: EvalCreate) -> EvalConfig:
@@ -38,9 +43,9 @@ def _config(request: Request, body: EvalCreate) -> EvalConfig:
 @router.post("", status_code=201)
 async def create(body: EvalCreate, ctx: AdminUser, request: Request, db: Db) -> EvalRunOut:
     """Runs the retrieval suite synchronously (seconds) and returns the finished run (ADR-0008)."""
-    run = await service.run_retrieval_eval(
-        db, ctx.org_id, ctx.user_id, body.dataset, _config(request, body)
-    )
+    config = _config(request, body)
+    await hit(db, f"eval:{ctx.org_id}", EVAL_WINDOW, EVAL_LIMIT)
+    run = await service.run_retrieval_eval(db, ctx.org_id, ctx.user_id, body.dataset, config)
     return EvalRunOut.model_validate(run, from_attributes=True)
 
 

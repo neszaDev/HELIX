@@ -5,7 +5,7 @@ compared without re-ingesting anyone's documents.
 """
 
 from dataclasses import dataclass
-from functools import cache
+from functools import cache, lru_cache
 
 import numpy as np
 
@@ -59,6 +59,6 @@ class CorpusIndex:
         return hits
 
 
-@cache
+@lru_cache(maxsize=4)  # one index per (size, overlap); admins can request any pair
 def corpus_index(size: int, overlap: int) -> CorpusIndex:
     return CorpusIndex(size, overlap)

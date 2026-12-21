@@ -45,7 +45,7 @@ pgvector path, so the numbers describe what the app retrieves.
 # API: admin session, synchronous (seconds), returns the completed run
 curl -X POST /api/v1/evaluations -d '{"dataset":"helix-core","config_overrides":{"top_k":5}}'
 
-# CLI: demo org, writes results/retrieval-c<size>-o<overlap>.json
+# CLI: demo org, writes results/retrieval-v1-c<size>-o<overlap>.json
 cd api && uv run python -m app.cli.run_eval --chunk-size 700 --overlap 100 [--baseline]
 ```
 

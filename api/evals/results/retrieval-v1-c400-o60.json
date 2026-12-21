@@ -1,0 +1,2449 @@
+{
+  "run_id": "3b01b442-e4e4-4381-bc6f-7e988919c819",
+  "dataset": "helix-core",
+  "dataset_version": "1-f2c7167c",
+  "completed_at": "2026-12-21T10:13:53.293477+00:00",
+  "config": {
+    "chunk_size": 400,
+    "overlap": 60,
+    "top_k": 5,
+    "threshold": 0.6,
+    "embedding_model": "BAAI/bge-small-en-v1.5"
+  },
+  "summary": {
+    "recall_at_k": 1.0,
+    "precision_at_k": 0.212,
+    "mrr": 0.925,
+    "context_recall": 1.0,
+    "context_precision": 0.224,
+    "threshold": 0.6,
+    "positive_grounded": 0.98,
+    "balanced": 0.94,
+    "negative_rejection": 0.9,
+    "cases": 60,
+    "positives": 50,
+    "negatives": 10,
+    "passed": 58,
+    "threshold_sweep": [
+      {
+        "threshold": 0.3,
+        "positive_grounded": 1.0,
+        "negative_rejected": 0.0,
+        "balanced": 0.5
+      },
+      {
+        "threshold": 0.35,
+        "positive_grounded": 1.0,
+        "negative_rejected": 0.0,
+        "balanced": 0.5
+      },
+      {
+        "threshold": 0.4,
+        "positive_grounded": 1.0,
+        "negative_rejected": 0.0,
+        "balanced": 0.5
+      },
+      {
+        "threshold": 0.45,
+        "positive_grounded": 1.0,
+        "negative_rejected": 0.3,
+        "balanced": 0.65
+      },
+      {
+        "threshold": 0.5,
+        "positive_grounded": 1.0,
+        "negative_rejected": 0.5,
+        "balanced": 0.75
+      },
+      {
+        "threshold": 0.55,
+        "positive_grounded": 1.0,
+        "negative_rejected": 0.7,
+        "balanced": 0.85
+      },
+      {
+        "threshold": 0.6,
+        "positive_grounded": 0.98,
+        "negative_rejected": 0.9,
+        "balanced": 0.94
+      },
+      {
+        "threshold": 0.65,
+        "positive_grounded": 0.84,
+        "negative_rejected": 1.0,
+        "balanced": 0.92
+      },
+      {
+        "threshold": 0.7,
+        "positive_grounded": 0.64,
+        "negative_rejected": 1.0,
+        "balanced": 0.82
+      },
+      {
+        "threshold": 0.75,
+        "positive_grounded": 0.3,
+        "negative_rejected": 1.0,
+        "balanced": 0.65
+      },
+      {
+        "threshold": 0.8,
+        "positive_grounded": 0.02,
+        "negative_rejected": 1.0,
+        "balanced": 0.51
+      }
+    ],
+    "best_threshold": 0.6
+  },
+  "results": [
+    {
+      "case_id": "neg-001",
+      "category": "negative",
+      "passed": true,
+      "metrics": {
+        "best_score": 0.4624
+      },
+      "retrieved": [
+        {
+          "doc": "05-cement-and-aggregates.pdf",
+          "page": 2,
+          "score": 0.4624
+        },
+        {
+          "doc": "05-cement-and-aggregates.pdf",
+          "page": 1,
+          "score": 0.4298
+        },
+        {
+          "doc": "02-delivery-and-collection.pdf",
+          "page": 1,
+          "score": 0.4248
+        },
+        {
+          "doc": "02-delivery-and-collection.pdf",
+          "page": 2,
+          "score": 0.4183
+        },
+        {
+          "doc": "03-trade-accounts.pdf",
+          "page": 1,
+          "score": 0.4072
+        }
+      ]
+    },
+    {
+      "case_id": "neg-002",
+      "category": "negative",
+      "passed": true,
+      "metrics": {
+        "best_score": 0.413
+      },
+      "retrieved": [
+        {
+          "doc": "07-support-ticket-guidelines.txt",
+          "page": null,
+          "score": 0.413
+        },
+        {
+          "doc": "03-trade-accounts.pdf",
+          "page": 1,
+          "score": 0.3968
+        },
+        {
+          "doc": "02-delivery-and-collection.pdf",
+          "page": 1,
+          "score": 0.3944
+        },
+        {
+          "doc": "01-returns-and-refunds.pdf",
+          "page": 3,
+          "score": 0.3924
+        },
+        {
+          "doc": "06-warranty-and-claims.txt",
+          "page": null,
+          "score": 0.3873
+        }
+      ]
+    },
+    {
+      "case_id": "neg-003",
+      "category": "negative",
+      "passed": true,
+      "metrics": {
+        "best_score": 0.4379
+      },
+      "retrieved": [
+        {
+          "doc": "08-safety-and-handling.pdf",
+          "page": 1,
+          "score": 0.4379
+        },
+        {
+          "doc": "02-delivery-and-collection.pdf",
+          "page": 1,
+          "score": 0.4279
+        },
+        {
+          "doc": "04-product-care-tiles-and-adhesives.pdf",
+          "page": 1,
+          "score": 0.4168
+        },
+        {
+          "doc": "05-cement-and-aggregates.pdf",
+          "page": 1,
+          "score": 0.4158
+        },
+        {
+          "doc": "01-returns-and-refunds.pdf",
+          "page": 2,
+          "score": 0.4148
+        }
+      ]
+    },
+    {
+      "case_id": "neg-004",
+      "category": "negative",
+      "passed": true,
+      "metrics": {
+        "best_score": 0.4354
+      },
+      "retrieved": [
+        {
+          "doc": "02-delivery-and-collection.pdf",
+          "page": 3,
+          "score": 0.4354
+        },
+        {
+          "doc": "02-delivery-and-collection.pdf",
+          "page": 2,
+          "score": 0.4354
+        },
+        {
+          "doc": "08-safety-and-handling.pdf",
+          "page": 2,
+          "score": 0.4245
+        },
+        {
+          "doc": "08-safety-and-handling.pdf",
+          "page": 1,
+          "score": 0.4181
+        },
+        {
+          "doc": "02-delivery-and-collection.pdf",
+          "page": 1,
+          "score": 0.4136
+        }
+      ]
+    },
+    {
+      "case_id": "neg-005",
+      "category": "negative",
+      "passed": true,
+      "metrics": {
+        "best_score": 0.4898
+      },
+      "retrieved": [
+        {
+          "doc": "07-support-ticket-guidelines.txt",
+          "page": null,
+          "score": 0.4898
+        },
+        {
+          "doc": "03-trade-accounts.pdf",
+          "page": 2,
+          "score": 0.4656
+        },
+        {
+          "doc": "03-trade-accounts.pdf",
+          "page": 1,
+          "score": 0.4433
+        },
+        {
+          "doc": "06-warranty-and-claims.txt",
+          "page": null,
+          "score": 0.4338
+        },
+        {
+          "doc": "02-delivery-and-collection.pdf",
+          "page": 2,
+          "score": 0.4286
+        }
+      ]
+    },
+    {
+      "case_id": "neg-006",
+      "category": "negative",
+      "passed": true,
+      "metrics": {
+        "best_score": 0.5816
+      },
+      "retrieved": [
+        {
+          "doc": "01-returns-and-refunds.pdf",
+          "page": 1,
+          "score": 0.5816
+        },
+        {
+          "doc": "03-trade-accounts.pdf",
+          "page": 1,
+          "score": 0.5782
+        },
+        {
+          "doc": "04-product-care-tiles-and-adhesives.pdf",
+          "page": 1,
+          "score": 0.5763
+        },
+        {
+          "doc": "06-warranty-and-claims.txt",
+          "page": null,
+          "score": 0.5749
+        },
+        {
+          "doc": "07-support-ticket-guidelines.txt",
+          "page": null,
+          "score": 0.55
+        }
+      ]
+    },
+    {
+      "case_id": "neg-007",
+      "category": "negative",
+      "passed": true,
+      "metrics": {
+        "best_score": 0.5642
+      },
+      "retrieved": [
+        {
+          "doc": "02-delivery-and-collection.pdf",
+          "page": 1,
+          "score": 0.5642
+        },
+        {
+          "doc": "03-trade-accounts.pdf",
+          "page": 1,
+          "score": 0.538
+        },
+        {
+          "doc": "01-returns-and-refunds.pdf",
+          "page": 1,
+          "score": 0.5321
+        },
+        {
+          "doc": "01-returns-and-refunds.pdf",
+          "page": 2,
+          "score": 0.5304
+        },
+        {
+          "doc": "06-warranty-and-claims.txt",
+          "page": null,
+          "score": 0.5211
+        }
+      ]
+    },
+    {
+      "case_id": "neg-008",
+      "category": "negative",
+      "passed": true,
+      "metrics": {
+        "best_score": 0.5381
+      },
+      "retrieved": [
+        {
+          "doc": "04-product-care-tiles-and-adhesives.pdf",
+          "page": 1,
+          "score": 0.5381
+        },
+        {
+          "doc": "07-support-ticket-guidelines.txt",
+          "page": null,
+          "score": 0.5284
+        },
+        {
+          "doc": "03-trade-accounts.pdf",
+          "page": 1,
+          "score": 0.5259
+        },
+        {
+          "doc": "02-delivery-and-collection.pdf",
+          "page": 1,
+          "score": 0.5198
+        },
+        {
+          "doc": "06-warranty-and-claims.txt",
+          "page": null,
+          "score": 0.5184
+        }
+      ]
+    },
+    {
+      "case_id": "neg-009",
+      "category": "negative",
+      "passed": false,
+      "metrics": {
+        "best_score": 0.6039
+      },
+      "retrieved": [
+        {
+          "doc": "03-trade-accounts.pdf",
+          "page": 1,
+          "score": 0.6039
+        },
+        {
+          "doc": "07-support-ticket-guidelines.txt",
+          "page": null,
+          "score": 0.5897
+        },
+        {
+          "doc": "03-trade-accounts.pdf",
+          "page": 2,
+          "score": 0.5701
+        },
+        {
+          "doc": "02-delivery-and-collection.pdf",
+          "page": 1,
+          "score": 0.5587
+        },
+        {
+          "doc": "01-returns-and-refunds.pdf",
+          "page": 1,
+          "score": 0.5527
+        }
+      ]
+    },
+    {
+      "case_id": "neg-010",
+      "category": "negative",
+      "passed": true,
+      "metrics": {
+        "best_score": 0.503
+      },
+      "retrieved": [
+        {
+          "doc": "02-delivery-and-collection.pdf",
+          "page": 3,
+          "score": 0.503
+        },
+        {
+          "doc": "02-delivery-and-collection.pdf",
+          "page": 2,
+          "score": 0.4485
+        },
+        {
+          "doc": "03-trade-accounts.pdf",
+          "page": 1,
+          "score": 0.4141
+        },
+        {
+          "doc": "02-delivery-and-collection.pdf",
+          "page": 1,
+          "score": 0.4112
+        },
+        {
+          "doc": "07-support-ticket-guidelines.txt",
+          "page": null,
+          "score": 0.4077
+        }
+      ]
+    },
+    {
+      "case_id": "ret-001",
+      "category": "retrieval",
+      "passed": true,
+      "metrics": {
+        "mrr": 1.0,
+        "best_score": 0.7662,
+        "recall_at_k": 1.0,
+        "context_recall": 1.0,
+        "precision_at_k": 0.2,
+        "context_precision": 0.2
+      },
+      "retrieved": [
+        {
+          "doc": "01-returns-and-refunds.pdf",
+          "page": 1,
+          "score": 0.7662
+        },
+        {
+          "doc": "01-returns-and-refunds.pdf",
+          "page": 3,
+          "score": 0.7031
+        },
+        {
+          "doc": "01-returns-and-refunds.pdf",
+          "page": 2,
+          "score": 0.6989
+        },
+        {
+          "doc": "03-trade-accounts.pdf",
+          "page": 2,
+          "score": 0.6966
+        },
+        {
+          "doc": "07-support-ticket-guidelines.txt",
+          "page": null,
+          "score": 0.6872
+        }
+      ]
+    },
+    {
+      "case_id": "ret-002",
+      "category": "retrieval",
+      "passed": true,
+      "metrics": {
+        "mrr": 1.0,
+        "best_score": 0.7522,
+        "recall_at_k": 1.0,
+        "context_recall": 1.0,
+        "precision_at_k": 0.2,
+        "context_precision": 0.2
+      },
+      "retrieved": [
+        {
+          "doc": "01-returns-and-refunds.pdf",
+          "page": 1,
+          "score": 0.7522
+        },
+        {
+          "doc": "01-returns-and-refunds.pdf",
+          "page": 2,
+          "score": 0.7067
+        },
+        {
+          "doc": "04-product-care-tiles-and-adhesives.pdf",
+          "page": 1,
+          "score": 0.6483
+        },
+        {
+          "doc": "07-support-ticket-guidelines.txt",
+          "page": null,
+          "score": 0.6387
+        },
+        {
+          "doc": "01-returns-and-refunds.pdf",
+          "page": 3,
+          "score": 0.6176
+        }
+      ]
+    },
+    {
+      "case_id": "ret-003",
+      "category": "retrieval",
+      "passed": true,
+      "metrics": {
+        "mrr": 1.0,
+        "best_score": 0.7677,
+        "recall_at_k": 1.0,
+        "context_recall": 1.0,
+        "precision_at_k": 0.4,
+        "context_precision": 0.6
+      },
+      "retrieved": [
+        {
+          "doc": "01-returns-and-refunds.pdf",
+          "page": 2,
+          "score": 0.7677
+        },
+        {
+          "doc": "01-returns-and-refunds.pdf",
+          "page": 1,
+          "score": 0.7355
+        },
+        {
+          "doc": "04-product-care-tiles-and-adhesives.pdf",
+          "page": 1,
+          "score": 0.6834
+        },
+        {
+          "doc": "04-product-care-tiles-and-adhesives.pdf",
+          "page": 2,
+          "score": 0.633
+        },
+        {
+          "doc": "02-delivery-and-collection.pdf",
+          "page": 1,
+          "score": 0.6172
+        }
+      ]
+    },
+    {
+      "case_id": "ret-004",
+      "category": "retrieval",
+      "passed": true,
+      "metrics": {
+        "mrr": 1.0,
+        "best_score": 0.6348,
+        "recall_at_k": 1.0,
+        "context_recall": 1.0,
+        "precision_at_k": 0.2,
+        "context_precision": 0.2
+      },
+      "retrieved": [
+        {
+          "doc": "01-returns-and-refunds.pdf",
+          "page": 1,
+          "score": 0.6348
+        },
+        {
+          "doc": "01-returns-and-refunds.pdf",
+          "page": 2,
+          "score": 0.6121
+        },
+        {
+          "doc": "01-returns-and-refunds.pdf",
+          "page": 3,
+          "score": 0.5603
+        },
+        {
+          "doc": "05-cement-and-aggregates.pdf",
+          "page": 2,
+          "score": 0.5591
+        },
+        {
+          "doc": "08-safety-and-handling.pdf",
+          "page": 1,
+          "score": 0.5519
+        }
+      ]
+    },
+    {
+      "case_id": "ret-005",
+      "category": "retrieval",
+      "passed": true,
+      "metrics": {
+        "mrr": 1.0,
+        "best_score": 0.7847,
+        "recall_at_k": 1.0,
+        "context_recall": 1.0,
+        "precision_at_k": 0.2,
+        "context_precision": 0.2
+      },
+      "retrieved": [
+        {
+          "doc": "01-returns-and-refunds.pdf",
+          "page": 2,
+          "score": 0.7847
+        },
+        {
+          "doc": "01-returns-and-refunds.pdf",
+          "page": 1,
+          "score": 0.7092
+        },
+        {
+          "doc": "05-cement-and-aggregates.pdf",
+          "page": 1,
+          "score": 0.6687
+        },
+        {
+          "doc": "01-returns-and-refunds.pdf",
+          "page": 3,
+          "score": 0.6629
+        },
+        {
+          "doc": "08-safety-and-handling.pdf",
+          "page": 1,
+          "score": 0.6403
+        }
+      ]
+    },
+    {
+      "case_id": "ret-006",
+      "category": "retrieval",
+      "passed": true,
+      "metrics": {
+        "mrr": 1.0,
+        "best_score": 0.6786,
+        "recall_at_k": 1.0,
+        "context_recall": 1.0,
+        "precision_at_k": 0.2,
+        "context_precision": 0.2
+      },
+      "retrieved": [
+        {
+          "doc": "01-returns-and-refunds.pdf",
+          "page": 2,
+          "score": 0.6786
+        },
+        {
+          "doc": "02-delivery-and-collection.pdf",
+          "page": 2,
+          "score": 0.6475
+        },
+        {
+          "doc": "06-warranty-and-claims.txt",
+          "page": null,
+          "score": 0.6257
+        },
+        {
+          "doc": "08-safety-and-handling.pdf",
+          "page": 2,
+          "score": 0.6152
+        },
+        {
+          "doc": "08-safety-and-handling.pdf",
+          "page": 1,
+          "score": 0.6103
+        }
+      ]
+    },
+    {
+      "case_id": "ret-007",
+      "category": "retrieval",
+      "passed": true,
+      "metrics": {
+        "mrr": 0.3333333333333333,
+        "best_score": 0.6234,
+        "recall_at_k": 1.0,
+        "context_recall": 1.0,
+        "precision_at_k": 0.2,
+        "context_precision": 0.2
+      },
+      "retrieved": [
+        {
+          "doc": "01-returns-and-refunds.pdf",
+          "page": 1,
+          "score": 0.6234
+        },
+        {
+          "doc": "07-support-ticket-guidelines.txt",
+          "page": null,
+          "score": 0.6168
+        },
+        {
+          "doc": "01-returns-and-refunds.pdf",
+          "page": 2,
+          "score": 0.5894
+        },
+        {
+          "doc": "02-delivery-and-collection.pdf",
+          "page": 2,
+          "score": 0.5823
+        },
+        {
+          "doc": "01-returns-and-refunds.pdf",
+          "page": 3,
+          "score": 0.5704
+        }
+      ]
+    },
+    {
+      "case_id": "ret-008",
+      "category": "retrieval",
+      "passed": true,
+      "metrics": {
+        "mrr": 1.0,
+        "best_score": 0.7963,
+        "recall_at_k": 1.0,
+        "context_recall": 1.0,
+        "precision_at_k": 0.2,
+        "context_precision": 0.2
+      },
+      "retrieved": [
+        {
+          "doc": "01-returns-and-refunds.pdf",
+          "page": 3,
+          "score": 0.7963
+        },
+        {
+          "doc": "01-returns-and-refunds.pdf",
+          "page": 1,
+          "score": 0.7066
+        },
+        {
+          "doc": "03-trade-accounts.pdf",
+          "page": 2,
+          "score": 0.6626
+        },
+        {
+          "doc": "01-returns-and-refunds.pdf",
+          "page": 2,
+          "score": 0.658
+        },
+        {
+          "doc": "02-delivery-and-collection.pdf",
+          "page": 3,
+          "score": 0.6438
+        }
+      ]
+    },
+    {
+      "case_id": "ret-009",
+      "category": "retrieval",
+      "passed": true,
+      "metrics": {
+        "mrr": 1.0,
+        "best_score": 0.7159,
+        "recall_at_k": 1.0,
+        "context_recall": 1.0,
+        "precision_at_k": 0.2,
+        "context_precision": 0.2
+      },
+      "retrieved": [
+        {
+          "doc": "01-returns-and-refunds.pdf",
+          "page": 3,
+          "score": 0.7159
+        },
+        {
+          "doc": "01-returns-and-refunds.pdf",
+          "page": 1,
+          "score": 0.6809
+        },
+        {
+          "doc": "01-returns-and-refunds.pdf",
+          "page": 2,
+          "score": 0.6451
+        },
+        {
+          "doc": "02-delivery-and-collection.pdf",
+          "page": 2,
+          "score": 0.6195
+        },
+        {
+          "doc": "02-delivery-and-collection.pdf",
+          "page": 1,
+          "score": 0.6195
+        }
+      ]
+    },
+    {
+      "case_id": "ret-010",
+      "category": "retrieval",
+      "passed": true,
+      "metrics": {
+        "mrr": 1.0,
+        "best_score": 0.6013,
+        "recall_at_k": 1.0,
+        "context_recall": 1.0,
+        "precision_at_k": 0.2,
+        "context_precision": 0.4
+      },
+      "retrieved": [
+        {
+          "doc": "01-returns-and-refunds.pdf",
+          "page": 3,
+          "score": 0.6013
+        },
+        {
+          "doc": "01-returns-and-refunds.pdf",
+          "page": 1,
+          "score": 0.5848
+        },
+        {
+          "doc": "07-support-ticket-guidelines.txt",
+          "page": null,
+          "score": 0.5797
+        },
+        {
+          "doc": "03-trade-accounts.pdf",
+          "page": 1,
+          "score": 0.5454
+        },
+        {
+          "doc": "02-delivery-and-collection.pdf",
+          "page": 1,
+          "score": 0.5253
+        }
+      ]
+    },
+    {
+      "case_id": "ret-011",
+      "category": "retrieval",
+      "passed": true,
+      "metrics": {
+        "mrr": 1.0,
+        "best_score": 0.6777,
+        "recall_at_k": 1.0,
+        "context_recall": 1.0,
+        "precision_at_k": 0.2,
+        "context_precision": 0.4
+      },
+      "retrieved": [
+        {
+          "doc": "02-delivery-and-collection.pdf",
+          "page": 1,
+          "score": 0.6777
+        },
+        {
+          "doc": "02-delivery-and-collection.pdf",
+          "page": 2,
+          "score": 0.5952
+        },
+        {
+          "doc": "01-returns-and-refunds.pdf",
+          "page": 1,
+          "score": 0.5816
+        },
+        {
+          "doc": "01-returns-and-refunds.pdf",
+          "page": 3,
+          "score": 0.5813
+        },
+        {
+          "doc": "02-delivery-and-collection.pdf",
+          "page": 3,
+          "score": 0.5617
+        }
+      ]
+    },
+    {
+      "case_id": "ret-012",
+      "category": "retrieval",
+      "passed": true,
+      "metrics": {
+        "mrr": 1.0,
+        "best_score": 0.7286,
+        "recall_at_k": 1.0,
+        "context_recall": 1.0,
+        "precision_at_k": 0.2,
+        "context_precision": 0.2
+      },
+      "retrieved": [
+        {
+          "doc": "02-delivery-and-collection.pdf",
+          "page": 1,
+          "score": 0.7286
+        },
+        {
+          "doc": "02-delivery-and-collection.pdf",
+          "page": 2,
+          "score": 0.6221
+        },
+        {
+          "doc": "02-delivery-and-collection.pdf",
+          "page": 3,
+          "score": 0.6045
+        },
+        {
+          "doc": "03-trade-accounts.pdf",
+          "page": 2,
+          "score": 0.5956
+        },
+        {
+          "doc": "01-returns-and-refunds.pdf",
+          "page": 2,
+          "score": 0.5859
+        }
+      ]
+    },
+    {
+      "case_id": "ret-013",
+      "category": "retrieval",
+      "passed": true,
+      "metrics": {
+        "mrr": 1.0,
+        "best_score": 0.6665,
+        "recall_at_k": 1.0,
+        "context_recall": 1.0,
+        "precision_at_k": 0.2,
+        "context_precision": 0.2
+      },
+      "retrieved": [
+        {
+          "doc": "02-delivery-and-collection.pdf",
+          "page": 1,
+          "score": 0.6665
+        },
+        {
+          "doc": "02-delivery-and-collection.pdf",
+          "page": 2,
+          "score": 0.6273
+        },
+        {
+          "doc": "02-delivery-and-collection.pdf",
+          "page": 3,
+          "score": 0.6138
+        },
+        {
+          "doc": "03-trade-accounts.pdf",
+          "page": 1,
+          "score": 0.5548
+        },
+        {
+          "doc": "07-support-ticket-guidelines.txt",
+          "page": null,
+          "score": 0.5519
+        }
+      ]
+    },
+    {
+      "case_id": "ret-014",
+      "category": "retrieval",
+      "passed": true,
+      "metrics": {
+        "mrr": 0.3333333333333333,
+        "best_score": 0.6169,
+        "recall_at_k": 1.0,
+        "context_recall": 1.0,
+        "precision_at_k": 0.2,
+        "context_precision": 0.2
+      },
+      "retrieved": [
+        {
+          "doc": "02-delivery-and-collection.pdf",
+          "page": 2,
+          "score": 0.6169
+        },
+        {
+          "doc": "02-delivery-and-collection.pdf",
+          "page": 3,
+          "score": 0.6073
+        },
+        {
+          "doc": "02-delivery-and-collection.pdf",
+          "page": 1,
+          "score": 0.6011
+        },
+        {
+          "doc": "01-returns-and-refunds.pdf",
+          "page": 2,
+          "score": 0.5512
+        },
+        {
+          "doc": "07-support-ticket-guidelines.txt",
+          "page": null,
+          "score": 0.5483
+        }
+      ]
+    },
+    {
+      "case_id": "ret-015",
+      "category": "retrieval",
+      "passed": true,
+      "metrics": {
+        "mrr": 0.3333333333333333,
+        "best_score": 0.6462,
+        "recall_at_k": 1.0,
+        "context_recall": 1.0,
+        "precision_at_k": 0.2,
+        "context_precision": 0.2
+      },
+      "retrieved": [
+        {
+          "doc": "02-delivery-and-collection.pdf",
+          "page": 2,
+          "score": 0.6462
+        },
+        {
+          "doc": "02-delivery-and-collection.pdf",
+          "page": 3,
+          "score": 0.5698
+        },
+        {
+          "doc": "02-delivery-and-collection.pdf",
+          "page": 1,
+          "score": 0.5688
+        },
+        {
+          "doc": "08-safety-and-handling.pdf",
+          "page": 2,
+          "score": 0.5556
+        },
+        {
+          "doc": "05-cement-and-aggregates.pdf",
+          "page": 1,
+          "score": 0.5532
+        }
+      ]
+    },
+    {
+      "case_id": "ret-016",
+      "category": "retrieval",
+      "passed": true,
+      "metrics": {
+        "mrr": 1.0,
+        "best_score": 0.7928,
+        "recall_at_k": 1.0,
+        "context_recall": 1.0,
+        "precision_at_k": 0.2,
+        "context_precision": 0.2
+      },
+      "retrieved": [
+        {
+          "doc": "02-delivery-and-collection.pdf",
+          "page": 2,
+          "score": 0.7928
+        },
+        {
+          "doc": "02-delivery-and-collection.pdf",
+          "page": 3,
+          "score": 0.6395
+        },
+        {
+          "doc": "02-delivery-and-collection.pdf",
+          "page": 1,
+          "score": 0.6167
+        },
+        {
+          "doc": "07-support-ticket-guidelines.txt",
+          "page": null,
+          "score": 0.5682
+        },
+        {
+          "doc": "08-safety-and-handling.pdf",
+          "page": 2,
+          "score": 0.5466
+        }
+      ]
+    },
+    {
+      "case_id": "ret-017",
+      "category": "retrieval",
+      "passed": true,
+      "metrics": {
+        "mrr": 1.0,
+        "best_score": 0.7211,
+        "recall_at_k": 1.0,
+        "context_recall": 1.0,
+        "precision_at_k": 0.2,
+        "context_precision": 0.2
+      },
+      "retrieved": [
+        {
+          "doc": "02-delivery-and-collection.pdf",
+          "page": 2,
+          "score": 0.7211
+        },
+        {
+          "doc": "01-returns-and-refunds.pdf",
+          "page": 2,
+          "score": 0.6418
+        },
+        {
+          "doc": "02-delivery-and-collection.pdf",
+          "page": 1,
+          "score": 0.6255
+        },
+        {
+          "doc": "03-trade-accounts.pdf",
+          "page": 2,
+          "score": 0.6239
+        },
+        {
+          "doc": "01-returns-and-refunds.pdf",
+          "page": 3,
+          "score": 0.6139
+        }
+      ]
+    },
+    {
+      "case_id": "ret-018",
+      "category": "retrieval",
+      "passed": false,
+      "metrics": {
+        "mrr": 0.25,
+        "best_score": 0.5686,
+        "recall_at_k": 1.0,
+        "context_recall": 1.0,
+        "precision_at_k": 0.2,
+        "context_precision": 0.2
+      },
+      "retrieved": [
+        {
+          "doc": "02-delivery-and-collection.pdf",
+          "page": 3,
+          "score": 0.5686
+        },
+        {
+          "doc": "07-support-ticket-guidelines.txt",
+          "page": null,
+          "score": 0.561
+        },
+        {
+          "doc": "02-delivery-and-collection.pdf",
+          "page": 1,
+          "score": 0.56
+        },
+        {
+          "doc": "02-delivery-and-collection.pdf",
+          "page": 2,
+          "score": 0.5595
+        },
+        {
+          "doc": "03-trade-accounts.pdf",
+          "page": 2,
+          "score": 0.5546
+        }
+      ]
+    },
+    {
+      "case_id": "ret-019",
+      "category": "retrieval",
+      "passed": true,
+      "metrics": {
+        "mrr": 1.0,
+        "best_score": 0.7248,
+        "recall_at_k": 1.0,
+        "context_recall": 1.0,
+        "precision_at_k": 0.2,
+        "context_precision": 0.2
+      },
+      "retrieved": [
+        {
+          "doc": "02-delivery-and-collection.pdf",
+          "page": 3,
+          "score": 0.7248
+        },
+        {
+          "doc": "01-returns-and-refunds.pdf",
+          "page": 1,
+          "score": 0.644
+        },
+        {
+          "doc": "02-delivery-and-collection.pdf",
+          "page": 1,
+          "score": 0.6333
+        },
+        {
+          "doc": "04-product-care-tiles-and-adhesives.pdf",
+          "page": 1,
+          "score": 0.6154
+        },
+        {
+          "doc": "07-support-ticket-guidelines.txt",
+          "page": null,
+          "score": 0.6128
+        }
+      ]
+    },
+    {
+      "case_id": "ret-020",
+      "category": "retrieval",
+      "passed": true,
+      "metrics": {
+        "mrr": 1.0,
+        "best_score": 0.774,
+        "recall_at_k": 1.0,
+        "context_recall": 1.0,
+        "precision_at_k": 0.2,
+        "context_precision": 0.2
+      },
+      "retrieved": [
+        {
+          "doc": "02-delivery-and-collection.pdf",
+          "page": 3,
+          "score": 0.774
+        },
+        {
+          "doc": "01-returns-and-refunds.pdf",
+          "page": 1,
+          "score": 0.6854
+        },
+        {
+          "doc": "03-trade-accounts.pdf",
+          "page": 2,
+          "score": 0.6531
+        },
+        {
+          "doc": "01-returns-and-refunds.pdf",
+          "page": 3,
+          "score": 0.6483
+        },
+        {
+          "doc": "07-support-ticket-guidelines.txt",
+          "page": null,
+          "score": 0.6331
+        }
+      ]
+    },
+    {
+      "case_id": "ret-021",
+      "category": "retrieval",
+      "passed": true,
+      "metrics": {
+        "mrr": 1.0,
+        "best_score": 0.7053,
+        "recall_at_k": 1.0,
+        "context_recall": 1.0,
+        "precision_at_k": 0.2,
+        "context_precision": 0.2
+      },
+      "retrieved": [
+        {
+          "doc": "02-delivery-and-collection.pdf",
+          "page": 3,
+          "score": 0.7053
+        },
+        {
+          "doc": "03-trade-accounts.pdf",
+          "page": 1,
+          "score": 0.6362
+        },
+        {
+          "doc": "03-trade-accounts.pdf",
+          "page": 2,
+          "score": 0.6326
+        },
+        {
+          "doc": "07-support-ticket-guidelines.txt",
+          "page": null,
+          "score": 0.5816
+        },
+        {
+          "doc": "01-returns-and-refunds.pdf",
+          "page": 1,
+          "score": 0.5462
+        }
+      ]
+    },
+    {
+      "case_id": "ret-022",
+      "category": "retrieval",
+      "passed": true,
+      "metrics": {
+        "mrr": 1.0,
+        "best_score": 0.634,
+        "recall_at_k": 1.0,
+        "context_recall": 1.0,
+        "precision_at_k": 0.2,
+        "context_precision": 0.2
+      },
+      "retrieved": [
+        {
+          "doc": "02-delivery-and-collection.pdf",
+          "page": 3,
+          "score": 0.634
+        },
+        {
+          "doc": "03-trade-accounts.pdf",
+          "page": 2,
+          "score": 0.6313
+        },
+        {
+          "doc": "01-returns-and-refunds.pdf",
+          "page": 1,
+          "score": 0.6219
+        },
+        {
+          "doc": "07-support-ticket-guidelines.txt",
+          "page": null,
+          "score": 0.6195
+        },
+        {
+          "doc": "02-delivery-and-collection.pdf",
+          "page": 2,
+          "score": 0.6113
+        }
+      ]
+    },
+    {
+      "case_id": "ret-023",
+      "category": "retrieval",
+      "passed": true,
+      "metrics": {
+        "mrr": 1.0,
+        "best_score": 0.7338,
+        "recall_at_k": 1.0,
+        "context_recall": 1.0,
+        "precision_at_k": 0.2,
+        "context_precision": 0.2
+      },
+      "retrieved": [
+        {
+          "doc": "03-trade-accounts.pdf",
+          "page": 1,
+          "score": 0.7338
+        },
+        {
+          "doc": "03-trade-accounts.pdf",
+          "page": 2,
+          "score": 0.6935
+        },
+        {
+          "doc": "02-delivery-and-collection.pdf",
+          "page": 2,
+          "score": 0.6012
+        },
+        {
+          "doc": "02-delivery-and-collection.pdf",
+          "page": 3,
+          "score": 0.5994
+        },
+        {
+          "doc": "07-support-ticket-guidelines.txt",
+          "page": null,
+          "score": 0.5632
+        }
+      ]
+    },
+    {
+      "case_id": "ret-024",
+      "category": "retrieval",
+      "passed": true,
+      "metrics": {
+        "mrr": 0.5,
+        "best_score": 0.789,
+        "recall_at_k": 1.0,
+        "context_recall": 1.0,
+        "precision_at_k": 0.2,
+        "context_precision": 0.2
+      },
+      "retrieved": [
+        {
+          "doc": "03-trade-accounts.pdf",
+          "page": 2,
+          "score": 0.789
+        },
+        {
+          "doc": "03-trade-accounts.pdf",
+          "page": 1,
+          "score": 0.7635
+        },
+        {
+          "doc": "01-returns-and-refunds.pdf",
+          "page": 3,
+          "score": 0.6502
+        },
+        {
+          "doc": "02-delivery-and-collection.pdf",
+          "page": 3,
+          "score": 0.6104
+        },
+        {
+          "doc": "02-delivery-and-collection.pdf",
+          "page": 1,
+          "score": 0.5869
+        }
+      ]
+    },
+    {
+      "case_id": "ret-025",
+      "category": "retrieval",
+      "passed": true,
+      "metrics": {
+        "mrr": 1.0,
+        "best_score": 0.7756,
+        "recall_at_k": 1.0,
+        "context_recall": 1.0,
+        "precision_at_k": 0.2,
+        "context_precision": 0.2
+      },
+      "retrieved": [
+        {
+          "doc": "03-trade-accounts.pdf",
+          "page": 1,
+          "score": 0.7756
+        },
+        {
+          "doc": "03-trade-accounts.pdf",
+          "page": 2,
+          "score": 0.7486
+        },
+        {
+          "doc": "01-returns-and-refunds.pdf",
+          "page": 3,
+          "score": 0.6056
+        },
+        {
+          "doc": "02-delivery-and-collection.pdf",
+          "page": 3,
+          "score": 0.6045
+        },
+        {
+          "doc": "07-support-ticket-guidelines.txt",
+          "page": null,
+          "score": 0.5873
+        }
+      ]
+    },
+    {
+      "case_id": "ret-026",
+      "category": "retrieval",
+      "passed": true,
+      "metrics": {
+        "mrr": 1.0,
+        "best_score": 0.6809,
+        "recall_at_k": 1.0,
+        "context_recall": 1.0,
+        "precision_at_k": 0.2,
+        "context_precision": 0.2
+      },
+      "retrieved": [
+        {
+          "doc": "03-trade-accounts.pdf",
+          "page": 1,
+          "score": 0.6809
+        },
+        {
+          "doc": "03-trade-accounts.pdf",
+          "page": 2,
+          "score": 0.6602
+        },
+        {
+          "doc": "01-returns-and-refunds.pdf",
+          "page": 3,
+          "score": 0.5882
+        },
+        {
+          "doc": "02-delivery-and-collection.pdf",
+          "page": 1,
+          "score": 0.5588
+        },
+        {
+          "doc": "01-returns-and-refunds.pdf",
+          "page": 1,
+          "score": 0.554
+        }
+      ]
+    },
+    {
+      "case_id": "ret-027",
+      "category": "retrieval",
+      "passed": true,
+      "metrics": {
+        "mrr": 1.0,
+        "best_score": 0.7955,
+        "recall_at_k": 1.0,
+        "context_recall": 1.0,
+        "precision_at_k": 0.2,
+        "context_precision": 0.2
+      },
+      "retrieved": [
+        {
+          "doc": "03-trade-accounts.pdf",
+          "page": 2,
+          "score": 0.7955
+        },
+        {
+          "doc": "01-returns-and-refunds.pdf",
+          "page": 3,
+          "score": 0.6296
+        },
+        {
+          "doc": "03-trade-accounts.pdf",
+          "page": 1,
+          "score": 0.6104
+        },
+        {
+          "doc": "02-delivery-and-collection.pdf",
+          "page": 3,
+          "score": 0.6074
+        },
+        {
+          "doc": "02-delivery-and-collection.pdf",
+          "page": 2,
+          "score": 0.5857
+        }
+      ]
+    },
+    {
+      "case_id": "ret-028",
+      "category": "retrieval",
+      "passed": true,
+      "metrics": {
+        "mrr": 1.0,
+        "best_score": 0.7018,
+        "recall_at_k": 1.0,
+        "context_recall": 1.0,
+        "precision_at_k": 0.2,
+        "context_precision": 0.2
+      },
+      "retrieved": [
+        {
+          "doc": "03-trade-accounts.pdf",
+          "page": 2,
+          "score": 0.7018
+        },
+        {
+          "doc": "03-trade-accounts.pdf",
+          "page": 1,
+          "score": 0.6219
+        },
+        {
+          "doc": "02-delivery-and-collection.pdf",
+          "page": 2,
+          "score": 0.5599
+        },
+        {
+          "doc": "02-delivery-and-collection.pdf",
+          "page": 3,
+          "score": 0.5587
+        },
+        {
+          "doc": "01-returns-and-refunds.pdf",
+          "page": 3,
+          "score": 0.5538
+        }
+      ]
+    },
+    {
+      "case_id": "ret-029",
+      "category": "retrieval",
+      "passed": true,
+      "metrics": {
+        "mrr": 1.0,
+        "best_score": 0.7152,
+        "recall_at_k": 1.0,
+        "context_recall": 1.0,
+        "precision_at_k": 0.2,
+        "context_precision": 0.2
+      },
+      "retrieved": [
+        {
+          "doc": "04-product-care-tiles-and-adhesives.pdf",
+          "page": 1,
+          "score": 0.7152
+        },
+        {
+          "doc": "01-returns-and-refunds.pdf",
+          "page": 1,
+          "score": 0.6157
+        },
+        {
+          "doc": "01-returns-and-refunds.pdf",
+          "page": 2,
+          "score": 0.6141
+        },
+        {
+          "doc": "04-product-care-tiles-and-adhesives.pdf",
+          "page": 2,
+          "score": 0.6092
+        },
+        {
+          "doc": "05-cement-and-aggregates.pdf",
+          "page": 1,
+          "score": 0.5789
+        }
+      ]
+    },
+    {
+      "case_id": "ret-030",
+      "category": "retrieval",
+      "passed": true,
+      "metrics": {
+        "mrr": 1.0,
+        "best_score": 0.6533,
+        "recall_at_k": 1.0,
+        "context_recall": 1.0,
+        "precision_at_k": 0.2,
+        "context_precision": 0.2
+      },
+      "retrieved": [
+        {
+          "doc": "04-product-care-tiles-and-adhesives.pdf",
+          "page": 1,
+          "score": 0.6533
+        },
+        {
+          "doc": "01-returns-and-refunds.pdf",
+          "page": 2,
+          "score": 0.6107
+        },
+        {
+          "doc": "01-returns-and-refunds.pdf",
+          "page": 1,
+          "score": 0.5939
+        },
+        {
+          "doc": "04-product-care-tiles-and-adhesives.pdf",
+          "page": 2,
+          "score": 0.577
+        },
+        {
+          "doc": "05-cement-and-aggregates.pdf",
+          "page": 1,
+          "score": 0.5673
+        }
+      ]
+    },
+    {
+      "case_id": "ret-031",
+      "category": "retrieval",
+      "passed": true,
+      "metrics": {
+        "mrr": 1.0,
+        "best_score": 0.6548,
+        "recall_at_k": 1.0,
+        "context_recall": 1.0,
+        "precision_at_k": 0.2,
+        "context_precision": 0.2
+      },
+      "retrieved": [
+        {
+          "doc": "04-product-care-tiles-and-adhesives.pdf",
+          "page": 1,
+          "score": 0.6548
+        },
+        {
+          "doc": "01-returns-and-refunds.pdf",
+          "page": 2,
+          "score": 0.6083
+        },
+        {
+          "doc": "04-product-care-tiles-and-adhesives.pdf",
+          "page": 2,
+          "score": 0.6023
+        },
+        {
+          "doc": "01-returns-and-refunds.pdf",
+          "page": 1,
+          "score": 0.5968
+        },
+        {
+          "doc": "05-cement-and-aggregates.pdf",
+          "page": 2,
+          "score": 0.5933
+        }
+      ]
+    },
+    {
+      "case_id": "ret-032",
+      "category": "retrieval",
+      "passed": true,
+      "metrics": {
+        "mrr": 1.0,
+        "best_score": 0.8583,
+        "recall_at_k": 1.0,
+        "context_recall": 1.0,
+        "precision_at_k": 0.2,
+        "context_precision": 0.2
+      },
+      "retrieved": [
+        {
+          "doc": "04-product-care-tiles-and-adhesives.pdf",
+          "page": 2,
+          "score": 0.8583
+        },
+        {
+          "doc": "04-product-care-tiles-and-adhesives.pdf",
+          "page": 3,
+          "score": 0.7126
+        },
+        {
+          "doc": "04-product-care-tiles-and-adhesives.pdf",
+          "page": 1,
+          "score": 0.6516
+        },
+        {
+          "doc": "05-cement-and-aggregates.pdf",
+          "page": 1,
+          "score": 0.6485
+        },
+        {
+          "doc": "01-returns-and-refunds.pdf",
+          "page": 2,
+          "score": 0.6345
+        }
+      ]
+    },
+    {
+      "case_id": "ret-033",
+      "category": "retrieval",
+      "passed": true,
+      "metrics": {
+        "mrr": 1.0,
+        "best_score": 0.7562,
+        "recall_at_k": 1.0,
+        "context_recall": 1.0,
+        "precision_at_k": 0.2,
+        "context_precision": 0.2
+      },
+      "retrieved": [
+        {
+          "doc": "04-product-care-tiles-and-adhesives.pdf",
+          "page": 2,
+          "score": 0.7562
+        },
+        {
+          "doc": "04-product-care-tiles-and-adhesives.pdf",
+          "page": 1,
+          "score": 0.6696
+        },
+        {
+          "doc": "05-cement-and-aggregates.pdf",
+          "page": 1,
+          "score": 0.6183
+        },
+        {
+          "doc": "08-safety-and-handling.pdf",
+          "page": 1,
+          "score": 0.6016
+        },
+        {
+          "doc": "04-product-care-tiles-and-adhesives.pdf",
+          "page": 3,
+          "score": 0.5998
+        }
+      ]
+    },
+    {
+      "case_id": "ret-034",
+      "category": "retrieval",
+      "passed": true,
+      "metrics": {
+        "mrr": 1.0,
+        "best_score": 0.7048,
+        "recall_at_k": 1.0,
+        "context_recall": 1.0,
+        "precision_at_k": 0.2,
+        "context_precision": 0.2
+      },
+      "retrieved": [
+        {
+          "doc": "04-product-care-tiles-and-adhesives.pdf",
+          "page": 3,
+          "score": 0.7048
+        },
+        {
+          "doc": "04-product-care-tiles-and-adhesives.pdf",
+          "page": 2,
+          "score": 0.6579
+        },
+        {
+          "doc": "01-returns-and-refunds.pdf",
+          "page": 2,
+          "score": 0.6034
+        },
+        {
+          "doc": "04-product-care-tiles-and-adhesives.pdf",
+          "page": 1,
+          "score": 0.6002
+        },
+        {
+          "doc": "08-safety-and-handling.pdf",
+          "page": 1,
+          "score": 0.5648
+        }
+      ]
+    },
+    {
+      "case_id": "ret-035",
+      "category": "retrieval",
+      "passed": true,
+      "metrics": {
+        "mrr": 1.0,
+        "best_score": 0.7964,
+        "recall_at_k": 1.0,
+        "context_recall": 1.0,
+        "precision_at_k": 0.2,
+        "context_precision": 0.2
+      },
+      "retrieved": [
+        {
+          "doc": "04-product-care-tiles-and-adhesives.pdf",
+          "page": 3,
+          "score": 0.7964
+        },
+        {
+          "doc": "04-product-care-tiles-and-adhesives.pdf",
+          "page": 1,
+          "score": 0.6335
+        },
+        {
+          "doc": "04-product-care-tiles-and-adhesives.pdf",
+          "page": 2,
+          "score": 0.6332
+        },
+        {
+          "doc": "08-safety-and-handling.pdf",
+          "page": 1,
+          "score": 0.6064
+        },
+        {
+          "doc": "01-returns-and-refunds.pdf",
+          "page": 2,
+          "score": 0.6052
+        }
+      ]
+    },
+    {
+      "case_id": "ret-036",
+      "category": "retrieval",
+      "passed": true,
+      "metrics": {
+        "mrr": 1.0,
+        "best_score": 0.772,
+        "recall_at_k": 1.0,
+        "context_recall": 1.0,
+        "precision_at_k": 0.2,
+        "context_precision": 0.2
+      },
+      "retrieved": [
+        {
+          "doc": "05-cement-and-aggregates.pdf",
+          "page": 1,
+          "score": 0.772
+        },
+        {
+          "doc": "04-product-care-tiles-and-adhesives.pdf",
+          "page": 2,
+          "score": 0.7026
+        },
+        {
+          "doc": "01-returns-and-refunds.pdf",
+          "page": 2,
+          "score": 0.6843
+        },
+        {
+          "doc": "05-cement-and-aggregates.pdf",
+          "page": 2,
+          "score": 0.6538
+        },
+        {
+          "doc": "08-safety-and-handling.pdf",
+          "page": 1,
+          "score": 0.6469
+        }
+      ]
+    },
+    {
+      "case_id": "ret-037",
+      "category": "retrieval",
+      "passed": true,
+      "metrics": {
+        "mrr": 1.0,
+        "best_score": 0.7095,
+        "recall_at_k": 1.0,
+        "context_recall": 1.0,
+        "precision_at_k": 0.2,
+        "context_precision": 0.2
+      },
+      "retrieved": [
+        {
+          "doc": "05-cement-and-aggregates.pdf",
+          "page": 1,
+          "score": 0.7095
+        },
+        {
+          "doc": "05-cement-and-aggregates.pdf",
+          "page": 2,
+          "score": 0.6664
+        },
+        {
+          "doc": "08-safety-and-handling.pdf",
+          "page": 1,
+          "score": 0.6544
+        },
+        {
+          "doc": "04-product-care-tiles-and-adhesives.pdf",
+          "page": 1,
+          "score": 0.621
+        },
+        {
+          "doc": "04-product-care-tiles-and-adhesives.pdf",
+          "page": 3,
+          "score": 0.5911
+        }
+      ]
+    },
+    {
+      "case_id": "ret-038",
+      "category": "retrieval",
+      "passed": true,
+      "metrics": {
+        "mrr": 1.0,
+        "best_score": 0.7246,
+        "recall_at_k": 1.0,
+        "context_recall": 1.0,
+        "precision_at_k": 0.2,
+        "context_precision": 0.2
+      },
+      "retrieved": [
+        {
+          "doc": "05-cement-and-aggregates.pdf",
+          "page": 2,
+          "score": 0.7246
+        },
+        {
+          "doc": "05-cement-and-aggregates.pdf",
+          "page": 1,
+          "score": 0.6589
+        },
+        {
+          "doc": "08-safety-and-handling.pdf",
+          "page": 1,
+          "score": 0.6071
+        },
+        {
+          "doc": "01-returns-and-refunds.pdf",
+          "page": 2,
+          "score": 0.5794
+        },
+        {
+          "doc": "08-safety-and-handling.pdf",
+          "page": 2,
+          "score": 0.5729
+        }
+      ]
+    },
+    {
+      "case_id": "ret-039",
+      "category": "retrieval",
+      "passed": true,
+      "metrics": {
+        "mrr": 0.5,
+        "best_score": 0.6458,
+        "recall_at_k": 1.0,
+        "context_recall": 1.0,
+        "precision_at_k": 0.2,
+        "context_precision": 0.2
+      },
+      "retrieved": [
+        {
+          "doc": "08-safety-and-handling.pdf",
+          "page": 1,
+          "score": 0.6458
+        },
+        {
+          "doc": "05-cement-and-aggregates.pdf",
+          "page": 2,
+          "score": 0.6311
+        },
+        {
+          "doc": "05-cement-and-aggregates.pdf",
+          "page": 1,
+          "score": 0.6214
+        },
+        {
+          "doc": "01-returns-and-refunds.pdf",
+          "page": 2,
+          "score": 0.5644
+        },
+        {
+          "doc": "08-safety-and-handling.pdf",
+          "page": 2,
+          "score": 0.5619
+        }
+      ]
+    },
+    {
+      "case_id": "ret-040",
+      "category": "retrieval",
+      "passed": true,
+      "metrics": {
+        "mrr": 1.0,
+        "best_score": 0.7735,
+        "recall_at_k": 1.0,
+        "context_recall": 1.0,
+        "precision_at_k": 0.2,
+        "context_precision": 0.2
+      },
+      "retrieved": [
+        {
+          "doc": "06-warranty-and-claims.txt",
+          "page": null,
+          "score": 0.7735
+        },
+        {
+          "doc": "03-trade-accounts.pdf",
+          "page": 2,
+          "score": 0.5731
+        },
+        {
+          "doc": "01-returns-and-refunds.pdf",
+          "page": 1,
+          "score": 0.5727
+        },
+        {
+          "doc": "07-support-ticket-guidelines.txt",
+          "page": null,
+          "score": 0.5716
+        },
+        {
+          "doc": "02-delivery-and-collection.pdf",
+          "page": 3,
+          "score": 0.5665
+        }
+      ]
+    },
+    {
+      "case_id": "ret-041",
+      "category": "retrieval",
+      "passed": true,
+      "metrics": {
+        "mrr": 1.0,
+        "best_score": 0.7237,
+        "recall_at_k": 1.0,
+        "context_recall": 1.0,
+        "precision_at_k": 0.2,
+        "context_precision": 0.2
+      },
+      "retrieved": [
+        {
+          "doc": "06-warranty-and-claims.txt",
+          "page": null,
+          "score": 0.7237
+        },
+        {
+          "doc": "07-support-ticket-guidelines.txt",
+          "page": null,
+          "score": 0.6806
+        },
+        {
+          "doc": "02-delivery-and-collection.pdf",
+          "page": 2,
+          "score": 0.6259
+        },
+        {
+          "doc": "01-returns-and-refunds.pdf",
+          "page": 1,
+          "score": 0.6162
+        },
+        {
+          "doc": "03-trade-accounts.pdf",
+          "page": 1,
+          "score": 0.6064
+        }
+      ]
+    },
+    {
+      "case_id": "ret-042",
+      "category": "retrieval",
+      "passed": true,
+      "metrics": {
+        "mrr": 1.0,
+        "best_score": 0.7381,
+        "recall_at_k": 1.0,
+        "context_recall": 1.0,
+        "precision_at_k": 0.2,
+        "context_precision": 0.2
+      },
+      "retrieved": [
+        {
+          "doc": "06-warranty-and-claims.txt",
+          "page": null,
+          "score": 0.7381
+        },
+        {
+          "doc": "07-support-ticket-guidelines.txt",
+          "page": null,
+          "score": 0.6561
+        },
+        {
+          "doc": "01-returns-and-refunds.pdf",
+          "page": 1,
+          "score": 0.6478
+        },
+        {
+          "doc": "01-returns-and-refunds.pdf",
+          "page": 2,
+          "score": 0.6429
+        },
+        {
+          "doc": "01-returns-and-refunds.pdf",
+          "page": 3,
+          "score": 0.6266
+        }
+      ]
+    },
+    {
+      "case_id": "ret-043",
+      "category": "retrieval",
+      "passed": true,
+      "metrics": {
+        "mrr": 1.0,
+        "best_score": 0.721,
+        "recall_at_k": 1.0,
+        "context_recall": 1.0,
+        "precision_at_k": 0.4,
+        "context_precision": 0.4
+      },
+      "retrieved": [
+        {
+          "doc": "07-support-ticket-guidelines.txt",
+          "page": null,
+          "score": 0.721
+        },
+        {
+          "doc": "06-warranty-and-claims.txt",
+          "page": null,
+          "score": 0.673
+        },
+        {
+          "doc": "01-returns-and-refunds.pdf",
+          "page": 2,
+          "score": 0.6157
+        },
+        {
+          "doc": "02-delivery-and-collection.pdf",
+          "page": 2,
+          "score": 0.6128
+        },
+        {
+          "doc": "08-safety-and-handling.pdf",
+          "page": 2,
+          "score": 0.5895
+        }
+      ]
+    },
+    {
+      "case_id": "ret-044",
+      "category": "retrieval",
+      "passed": true,
+      "metrics": {
+        "mrr": 1.0,
+        "best_score": 0.6802,
+        "recall_at_k": 1.0,
+        "context_recall": 1.0,
+        "precision_at_k": 0.2,
+        "context_precision": 0.2
+      },
+      "retrieved": [
+        {
+          "doc": "07-support-ticket-guidelines.txt",
+          "page": null,
+          "score": 0.6802
+        },
+        {
+          "doc": "02-delivery-and-collection.pdf",
+          "page": 2,
+          "score": 0.5669
+        },
+        {
+          "doc": "02-delivery-and-collection.pdf",
+          "page": 3,
+          "score": 0.5104
+        },
+        {
+          "doc": "08-safety-and-handling.pdf",
+          "page": 2,
+          "score": 0.5069
+        },
+        {
+          "doc": "01-returns-and-refunds.pdf",
+          "page": 3,
+          "score": 0.5022
+        }
+      ]
+    },
+    {
+      "case_id": "ret-045",
+      "category": "retrieval",
+      "passed": true,
+      "metrics": {
+        "mrr": 1.0,
+        "best_score": 0.6794,
+        "recall_at_k": 1.0,
+        "context_recall": 1.0,
+        "precision_at_k": 0.2,
+        "context_precision": 0.2
+      },
+      "retrieved": [
+        {
+          "doc": "07-support-ticket-guidelines.txt",
+          "page": null,
+          "score": 0.6794
+        },
+        {
+          "doc": "03-trade-accounts.pdf",
+          "page": 2,
+          "score": 0.56
+        },
+        {
+          "doc": "03-trade-accounts.pdf",
+          "page": 1,
+          "score": 0.5535
+        },
+        {
+          "doc": "02-delivery-and-collection.pdf",
+          "page": 2,
+          "score": 0.5438
+        },
+        {
+          "doc": "01-returns-and-refunds.pdf",
+          "page": 3,
+          "score": 0.5397
+        }
+      ]
+    },
+    {
+      "case_id": "ret-046",
+      "category": "retrieval",
+      "passed": true,
+      "metrics": {
+        "mrr": 1.0,
+        "best_score": 0.7313,
+        "recall_at_k": 1.0,
+        "context_recall": 1.0,
+        "precision_at_k": 0.2,
+        "context_precision": 0.2
+      },
+      "retrieved": [
+        {
+          "doc": "07-support-ticket-guidelines.txt",
+          "page": null,
+          "score": 0.7313
+        },
+        {
+          "doc": "01-returns-and-refunds.pdf",
+          "page": 3,
+          "score": 0.5759
+        },
+        {
+          "doc": "02-delivery-and-collection.pdf",
+          "page": 3,
+          "score": 0.5733
+        },
+        {
+          "doc": "02-delivery-and-collection.pdf",
+          "page": 2,
+          "score": 0.5728
+        },
+        {
+          "doc": "03-trade-accounts.pdf",
+          "page": 2,
+          "score": 0.5639
+        }
+      ]
+    },
+    {
+      "case_id": "ret-047",
+      "category": "retrieval",
+      "passed": true,
+      "metrics": {
+        "mrr": 1.0,
+        "best_score": 0.6937,
+        "recall_at_k": 1.0,
+        "context_recall": 1.0,
+        "precision_at_k": 0.2,
+        "context_precision": 0.2
+      },
+      "retrieved": [
+        {
+          "doc": "08-safety-and-handling.pdf",
+          "page": 1,
+          "score": 0.6937
+        },
+        {
+          "doc": "04-product-care-tiles-and-adhesives.pdf",
+          "page": 3,
+          "score": 0.6073
+        },
+        {
+          "doc": "01-returns-and-refunds.pdf",
+          "page": 2,
+          "score": 0.5706
+        },
+        {
+          "doc": "08-safety-and-handling.pdf",
+          "page": 2,
+          "score": 0.5539
+        },
+        {
+          "doc": "05-cement-and-aggregates.pdf",
+          "page": 1,
+          "score": 0.5472
+        }
+      ]
+    },
+    {
+      "case_id": "ret-048",
+      "category": "retrieval",
+      "passed": true,
+      "metrics": {
+        "mrr": 1.0,
+        "best_score": 0.663,
+        "recall_at_k": 1.0,
+        "context_recall": 1.0,
+        "precision_at_k": 0.2,
+        "context_precision": 0.2
+      },
+      "retrieved": [
+        {
+          "doc": "08-safety-and-handling.pdf",
+          "page": 1,
+          "score": 0.663
+        },
+        {
+          "doc": "05-cement-and-aggregates.pdf",
+          "page": 2,
+          "score": 0.5864
+        },
+        {
+          "doc": "04-product-care-tiles-and-adhesives.pdf",
+          "page": 3,
+          "score": 0.5842
+        },
+        {
+          "doc": "05-cement-and-aggregates.pdf",
+          "page": 1,
+          "score": 0.5784
+        },
+        {
+          "doc": "04-product-care-tiles-and-adhesives.pdf",
+          "page": 1,
+          "score": 0.5663
+        }
+      ]
+    },
+    {
+      "case_id": "ret-049",
+      "category": "retrieval",
+      "passed": true,
+      "metrics": {
+        "mrr": 1.0,
+        "best_score": 0.7351,
+        "recall_at_k": 1.0,
+        "context_recall": 1.0,
+        "precision_at_k": 0.2,
+        "context_precision": 0.2
+      },
+      "retrieved": [
+        {
+          "doc": "08-safety-and-handling.pdf",
+          "page": 2,
+          "score": 0.7351
+        },
+        {
+          "doc": "07-support-ticket-guidelines.txt",
+          "page": null,
+          "score": 0.6049
+        },
+        {
+          "doc": "02-delivery-and-collection.pdf",
+          "page": 2,
+          "score": 0.6039
+        },
+        {
+          "doc": "08-safety-and-handling.pdf",
+          "page": 1,
+          "score": 0.5606
+        },
+        {
+          "doc": "03-trade-accounts.pdf",
+          "page": 1,
+          "score": 0.5541
+        }
+      ]
+    },
+    {
+      "case_id": "ret-050",
+      "category": "retrieval",
+      "passed": true,
+      "metrics": {
+        "mrr": 1.0,
+        "best_score": 0.7127,
+        "recall_at_k": 1.0,
+        "context_recall": 1.0,
+        "precision_at_k": 0.4,
+        "context_precision": 0.4
+      },
+      "retrieved": [
+        {
+          "doc": "08-safety-and-handling.pdf",
+          "page": 2,
+          "score": 0.7127
+        },
+        {
+          "doc": "07-support-ticket-guidelines.txt",
+          "page": null,
+          "score": 0.6605
+        },
+        {
+          "doc": "01-returns-and-refunds.pdf",
+          "page": 2,
+          "score": 0.6455
+        },
+        {
+          "doc": "08-safety-and-handling.pdf",
+          "page": 1,
+          "score": 0.6348
+        },
+        {
+          "doc": "02-delivery-and-collection.pdf",
+          "page": 1,
+          "score": 0.6057
+        }
+      ]
+    }
+  ]
+}

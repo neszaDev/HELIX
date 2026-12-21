@@ -91,18 +91,18 @@ Organisation-scoped repositories and a 404-on-foreign-ID policy (DATABASE.md §5
 - **Chat / agent:** `infrastructure/llm/factory.py` returns a LangChain `BaseChatModel` for the active provider: `groq` (production), `ollama` (local, Compose profile `local-llm`), or `fake` (deterministic, for tests and CI). Configured with `LLM_PROVIDER`, `LLM_MODEL`, `LLM_FALLBACK_MODELS` (comma list, same provider).
 - **Model choice:** start with `openai/gpt-oss-20b` on Groq (tool calling, strict JSON schema), with `qwen/qwen3.8-27b` and `openai/gpt-oss-120b` as same-provider fallbacks when one returns 429. The final default is picked by the agent eval, not assumed.
 - **Quota protection:** a circuit breaker per (provider, model) opens on 429 or quota errors until `Retry-After` or the next UTC day. A global daily counter stops calls before the free cap. When every configured free model is open, the API returns `quota_exceeded` and the UI offers replay (ADR-0009). There is no paid provider in code, so a paid fallback is impossible.
-- **Token caps:** `AGENT_MAX_TOKENS_PER_RUN`, `LLM_MAX_OUTPUT_TOKENS`, a context budget for RAG (5 chunks × ~700 tokens ≤ 4k).
+- **Token caps:** `AGENT_MAX_TOKENS_PER_RUN`, `LLM_MAX_OUTPUT_TOKENS`, a context budget for RAG (5 chunks × ≤ 400 tokens ≤ 2k).
 - **Local fallback:** Ollama with a tool-calling model that fits 8 GB (candidate `qwen3:4b`, verified at the Day 5 task). Gemini is not used, because of its free-tier training use and its EEA/UK restriction.
 
 ## 9. Embedding provider
 
 fastembed `BAAI/bge-small-en-v1.5`: 384 dimensions, cosine, 512-token input window, English. `EMBEDDING_MODEL` and `EMBEDDING_DIM` live in settings, and startup refuses to run if the DB column dimension differs. Query and passage prefixes follow the model card.
 
-Chunking: `CHUNK_TOKENS=700`, `CHUNK_OVERLAP=100`. Because bge-small truncates at 512 tokens, a 700-token chunk would be embedded only partly. The baseline eval therefore compares 700/100 (requested) with 400/60 (fits the window), and the winner becomes the default. Token counts use the embedding model's own tokenizer.
+Chunking: `CHUNK_TOKENS=400`, `CHUNK_OVERLAP=60`, chosen by the v1 baseline eval (`api/evals/results/`). Because bge-small truncates at 512 tokens, a 700-token chunk would be embedded only partly. The eval compared 700/100 (requested) with 400/60 (fits the window) under a rule fixed before the runs: highest mean recall@5 on positives, then higher negative rejection, then the config that fits the window. Both configs scored the same on every metric because no demo page exceeds 299 tokens, so each page is one chunk either way. The tie-break chose 400/60. The choice is therefore a safety margin for longer user documents, not a measured win. A 200/30 run, recorded for sensitivity only, raised MRR from 0.925 to 0.943 and precision@5 from 0.212 to 0.288 at the same recall. Token counts use the embedding model's own tokenizer.
 
 ## 10. Vector database
 
-pgvector `vector(384)`, HNSW cosine (`m=16`, `ef_construction=64`), `hnsw.iterative_scan = relaxed_order`, `hnsw.ef_search = 40`. Retrieval: `TOP_K=5`, `SIMILARITY_THRESHOLD=0.35` (initial guess, tuned by eval). An answer is grounded only if at least one chunk clears the threshold; otherwise the agent returns the insufficient-context reply.
+pgvector `vector(384)`, HNSW cosine (`m=16`, `ef_construction=64`), `hnsw.iterative_scan = relaxed_order`, `hnsw.ef_search = 40`. Retrieval: `TOP_K=5`, `SIMILARITY_THRESHOLD=0.60`, chosen by sweeping 0.30–0.80 and taking the highest balanced accuracy, with ties going to the lower value. At 0.60, 98% of answerable questions clear the threshold (49 of 50) and 90% of unanswerable ones are rejected (9 of 10); balanced accuracy is 0.94. At the initial 0.35, no unanswerable question was rejected. The threshold was tuned on the same 60 cases it is reported on, so expect it to do worse on new questions. An answer is grounded only if at least one chunk clears the threshold; otherwise the agent returns the insufficient-context reply.
 
 ## 11. File storage
 

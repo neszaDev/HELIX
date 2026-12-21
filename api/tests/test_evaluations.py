@@ -154,3 +154,16 @@ async def test_mark_baseline_moves_the_flag(admin: AsyncClient) -> None:
     assert r.status_code == 200 and r.json()["is_baseline"] is True
     flags = {i["id"]: i["is_baseline"] for i in (await admin.get(EVALS)).json()["items"]}
     assert flags == {first["id"]: False, second["id"]: True}
+
+
+async def test_eval_runs_are_rate_limited_per_org(
+    admin: AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from app.modules.evaluations import router as eval_router
+
+    monkeypatch.setattr(eval_router, "EVAL_LIMIT", 2)
+    for _ in range(2):
+        assert (await admin.post(EVALS, json=BODY)).status_code == 201
+    r = await admin.post(EVALS, json=BODY)
+    assert r.status_code == 429 and r.json()["code"] == "rate_limited"
+    assert len((await admin.get(EVALS)).json()["items"]) == 2

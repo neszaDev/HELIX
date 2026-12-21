@@ -64,4 +64,17 @@ code=$(curl -sS -o /dev/null -w '%{http_code}' -b "$jar" -X POST -H "X-CSRF-Toke
 [[ "$code" == 204 ]] || fail "logout returned $code"
 check "demo login, me and logout through :3000"
 
+# Demo admin runs the retrieval eval (proves evals/ and the model ship in the image).
+admin_jar=$(mktemp)
+trap 'rm -f "$probe" "$jar" "$admin_jar"' EXIT
+code=$(curl -sS -o /dev/null -w '%{http_code}' -c "$admin_jar" -H 'Content-Type: application/json' \
+  -d '{"role":"ADMIN"}' http://localhost:3000/api/v1/auth/demo)
+[[ "$code" == 200 ]] || fail "demo admin login returned $code"
+csrf=$(awk '$6 == "helix_csrf" {print $7}' "$admin_jar")
+run=$(curl -fsS -b "$admin_jar" -H "X-CSRF-Token: $csrf" -H 'Content-Type: application/json' \
+  -d '{"dataset":"helix-core"}' http://localhost:3000/api/v1/evaluations) || fail "evaluation failed"
+summary=$(python3 -c 'import json,sys; d=json.load(sys.stdin); print(d["status"], d["summary"]["cases"])' <<<"$run")
+[[ "$summary" == "COMPLETED 60" ]] || fail "evaluation status/cases: $summary"
+check "retrieval eval COMPLETED over 60 cases through :3000"
+
 echo "SMOKE PASSED"

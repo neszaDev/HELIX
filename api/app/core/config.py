@@ -31,10 +31,11 @@ class Settings(BaseSettings):
     embedding_model: str = "BAAI/bge-small-en-v1.5"
     embedding_dim: int = 384
     models_dir: Path = Path(__file__).resolve().parents[2] / "models"
-    chunk_tokens: int = 700
-    chunk_overlap: int = 100
+    # Measured defaults: evals/results/retrieval-v1-*.json; rule in TECHNICAL_REQUIREMENTS §9-10.
+    chunk_tokens: int = 400
+    chunk_overlap: int = 60
     top_k: int = 5
-    similarity_threshold: float = 0.35
+    similarity_threshold: float = 0.60
 
     agent_max_iterations: int = 6
     agent_max_tokens_per_run: int = 12000
