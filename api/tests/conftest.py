@@ -11,8 +11,10 @@ from sqlalchemy import create_engine, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
+from app.core.security import hash_password
 from app.infrastructure.db import make_engine, make_sessionmaker
 from app.main import create_app
+from app.modules.auth.models import Organization, User
 
 PG = os.environ.get("TEST_PG", "postgresql+psycopg://helix:helix@localhost:5432")
 TEST_DB = "helix_test"
@@ -129,3 +131,40 @@ async def boom_client_raising(app_settings: Settings) -> AsyncIterator[AsyncClie
 
     async for c in _client(app):
         yield c
+
+
+PASSWORD = "a long enough passphrase"
+
+
+async def make_member(db: AsyncSession, org_name: str, email: str, role: str = "ADMIN") -> User:
+    org = Organization(name=org_name)
+    db.add(org)
+    await db.flush()
+    user = User(
+        organization_id=org.id,
+        email=email,
+        full_name=f"{org_name} {role.title()}",
+        password_hash=hash_password(PASSWORD),
+        role=role,
+    )
+    db.add(user)
+    await db.commit()
+    return user
+
+
+@pytest.fixture
+async def org_a(db: AsyncSession) -> User:
+    return await make_member(db, "Org A", "admin@a.test")
+
+
+@pytest.fixture
+async def org_b(db: AsyncSession) -> User:
+    return await make_member(db, "Org B", "admin@b.test")
+
+
+async def signed_in(client: AsyncClient, user: User) -> AsyncClient:
+    """Log in through the API and attach the CSRF header for unsafe requests."""
+    r = await client.post("/api/v1/auth/login", json={"email": user.email, "password": PASSWORD})
+    assert r.status_code == 200, r.text
+    client.headers["X-CSRF-Token"] = client.cookies["helix_csrf"]
+    return client

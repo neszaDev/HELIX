@@ -1,10 +1,12 @@
 from collections.abc import Mapping
 from http import HTTPStatus
 
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
+
+from app.core.security import SESSION_COOKIE, clear_session_cookies
 
 PROBLEM = "application/problem+json"
 _CODES = {
@@ -20,6 +22,20 @@ _CODES = {
     500: "internal_error",
     503: "service_unavailable",
 }
+
+
+class ApiError(HTTPException):
+    """HTTP error with an API.md `code`, rendered as problem+json."""
+
+    def __init__(
+        self,
+        status: int,
+        code: str,
+        detail: str | None = None,
+        headers: Mapping[str, str] | None = None,
+    ) -> None:
+        super().__init__(status, detail, dict(headers) if headers else None)
+        self.code = code
 
 
 def _request_id(request: Request) -> str:
@@ -55,7 +71,11 @@ def install_error_handlers(app: FastAPI) -> None:
     @app.exception_handler(StarletteHTTPException)
     async def http_error(request: Request, exc: StarletteHTTPException) -> JSONResponse:
         detail = exc.detail if isinstance(exc.detail, str) else None
-        return problem(request, exc.status_code, detail=detail, headers=exc.headers)
+        code = getattr(exc, "code", None)
+        response = problem(request, exc.status_code, code, detail, headers=exc.headers)
+        if exc.status_code == 401 and SESSION_COOKIE in request.cookies:
+            clear_session_cookies(response, request.app.state.settings.cookie_secure)
+        return response
 
     @app.exception_handler(RequestValidationError)
     async def validation_error(request: Request, exc: RequestValidationError) -> JSONResponse:

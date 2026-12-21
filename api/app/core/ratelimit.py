@@ -1,12 +1,12 @@
 import math
 from datetime import UTC, datetime, timedelta
 
-from fastapi import HTTPException
 from sqlalchemy import DateTime, Integer, String
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Mapped, mapped_column
 
+from app.core.errors import ApiError
 from app.infrastructure.db import Base
 
 
@@ -47,4 +47,6 @@ async def hit(
     await db.commit()
     if count > limit:
         retry = max(1, math.ceil((start + window - now).total_seconds()))
-        raise HTTPException(429, "rate_limited", headers={"Retry-After": str(retry)})
+        raise ApiError(
+            429, "rate_limited", "Too many attempts. Try again later.", {"Retry-After": str(retry)}
+        )

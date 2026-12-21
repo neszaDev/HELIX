@@ -4,6 +4,7 @@ import secrets
 
 from argon2 import PasswordHasher
 from argon2.exceptions import InvalidHashError, VerificationError
+from starlette.responses import Response
 
 _hasher = PasswordHasher()  # Argon2id with argon2-cffi's RFC 9106 low-memory defaults
 
@@ -59,3 +60,21 @@ def token_digest(token: str, secret: str) -> str:
 
 def new_csrf_token() -> str:
     return secrets.token_urlsafe(32)
+
+
+SESSION_COOKIE = "helix_session"
+CSRF_COOKIE = "helix_csrf"
+SESSION_MAX_AGE = 7 * 24 * 3600
+
+
+def set_session_cookies(response: Response, token: str, csrf: str, secure: bool) -> None:
+    common = {"max_age": SESSION_MAX_AGE, "path": "/", "samesite": "lax", "secure": secure}
+    response.set_cookie(SESSION_COOKIE, token, httponly=True, **common)  # type: ignore[arg-type]
+    response.set_cookie(CSRF_COOKIE, csrf, httponly=False, **common)  # type: ignore[arg-type]
+
+
+def clear_session_cookies(response: Response, secure: bool) -> None:
+    for name in (SESSION_COOKIE, CSRF_COOKIE):
+        response.delete_cookie(
+            name, path="/", samesite="lax", secure=secure, httponly=name == SESSION_COOKIE
+        )
