@@ -4,6 +4,10 @@ from datetime import datetime
 from pydantic import BaseModel, computed_field
 
 
+def doc_code(number: int) -> str:
+    return f"DOC-{number:02d}"
+
+
 class DocumentOut(BaseModel):
     id: uuid.UUID
     filename: str
@@ -19,7 +23,7 @@ class DocumentOut(BaseModel):
     @computed_field  # type: ignore[prop-decorator]
     @property
     def code(self) -> str:
-        return f"DOC-{self.doc_number:02d}"
+        return doc_code(self.doc_number)
 
 
 class DocumentDetail(DocumentOut):
