@@ -103,7 +103,8 @@ Every chat message is handled by the agent. The agent decides whether to call `s
 
 | event | data | When |
 |---|---|---|
-| `run` | `{run_id, code:"RUN-0192", status:"RUNNING"}` | First |
+| `replay` | `{recorded_at}` | First, on a showcase replay only |
+| `run` | `{run_id, code:"RUN-0192", status:"RUNNING"}` | First (second on a replay) |
 | `status` | `{phase:"thinking"\|"retrieving"\|"calling_tool"\|"generating"}` | Phase changes |
 | `step` | `{tool_call_id, step, tool, arguments, status:"PENDING"}` | Tool call starts |
 | `step_result` | `{tool_call_id, step, status, result_preview, latency_ms}` | Tool call ends |
@@ -135,10 +136,10 @@ Deviation from HelixAI.md: `POST /agent/run` is folded into the messages endpoin
 ### Showcase replay (quota fallback, ADR-0009)
 | Method | Path | Notes |
 |---|---|---|
-| GET | `/showcase/runs` | **public** when `DEMO_MODE=true`. Recorded real runs from the demo org (`agent_runs.is_showcase`) |
-| GET | `/showcase/runs/{id}/stream` | Re-emits the persisted run as the same SSE events, paced at the recorded timings, with an extra first event `replay {recorded_at}`. Makes no LLM call |
+| GET | `/showcase/runs` | **public** when `DEMO_MODE=true`, else 404. Up to 10 recorded real runs from the demo org (`agent_runs.is_showcase`), newest first: `{items:[{id, code, input, recorded_at, tools}]}` |
+| GET | `/showcase/runs/{id}/stream` | Re-emits the persisted run as the same SSE events, paced at the recorded timings (tool latency capped at 1.5 s, 20 ms per word), with an extra first event `replay {recorded_at}`. Makes no LLM call and never emits `approval_required`: the recorded decision shows as the step's status. 404 for a run that is not a demo-org showcase run |
 
-When the live quota is exhausted, `POST /conversations/{id}/messages` returns 429 `quota_exceeded` with `{"replay_available": <bool>}`. The flag is true only when a showcase run exists; showcase runs are recorded at M8.
+When the live quota is exhausted, `POST /conversations/{id}/messages` returns 429 `quota_exceeded` with `{"replay_available": <bool>}`. The flag is true only when a showcase run exists; showcase runs are recorded with `uv run python -m app.cli.record_showcase` (the three chat suggestions, the ticket write approved).
 
 ### Tickets
 | Method | Path | Notes |

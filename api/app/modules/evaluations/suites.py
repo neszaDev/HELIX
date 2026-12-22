@@ -91,10 +91,12 @@ async def run_case(
     auth: AuthContext,
     conv_id: uuid.UUID,
     question: str,
+    cancel_pending: bool = True,
 ) -> Outcome:
     """Run the agent on one question as a chat would, then read the stored run back.
 
     A write left waiting for approval is scored first, then cancelled: the eval never approves.
+    The showcase recorder keeps it waiting (cancel_pending=False) to approve it itself.
     """
     async with maker() as db:
         run = await create_run(db, auth, conv_id, question)
@@ -146,7 +148,7 @@ async def run_case(
             ),
             ticket_created=ticket,
         )
-        if stored.status == "AWAITING_APPROVAL":
+        if cancel_pending and stored.status == "AWAITING_APPROVAL":
             await approval.cancel(db, auth, settings, run.id)
     return outcome
 

@@ -20,6 +20,7 @@ from app.modules.documents.router import router as documents_router
 from app.modules.evaluations.router import router as evaluations_router
 from app.modules.metrics.router import router as metrics_router
 from app.modules.settings.router import router as settings_router
+from app.modules.showcase.router import router as showcase_router
 from app.modules.tickets.router import router as tickets_router
 
 API_PREFIX = "/api/v1"
@@ -64,6 +65,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(tickets_router, prefix=API_PREFIX)
     app.include_router(settings_router, prefix=API_PREFIX)
     app.include_router(metrics_router, prefix=API_PREFIX)
+    app.include_router(showcase_router, prefix=API_PREFIX)
     return app
 
 
