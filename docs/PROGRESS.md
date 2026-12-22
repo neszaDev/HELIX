@@ -425,7 +425,7 @@ Plan: `docs/superpowers/plans/2026-12-22-m7-chat-ui.md`. Executed inline; one fr
 
 **Not checked**: recovery after a real dropped connection in a browser (covered by unit tests only); PDF citations in the viewer (TXT demo documents only); a screen-reader pass; the chat UI against the real Groq model (Compose runs `LLM_PROVIDER=fake`); a run page left open while its run is still going does not update.
 
-**M7 acceptance status:** awaiting the author's review of the local evidence. CI not run (no remote).
+**M7 acceptance status:** ACCEPTED on 2026-12-22 by the author on local evidence (143/143 web tests, probe 23/23, clean Compose SMOKE PASSED). CI not run (no remote).
 
 **Next**: M8, evaluation, dashboard, settings, quotas and replay.
 
