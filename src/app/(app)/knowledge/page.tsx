@@ -1,0 +1,48 @@
+import type { Metadata } from "next";
+
+import { DocumentTable, type Doc } from "@/components/documents/DocumentTable";
+import { DocumentUploader } from "@/components/documents/DocumentUploader";
+import { serverApi } from "@/lib/api/server";
+import { getSession } from "@/lib/session";
+
+export const metadata: Metadata = { title: "Knowledge · HELIX AI" };
+
+// shortcut: first 100 documents only, no paging control; add cursor paging when an org passes 100.
+const LIMIT = 100;
+
+export default async function KnowledgePage() {
+  const [{ user, organization }, page] = await Promise.all([
+    getSession(),
+    serverApi<{ items: Doc[]; next_cursor: string | null }>(`/documents?limit=${LIMIT}`),
+  ]);
+  const isAdmin = user.role === "ADMIN";
+  const canManage = isAdmin && !organization.is_demo;
+  const docs = page.items;
+
+  return (
+    <div className="grid max-w-6xl gap-6">
+      <header className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
+        <h1 className="text-2xl font-bold">Documents</h1>
+        <p className="text-sm text-ink-muted">
+          The policies the assistant searches and cites.
+          {organization.is_demo && " The demo knowledge base is read-only."}
+        </p>
+      </header>
+      {canManage && <DocumentUploader />}
+      {docs.length === 0 ? (
+        <p className="border-y border-rule py-8 text-sm">
+          {canManage
+            ? "No documents yet. Upload a policy PDF to make it searchable."
+            : "No documents yet. An admin can upload policy documents."}
+        </p>
+      ) : (
+        <>
+          <DocumentTable docs={docs} canManage={canManage} />
+          {page.next_cursor && (
+            <p className="text-xs text-ink-muted">Showing the newest {LIMIT} documents.</p>
+          )}
+        </>
+      )}
+    </div>
+  );
+}

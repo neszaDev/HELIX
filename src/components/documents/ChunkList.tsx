@@ -1,0 +1,30 @@
+import type { components } from "@/lib/api/schema";
+
+type Chunk = components["schemas"]["ChunkOut"];
+
+/** Chunks grouped under their page, each with its index and size, as retrieval sees them. */
+export function ChunkList({ chunks }: { chunks: Chunk[] }) {
+  const pages = new Map<number | null, Chunk[]>();
+  for (const c of chunks) pages.set(c.page_number, [...(pages.get(c.page_number) ?? []), c]);
+  return (
+    <div className="grid gap-8">
+      {[...pages].map(([page, items]) => (
+        <section key={page ?? "none"} aria-labelledby={`page-${page ?? "none"}`}>
+          <h3 id={`page-${page ?? "none"}`} className="mb-2 font-mono text-xs font-bold">
+            {page == null ? "No page" : `p.${page}`}
+          </h3>
+          <ol className="divide-y divide-rule border-y border-rule">
+            {items.map((c) => (
+              <li key={c.id} className="grid gap-2 py-3 md:grid-cols-[9rem_1fr] md:gap-6">
+                <p className="font-mono text-xs text-ink-muted">
+                  #{c.chunk_index} · <span className="tabular">{c.token_count}</span> tokens
+                </p>
+                <p className="max-w-[75ch] text-sm whitespace-pre-wrap">{c.content}</p>
+              </li>
+            ))}
+          </ol>
+        </section>
+      ))}
+    </div>
+  );
+}
