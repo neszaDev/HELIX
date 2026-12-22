@@ -63,6 +63,13 @@ check "8 seeded demo documents READY"
 knowledge=$(curl -fsS -b "$jar" http://localhost:3000/knowledge) || fail "/knowledge page failed"
 [[ "$knowledge" == *"DOC-01"* && "$knowledge" == *"Ready"* ]] || fail "/knowledge does not list DOC-01 as Ready"
 check "/knowledge renders the demo documents"
+admin_ui=$(mktemp)
+curl -sS -o /dev/null -c "$admin_ui" -H 'Content-Type: application/json' -d '{"role":"ADMIN"}' http://localhost:3000/api/v1/auth/demo
+knowledge=$(curl -fsS -b "$admin_ui" http://localhost:3000/knowledge) || fail "/knowledge as demo admin failed"
+rm -f "$admin_ui"
+[[ "$knowledge" == *"DOC-01"* && "$knowledge" != *"Choose files"* && "$knowledge" != *'aria-label="Delete '* ]] \
+  || fail "demo admin must not see upload or delete"
+check "demo admin sees documents without upload or delete"
 csrf=$(awk '$6 == "helix_csrf" {print $7}' "$jar")
 code=$(curl -sS -o /dev/null -w '%{http_code}' -b "$jar" -X POST -H "X-CSRF-Token: $csrf" \
   http://localhost:3000/api/v1/auth/logout)

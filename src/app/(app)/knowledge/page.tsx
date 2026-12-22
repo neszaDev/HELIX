@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { DocumentTable, type Doc } from "@/components/documents/DocumentTable";
 import { DocumentUploader } from "@/components/documents/DocumentUploader";
 import { serverApi } from "@/lib/api/server";
+import { canManageDocuments } from "@/lib/roles";
 import { getSession } from "@/lib/session";
 
 export const metadata: Metadata = { title: "Knowledge · HELIX AI" };
@@ -11,12 +12,12 @@ export const metadata: Metadata = { title: "Knowledge · HELIX AI" };
 const LIMIT = 100;
 
 export default async function KnowledgePage() {
-  const [{ user, organization }, page] = await Promise.all([
+  const [session, page] = await Promise.all([
     getSession(),
     serverApi<{ items: Doc[]; next_cursor: string | null }>(`/documents?limit=${LIMIT}`),
   ]);
-  const isAdmin = user.role === "ADMIN";
-  const canManage = isAdmin && !organization.is_demo;
+  const { organization } = session;
+  const canManage = canManageDocuments(session);
   const docs = page.items;
 
   return (

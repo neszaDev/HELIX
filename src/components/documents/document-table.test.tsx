@@ -74,4 +74,20 @@ describe("DocumentTable", () => {
     expect(init.method).toBe("DELETE");
     await vi.waitFor(() => expect(refresh).toHaveBeenCalled());
   });
+
+  it("offers a way to sign in when the session ended mid-action", async () => {
+    fetchMock.mockResolvedValueOnce(
+      new Response(JSON.stringify({ status: 401, detail: "Your session expired. Sign in again." }), {
+        status: 401,
+        headers: { "content-type": "application/problem+json" },
+      }),
+    );
+    const user = userEvent.setup();
+    render(<DocumentTable docs={docs} canManage />);
+    await user.click(screen.getByRole("button", { name: "Delete returns.pdf" }));
+    const dialog = await screen.findByRole("alertdialog");
+    await user.click(within(dialog).getByRole("button", { name: "Delete document" }));
+    const link = await within(dialog).findByRole("link", { name: "Sign in" });
+    expect(link).toHaveAttribute("href", "/login");
+  });
 });

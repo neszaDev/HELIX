@@ -2,6 +2,7 @@
 
 import { LogOut, Settings } from "lucide-react";
 import { useRouter } from "next/navigation";
+import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -12,7 +13,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { api } from "@/lib/api/client";
+import { signOut } from "./sign-out";
 
 export function UserMenu({ name, email, role }: { name: string; email: string; role: string }) {
   const router = useRouter();
@@ -23,14 +24,23 @@ export function UserMenu({ name, email, role }: { name: string; email: string; r
     .slice(0, 2)
     .toUpperCase();
 
-  async function signOut() {
-    // An already-expired session answers 401; the visitor still ends up signed out.
-    await api("/auth/logout", { method: "POST" }).catch(() => undefined);
+  const [failed, setFailed] = useState<string | null>(null);
+
+  async function onSignOut() {
+    const problem = await signOut();
+    // Never claim a sign-out that didn't happen: on a shared computer the session would stay live.
+    if (problem) return setFailed(`Sign-out failed: ${problem}`);
     router.replace("/login");
     router.refresh();
   }
 
   return (
+    <>
+    {failed && (
+      <p role="alert" className="text-xs font-semibold text-prohibition">
+        {failed}
+      </p>
+    )}
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <Button variant="ghost" size="icon" aria-label={`Account: ${name}`}>
@@ -49,10 +59,11 @@ export function UserMenu({ name, email, role }: { name: string; email: string; r
         <DropdownMenuItem disabled className="md:hidden">
           <Settings aria-hidden /> Settings (not built yet)
         </DropdownMenuItem>
-        <DropdownMenuItem onSelect={signOut}>
+        <DropdownMenuItem onSelect={onSignOut}>
           <LogOut aria-hidden /> Sign out
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
+    </>
   );
 }

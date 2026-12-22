@@ -100,4 +100,12 @@ describe("DocumentUploader", () => {
     await user.upload(screen.getByLabelText("Choose files"), file("policy.pdf", "application/pdf"));
     expect(await screen.findByText("The demo knowledge base is read-only.")).toBeInTheDocument();
   });
+
+  it("offers a way to sign in when the session ended", async () => {
+    fetchMock.mockResolvedValueOnce(json(401, { status: 401, detail: "Your session expired. Sign in again." }));
+    const user = setup();
+    render(<DocumentUploader />);
+    await user.upload(screen.getByLabelText("Choose files"), file("policy.pdf", "application/pdf"));
+    expect(await screen.findByRole("link", { name: "Sign in" })).toHaveAttribute("href", "/login");
+  });
 });

@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useId, useState } from "react";
 
+import { ProblemNote } from "@/components/ProblemNote";
 import { Sign } from "@/components/signs/Sign";
 import { api, ApiError } from "@/lib/api/client";
 import { networkError } from "@/lib/api/problem";
@@ -18,6 +19,7 @@ type Row = {
   file: File;
   state: "queued" | "ingesting" | "ready" | "failed";
   note?: string;
+  problem?: ApiError;
 };
 
 function RowSign({ row }: { row: Row }) {
@@ -65,7 +67,8 @@ export function DocumentUploader() {
             : { state: "failed", note: doc.error_message ?? "Ingestion failed." },
         );
       } catch (err) {
-        patch(row.key, { state: "failed", note: (err instanceof ApiError ? err : networkError()).detail });
+        const problem = err instanceof ApiError ? err : networkError();
+        patch(row.key, { state: "failed", note: problem.detail, problem });
       }
     }
     if (changed) router.refresh();
@@ -119,7 +122,12 @@ export function DocumentUploader() {
               <span className="font-semibold">
                 <RowSign row={row} />
               </span>
-              {row.state === "failed" && <span className="text-prohibition sm:col-span-2">{row.note}</span>}
+              {row.state === "failed" &&
+                (row.problem?.status === 401 ? (
+                  <ProblemNote problem={row.problem} className="sm:col-span-2" />
+                ) : (
+                  <span className="text-prohibition sm:col-span-2">{row.note}</span>
+                ))}
             </li>
           ))}
       </ul>

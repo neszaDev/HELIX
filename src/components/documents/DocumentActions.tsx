@@ -14,6 +14,7 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
+import { ProblemNote } from "@/components/ProblemNote";
 import { api, ApiError } from "@/lib/api/client";
 import { networkError } from "@/lib/api/problem";
 
@@ -25,7 +26,7 @@ export function DocumentActions({ id, filename, status, chunks }: Props) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [open, setOpen] = useState(false);
-  const [problem, setProblem] = useState<string | null>(null);
+  const [problem, setProblem] = useState<ApiError | null>(null);
 
   async function run(path: string, method: "POST" | "DELETE") {
     setBusy(true);
@@ -35,7 +36,7 @@ export function DocumentActions({ id, filename, status, chunks }: Props) {
       setOpen(false);
       router.refresh();
     } catch (err) {
-      setProblem((err instanceof ApiError ? err : networkError()).detail);
+      setProblem(err instanceof ApiError ? err : networkError());
     } finally {
       setBusy(false);
     }
@@ -74,8 +75,8 @@ export function DocumentActions({ id, filename, status, chunks }: Props) {
             </AlertDialogDescription>
           </AlertDialogHeader>
           {problem && (
-            <p role="alert" className="text-sm font-semibold text-prohibition">
-              {problem}
+            <p role="alert" className="text-sm font-semibold">
+              <ProblemNote problem={problem} />
             </p>
           )}
           <AlertDialogFooter>
@@ -87,8 +88,8 @@ export function DocumentActions({ id, filename, status, chunks }: Props) {
         </AlertDialogContent>
       </AlertDialog>
       {problem && !open && (
-        <p role="alert" className="text-xs font-semibold text-prohibition">
-          {problem}
+        <p role="alert" className="text-xs font-semibold">
+          <ProblemNote problem={problem} />
         </p>
       )}
     </div>
