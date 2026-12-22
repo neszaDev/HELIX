@@ -1,4 +1,5 @@
 import { execFileSync } from "node:child_process";
+import { join } from "node:path";
 
 import { test as base, expect, type Locator, type Page } from "@playwright/test";
 
@@ -15,6 +16,8 @@ export async function signInDemo(page: Page, who: "Demo employee" | "Demo admin"
   await page.getByRole("button", { name: who }).click();
   await page.waitForURL(/\/chat$/);
 }
+
+export const POLICY_PDF = join(__dirname, "fixtures", "returns-policy.pdf");
 
 export const PASSWORD = "e2e-Password-123";
 

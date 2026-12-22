@@ -1,9 +1,6 @@
 import { writeFileSync } from "node:fs";
-import { join } from "node:path";
 
-import { expect, registerUser, signInDemo, test, upload, v } from "./helpers";
-
-export const POLICY_PDF = join(__dirname, "fixtures", "returns-policy.pdf");
+import { POLICY_PDF, expect, registerUser, signInDemo, test, upload, v } from "./helpers";
 
 test("admin uploads a PDF and it becomes Ready", async ({ page }) => {
   await registerUser(page);
