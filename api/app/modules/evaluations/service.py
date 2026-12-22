@@ -1,17 +1,21 @@
+import hashlib
 import logging
 import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from sqlalchemy import select, tuple_, update
-from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from starlette.concurrency import run_in_threadpool
 
+from app.core.config import Settings
 from app.core.errors import ApiError
 from app.core.pagination import decode_cursor, encode_cursor
+from app.infrastructure.llm.factory import ModelSlot
 from app.modules.auth.models import Organization
+from app.modules.evaluations import suites
 from app.modules.evaluations.models import EvaluationResult, EvaluationRun
-from app.modules.evaluations.runner import evaluate, load_dataset
+from app.modules.evaluations.runner import DATASETS, evaluate, load_dataset
 from app.modules.evaluations.schemas import EvalConfig
 
 log = logging.getLogger("helix.evaluations")
@@ -24,18 +28,23 @@ DELTA_KEYS = (
     "context_precision",
     "negative_rejection",
     "positive_grounded",
+    "faithfulness",
+    "citation_correctness",
+    "tool_selection_accuracy",
+    "tool_execution_success",
+    "approval_gate_compliance",
 )
 
 
-async def run_retrieval_eval(
+async def _claim(
     db: AsyncSession,
     org_id: uuid.UUID,
     user_id: uuid.UUID | None,
-    dataset_name: str,
-    config: EvalConfig,
+    name: str,
+    version: str,
+    config: dict[str, Any],
 ) -> EvaluationRun:
-    """Claim the org's single eval slot, score the dataset in-request, persist run and results."""
-    dataset = load_dataset(dataset_name)
+    """Claim the org's single eval slot: a RUNNING row, committed; 409 if one is running."""
     # The org row lock serialises the RUNNING check, so two clicks cannot start two runs.
     await db.execute(select(Organization.id).where(Organization.id == org_id).with_for_update())
     await db.execute(
@@ -56,13 +65,26 @@ async def run_retrieval_eval(
     run = EvaluationRun(
         organization_id=org_id,
         started_by=user_id,
-        dataset_name=dataset.name,
-        dataset_version=dataset.version,
-        config=config.model_dump(),
+        dataset_name=name,
+        dataset_version=version,
+        config=config,
         status="RUNNING",
     )
     db.add(run)
     await db.commit()
+    return run
+
+
+async def run_retrieval_eval(
+    db: AsyncSession,
+    org_id: uuid.UUID,
+    user_id: uuid.UUID | None,
+    dataset_name: str,
+    config: EvalConfig,
+) -> EvaluationRun:
+    """Claim the org's single eval slot, score the dataset in-request, persist run and results."""
+    dataset = load_dataset(dataset_name)
+    run = await _claim(db, org_id, user_id, dataset.name, dataset.version, config.model_dump())
     try:
         summary, rows = await run_in_threadpool(evaluate, dataset, config.model_dump())
     except Exception as exc:
@@ -138,3 +160,70 @@ async def set_baseline(db: AsyncSession, run: EvaluationRun) -> None:
     )
     run.is_baseline = True
     await db.commit()
+
+
+async def _judge_cache(db: AsyncSession, org_id: uuid.UUID) -> suites.JudgeCache:
+    """Earlier verdicts by (case, answer hash): an unchanged answer is not judged twice."""
+    rows = await db.execute(
+        select(EvaluationResult.case_id, EvaluationResult.metrics, EvaluationResult.details)
+        .join(EvaluationRun, EvaluationRun.id == EvaluationResult.evaluation_run_id)
+        .where(EvaluationRun.organization_id == org_id, EvaluationResult.category == "answer")
+    )
+    return {
+        (case_id, details["answer_sha"]): (
+            metrics["faithfulness"],
+            details.get("judge_rationale", ""),
+        )
+        for case_id, metrics, details in rows
+        if "faithfulness" in metrics and "answer_sha" in details
+    }
+
+
+async def run_full_eval(
+    db: AsyncSession,
+    maker: async_sessionmaker[AsyncSession],
+    settings: Settings,
+    slots: list[ModelSlot],
+    org_id: uuid.UUID,
+    user_id: uuid.UUID,
+    pace_s: float = 0,
+    limit: int | None = None,
+) -> EvaluationRun:
+    """Retrieval, answer and agent suites as one `helix-full` run with every metric (AC10).
+
+    `limit` keeps the first N answer and agent cases (tests only).
+    """
+    retrieval = load_dataset("helix-core")
+    answer, agent = suites.load_cases(suites.ANSWER), suites.load_cases(suites.AGENT)
+    if limit is not None:
+        answer, agent = answer[:limit], agent[:limit]
+    files = (DATASETS["helix-core"], suites.ANSWER, suites.AGENT)
+    version = "1-" + hashlib.sha256(b"".join(p.read_bytes() for p in files)).hexdigest()[:8]
+    base = EvalConfig(
+        chunk_size=settings.chunk_tokens,
+        overlap=settings.chunk_overlap,
+        top_k=settings.top_k,
+        threshold=settings.similarity_threshold,
+        embedding_model=settings.embedding_model,
+    ).model_dump()
+    llm = ",".join(f"{s.provider}/{s.model}" for s in slots)
+    run = await _claim(
+        db, org_id, user_id, "helix-full", version, base | {"llm": llm, "judge": llm}
+    )
+    cache = await _judge_cache(db, org_id)
+    try:
+        summary, rows = await run_in_threadpool(evaluate, retrieval, base)
+        suite_summary, suite_rows = await suites.run_suites(
+            maker, settings, slots, org_id, user_id, answer, agent, cache, pace_s
+        )
+    except Exception as exc:
+        log.warning("evaluation failed run=%s error=%s", run.id, type(exc).__name__)
+        run.status, run.completed_at = "FAILED", datetime.now(UTC)
+        await db.commit()
+        return run
+    db.add_all(EvaluationResult(evaluation_run_id=run.id, **row) for row in rows + suite_rows)
+    run.summary = summary | suite_summary
+    run.status = "FAILED" if suite_summary["stopped"] else "COMPLETED"
+    run.completed_at = datetime.now(UTC)
+    await db.commit()
+    return run

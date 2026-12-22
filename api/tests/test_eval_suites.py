@@ -110,3 +110,107 @@ async def test_judge_call_is_recorded_without_tools(
     assert verdict is not None and verdict.score == 1.0
     row = await db.scalar(select(LlmCall).where(LlmCall.organization_id == org_a.organization_id))
     assert row is not None and row.purpose == "eval_judge" and row.status == "OK"
+
+
+# --- Task 5: the full suite against the fake provider -------------------------------------------
+
+from typing import Any  # noqa: E402
+
+from sqlalchemy import func  # noqa: E402
+from sqlalchemy.ext.asyncio import async_sessionmaker  # noqa: E402
+
+from app.cli.business_data import seed_business_data  # noqa: E402
+from app.cli.seed import seed_demo, seed_demo_documents  # noqa: E402
+from app.infrastructure.llm.factory import ModelSlot  # noqa: E402
+from app.infrastructure.llm.fake import FakeChatModel  # noqa: E402
+from app.modules.agent.models import AgentRun  # noqa: E402
+from app.modules.evaluations.models import EvaluationResult  # noqa: E402
+from app.modules.evaluations.service import run_full_eval  # noqa: E402
+from app.modules.tools.models import SupportTicket  # noqa: E402
+from tests.test_llm import Provider429  # noqa: E402
+
+SEVEN = (
+    "recall_at_k",
+    "context_precision",
+    "context_recall",
+    "faithfulness",
+    "citation_correctness",
+    "tool_selection_accuracy",
+    "tool_execution_success",
+)
+
+
+@pytest.fixture
+async def demo(db: AsyncSession) -> Any:
+    seeded = await seed_demo(db)
+    await seed_business_data(db, seeded.org.id)
+    await seed_demo_documents(db, seeded)
+    return seeded
+
+
+def maker_for(db: AsyncSession) -> async_sessionmaker[AsyncSession]:
+    assert db.bind is not None
+    return async_sessionmaker(db.bind, expire_on_commit=False)  # type: ignore[arg-type]
+
+
+async def full(
+    db: AsyncSession, demo: Any, settings: Settings, chat: FakeChatModel, **kw: Any
+) -> Any:
+    slots = [ModelSlot("fake", "fake", chat)]
+    return await run_full_eval(db, maker_for(db), settings, slots, demo.org.id, demo.admin.id, **kw)
+
+
+async def test_full_eval_persists_all_seven_metrics(
+    db: AsyncSession, demo: Any, app_settings: Settings
+) -> None:
+    run = await full(db, demo, app_settings, FakeChatModel())
+    assert run.status == "COMPLETED", run.summary
+    assert run.dataset_name == "helix-full" and run.dataset_version.startswith("1-")
+    for metric in SEVEN:
+        assert isinstance(run.summary[metric], float), metric
+    assert run.summary["approval_gate_compliance"] == 1.0
+    assert run.summary["stopped"] is None
+    assert run.config["llm"] == "fake/fake"
+    categories = set(
+        await db.scalars(
+            select(EvaluationResult.category).where(EvaluationResult.evaluation_run_id == run.id)
+        )
+    )
+    assert {"retrieval", "negative", "answer", "agent"} <= categories
+    waiting = select(func.count()).where(AgentRun.status == "AWAITING_APPROVAL")
+    assert await db.scalar(waiting) == 0
+    assert await db.scalar(select(func.count()).select_from(SupportTicket)) == 0
+
+
+async def test_judge_is_cached_by_answer_hash(
+    db: AsyncSession, demo: Any, app_settings: Settings
+) -> None:
+    judged = select(func.count()).where(LlmCall.purpose == "eval_judge")
+    await full(db, demo, app_settings, FakeChatModel(), limit=2)
+    first = await db.scalar(judged)
+    assert first and first > 0
+    await full(db, demo, app_settings, FakeChatModel(), limit=2)
+    assert await db.scalar(judged) == first
+
+
+class QuotaFromThirdCall(FakeChatModel):
+    async def _astream(self, *args: Any, **kwargs: Any) -> Any:
+        if self._calls >= 2:
+            raise Provider429(None)  # no Retry-After: the breaker stays open until midnight
+        async for chunk in super()._astream(*args, **kwargs):
+            yield chunk
+
+
+async def test_suite_stops_on_quota_and_keeps_scored_cases(
+    db: AsyncSession, demo: Any, app_settings: Settings
+) -> None:
+    run = await full(db, demo, app_settings, QuotaFromThirdCall())
+    assert run.status == "FAILED" and run.summary["stopped"] == "quota_exceeded"
+    rows = list(
+        await db.scalars(
+            select(EvaluationResult.category).where(EvaluationResult.evaluation_run_id == run.id)
+        )
+    )
+    assert rows.count("retrieval") >= 40 and rows.count("answer") >= 1
+    waiting = select(func.count()).where(AgentRun.status == "AWAITING_APPROVAL")
+    assert await db.scalar(waiting) == 0

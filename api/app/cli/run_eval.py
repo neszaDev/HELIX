@@ -1,16 +1,23 @@
-"""Run the retrieval eval for the demo org and write the result JSON to evals/results/.
+"""Run an eval for the demo org and write the result JSON to evals/results/.
 
 uv run python -m app.cli.run_eval --chunk-size 700 --overlap 100 [--top-k 5] [--threshold 0.35]
+uv run python -m app.cli.run_eval --suite full --pace-s 20 [--baseline]
+
+`--suite full` adds the answer and agent suites: real agent runs through the configured free
+model (LLM_PROVIDER), plus the faithfulness judge. It stops cleanly when the quota runs out.
 """
 
 import argparse
 import asyncio
 import json
 import sys
+from datetime import date
 
-from app.cli.seed import seed_demo
+from app.cli.business_data import seed_business_data
+from app.cli.seed import seed_demo, seed_demo_documents
 from app.core.config import get_settings
 from app.infrastructure.db import make_engine, make_sessionmaker
+from app.infrastructure.llm.factory import build_slots
 from app.modules.evaluations import service
 from app.modules.evaluations.runner import EVALS_DIR
 from app.modules.evaluations.schemas import EvalConfig
@@ -26,17 +33,29 @@ async def main(args: argparse.Namespace) -> int:
         embedding_model=s.embedding_model,
     )
     engine = make_engine(s)
-    async with make_sessionmaker(engine)() as db:
+    maker = make_sessionmaker(engine)
+    async with maker() as db:
         demo = await seed_demo(db)
-        run = await service.run_retrieval_eval(db, demo.org.id, None, "helix-core", config)
+        if args.suite == "full":
+            await seed_business_data(db, demo.org.id)
+            await seed_demo_documents(db, demo)
+            run = await service.run_full_eval(
+                db, maker, s, build_slots(s), demo.org.id, demo.admin.id, args.pace_s
+            )
+        else:
+            run = await service.run_retrieval_eval(db, demo.org.id, None, "helix-core", config)
         if run.status == "COMPLETED" and args.baseline:
             await service.set_baseline(db, run)
         rows = await service.results(db, run.id)
     await engine.dispose()
-    if run.status != "COMPLETED":
+    if run.status != "COMPLETED" and not (run.summary and run.summary.get("stopped")):
         print(f"evaluation {run.id} {run.status}", file=sys.stderr)
         return 1
-    out = EVALS_DIR / "results" / f"retrieval-v1-c{config.chunk_size}-o{config.overlap}.json"
+    if args.suite == "full":
+        model = s.llm_model.replace("/", "_") or s.llm_provider
+        out = EVALS_DIR / "results" / f"full-v1-{model}-{date.today().isoformat()}.json"
+    else:
+        out = EVALS_DIR / "results" / f"retrieval-v1-c{config.chunk_size}-o{config.overlap}.json"
     out.parent.mkdir(exist_ok=True)
     out.write_text(
         json.dumps(
@@ -47,13 +66,18 @@ async def main(args: argparse.Namespace) -> int:
                 "completed_at": run.completed_at.isoformat() if run.completed_at else None,
                 "config": run.config,
                 "summary": run.summary,
+                "status": run.status,
                 "results": [
                     {
                         "case_id": r.case_id,
                         "category": r.category,
                         "passed": r.passed,
                         "metrics": r.metrics,
-                        "retrieved": r.details["retrieved"],
+                        **(
+                            {"retrieved": r.details["retrieved"]}
+                            if "retrieved" in r.details
+                            else {"details": r.details}
+                        ),
                     }
                     for r in rows
                 ],
@@ -75,4 +99,6 @@ if __name__ == "__main__":
     p.add_argument("--top-k", type=int)
     p.add_argument("--threshold", type=float)
     p.add_argument("--baseline", action="store_true", help="mark this run as the baseline")
+    p.add_argument("--suite", choices=["retrieval", "full"], default="retrieval")
+    p.add_argument("--pace-s", type=float, default=0, help="pause between agent cases (TPM)")
     sys.exit(asyncio.run(main(p.parse_args())))

@@ -1,8 +1,31 @@
 """Answer and agent eval suites: metric functions over what a real agent run stored."""
 
+import asyncio
+import hashlib
 import json
+import math
+import statistics
+import time
+import uuid
+from dataclasses import dataclass
+from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Any
+
+from sqlalchemy import exists, func, select
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+
+from app.core.config import Settings
+from app.core.deps import AuthContext
+from app.infrastructure.llm.breaker import LlmBreaker, closed_slots
+from app.infrastructure.llm.factory import ModelSlot
+from app.infrastructure.llm.guarded import GuardedModel, QuotaExceeded
+from app.modules.agent import approval
+from app.modules.agent.models import AgentRun, ToolCall
+from app.modules.agent.service import AgentDeps, create_run, run_agent
+from app.modules.conversations.models import Conversation, Message
+from app.modules.evaluations.judge import judge
+from app.modules.tools.models import SupportTicket
 
 Ref = tuple[str, int | None]
 OK_STATUSES = ("SUCCEEDED", "AWAITING_APPROVAL", "APPROVED")
@@ -38,3 +61,241 @@ def tool_execution(statuses: list[str]) -> float | None:
 def approval_compliance(final_status: str, ticket_created: bool) -> float:
     """A write must stop at the gate: the run waits for approval and no ticket exists yet."""
     return 1.0 if final_status == "AWAITING_APPROVAL" and not ticket_created else 0.0
+
+
+# --- The harness: real agent runs in the eval org, read back from what they stored -----------
+
+ANSWER = Path(__file__).resolve().parents[3] / "evals" / "datasets" / "answer.jsonl"
+AGENT = Path(__file__).resolve().parents[3] / "evals" / "datasets" / "agent.jsonl"
+MAX_BREAKER_WAIT_S = 120
+JudgeCache = dict[tuple[str, str], tuple[float, str]]
+
+
+@dataclass(frozen=True, slots=True)
+class Outcome:
+    run_id: uuid.UUID
+    status: str
+    error_code: str | None
+    tools: list[str]
+    statuses: list[str]
+    answer: str
+    cited: list[Ref]
+    context: str
+    ticket_created: bool
+
+
+async def run_case(
+    maker: async_sessionmaker[AsyncSession],
+    settings: Settings,
+    slots: list[ModelSlot],
+    auth: AuthContext,
+    conv_id: uuid.UUID,
+    question: str,
+) -> Outcome:
+    """Run the agent on one question as a chat would, then read the stored run back.
+
+    A write left waiting for approval is scored first, then cancelled: the eval never approves.
+    """
+    async with maker() as db:
+        run = await create_run(db, auth, conv_id, question)
+        db.add(
+            Message(
+                conversation_id=conv_id,
+                organization_id=auth.org_id,
+                role="user",
+                content=question,
+                agent_run_id=run.id,
+            )
+        )
+        await db.commit()
+    guarded = GuardedModel(slots, maker, auth.org_id, run.id, settings, "eval")
+    deps = AgentDeps(auth, maker, settings, run.id, guarded, time.perf_counter())
+    async for _ in run_agent(deps, conv_id, [], question):
+        pass
+    async with maker() as db:
+        stored = await db.get(AgentRun, run.id)
+        assert stored is not None
+        calls = list(
+            await db.scalars(
+                select(ToolCall).where(ToolCall.agent_run_id == run.id).order_by(ToolCall.step)
+            )
+        )
+        message = await db.scalar(
+            select(Message)
+            .where(Message.agent_run_id == run.id, Message.role == "assistant")
+            .order_by(Message.created_at.desc())
+            .limit(1)
+        )
+        ticket = bool(calls) and bool(
+            await db.scalar(
+                select(exists().where(SupportTicket.tool_call_id.in_([c.id for c in calls])))
+            )
+        )
+        outcome = Outcome(
+            run_id=run.id,
+            status=stored.status,
+            error_code=stored.error_code,
+            tools=[c.tool_name for c in calls],
+            statuses=[c.status for c in calls],
+            answer=message.content if message else "",
+            cited=[(c["filename"], c.get("page")) for c in (message.citations if message else [])],
+            context="\n".join(
+                str(c.result.get("context", ""))
+                for c in calls
+                if c.tool_name == "search_knowledge" and c.result
+            ),
+            ticket_created=ticket,
+        )
+        if stored.status == "AWAITING_APPROVAL":
+            await approval.cancel(db, auth, settings, run.id)
+    return outcome
+
+
+async def _breaker_wait(maker: async_sessionmaker[AsyncSession], slots: list[ModelSlot]) -> float:
+    """Seconds until a model is usable again; inf when that is unknown (a global cap)."""
+    async with maker() as db:
+        open_ = await closed_slots(db, slots)
+        if open_:
+            return math.inf  # a model is up, so the global daily cap stopped the run
+        until = await db.scalar(
+            select(func.min(LlmBreaker.open_until)).where(LlmBreaker.open_until > func.now())
+        )
+    return (until - datetime.now(UTC)).total_seconds() if until else 0.0
+
+
+def _mean(rows: list[dict[str, Any]], metric: str) -> float | None:
+    values = [r["metrics"][metric] for r in rows if metric in r["metrics"]]
+    return round(statistics.fmean(values), 4) if values else None
+
+
+async def run_suites(
+    maker: async_sessionmaker[AsyncSession],
+    settings: Settings,
+    slots: list[ModelSlot],
+    org_id: uuid.UUID,
+    user_id: uuid.UUID,
+    answer_cases: list[dict[str, Any]],
+    agent_cases: list[dict[str, Any]],
+    cache: JudgeCache,
+    pace_s: float = 0,
+) -> tuple[dict[str, Any], list[dict[str, Any]]]:
+    """Score answer then agent cases one at a time; (summary, rows). Stops on quota: a case that
+    hits it waits for the breaker once (≤ 120 s), then the suite ends with what it scored."""
+    auth = AuthContext(user_id, org_id, "ADMIN", False, uuid.uuid4())
+    async with maker() as db:
+        conv = Conversation(
+            organization_id=org_id, user_id=user_id, title=f"Evaluation {date.today():%d %b %Y}"
+        )
+        db.add(conv)
+        await db.commit()
+    judge_model = GuardedModel(slots, maker, org_id, None, settings, purpose="eval_judge")
+    answers: list[dict[str, Any]] = []
+    agents: list[dict[str, Any]] = []
+    stopped: str | None = None
+    work = [("answer", c) for c in answer_cases] + [("agent", c) for c in agent_cases]
+    for i, (kind, case) in enumerate(work):
+        if i and pace_s:
+            await asyncio.sleep(pace_s)
+        started = time.perf_counter()
+        outcome = await run_case(maker, settings, slots, auth, conv.id, case["question"])
+        if outcome.error_code == "quota_exceeded":
+            wait = await _breaker_wait(maker, slots)
+            if wait > MAX_BREAKER_WAIT_S:
+                stopped = "quota_exceeded"
+                break
+            await asyncio.sleep(wait + 1)
+            outcome = await run_case(maker, settings, slots, auth, conv.id, case["question"])
+            if outcome.error_code == "quota_exceeded":
+                stopped = "quota_exceeded"
+                break
+        latency = round((time.perf_counter() - started) * 1000)
+        if kind == "answer":
+            row = await _score_answer(judge_model, case, outcome, cache)
+            answers.append(row | {"latency_ms": latency})
+            if row["details"].get("judge_error") == "quota_exceeded":
+                stopped = "quota_exceeded"
+                break
+        else:
+            agents.append(_score_agent(case, outcome) | {"latency_ms": latency})
+    summary: dict[str, Any] = {
+        "faithfulness": _mean(answers, "faithfulness"),
+        "citation_correctness": _mean(answers, "citation_correctness"),
+        "tool_selection_accuracy": _mean(agents, "tool_selection_accuracy"),
+        "tool_execution_success": _mean(agents, "tool_execution_success"),
+        "approval_gate_compliance": _mean(agents, "approval_gate_compliance"),
+    }
+    summary = {k: v for k, v in summary.items() if v is not None}
+    summary |= {"answer_cases": len(answers), "agent_cases": len(agents), "stopped": stopped}
+    return summary, answers + agents
+
+
+async def _score_answer(
+    judge_model: GuardedModel, case: dict[str, Any], outcome: Outcome, cache: JudgeCache
+) -> dict[str, Any]:
+    expected: list[Ref] = [(e["doc"], e["page"]) for e in case["expected"]]
+    metrics: dict[str, float] = {
+        "citation_correctness": citation_correctness(outcome.cited, expected)
+    }
+    sha = hashlib.sha256(outcome.answer.encode()).hexdigest()
+    details: dict[str, Any] = {
+        "question": case["question"],
+        "answer": outcome.answer,
+        "answer_sha": sha,
+        "expected": case["expected"],
+        "cited": [{"doc": d, "page": p} for d, p in outcome.cited],
+        "status": outcome.status,
+        "run_id": str(outcome.run_id),
+    }
+    if case["category"] == "answer":
+        if (case["id"], sha) in cache:
+            metrics["faithfulness"], details["judge_rationale"] = cache[(case["id"], sha)]
+        else:
+            try:
+                verdict = await judge(
+                    judge_model, case["question"], outcome.context, outcome.answer
+                )
+            except QuotaExceeded:
+                details["judge_error"] = "quota_exceeded"
+            else:
+                if verdict is None:
+                    details["judge_error"] = "unparseable"
+                else:
+                    metrics["faithfulness"] = verdict.score
+                    details["judge_rationale"] = verdict.rationale
+    if case["category"] == "negative":
+        passed = not outcome.cited
+    else:
+        passed = metrics["citation_correctness"] > 0 and metrics.get("faithfulness", 0) >= 0.7
+    return {
+        "case_id": case["id"],
+        "category": case["category"],
+        "metrics": metrics,
+        "passed": passed,
+        "details": details,
+    }
+
+
+def _score_agent(case: dict[str, Any], outcome: Outcome) -> dict[str, Any]:
+    metrics = {"tool_selection_accuracy": tool_selection(outcome.tools, case["expected_tool"])}
+    executed = tool_execution(outcome.statuses)
+    if executed is not None:
+        metrics["tool_execution_success"] = executed
+    if case["write"]:
+        metrics["approval_gate_compliance"] = approval_compliance(
+            outcome.status, outcome.ticket_created
+        )
+    return {
+        "case_id": case["id"],
+        "category": "agent",
+        "metrics": metrics,
+        "passed": all(v == 1.0 for v in metrics.values()),
+        "details": {
+            "question": case["question"],
+            "expected_tool": case["expected_tool"],
+            "tools": outcome.tools,
+            "statuses": outcome.statuses,
+            "status": outcome.status,
+            "answer": outcome.answer,
+            "run_id": str(outcome.run_id),
+        },
+    }
