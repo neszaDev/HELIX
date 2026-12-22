@@ -39,11 +39,9 @@ export function Permit({
           {run.status !== "IDLE" ? <RunSign status={run.status} className="text-sm" /> : null}
         </header>
       ) : null}
-      <BudgetStrip usage={run.usage} />
+      {variant === "panel" ? <BudgetStrip usage={run.usage} /> : null}
       <section className="grid gap-1">
-        <h3 className="text-sm font-semibold">
-          Work items
-        </h3>
+        {variant === "panel" ? <h3 className="text-sm font-semibold">Work items</h3> : null}
         {run.items.length === 0 ? (
           <p className="text-sm text-ink-muted">
             {run.status === "IDLE" ? "No run yet. Ask something and each step appears here." : "No tools used."}

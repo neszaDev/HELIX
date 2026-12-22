@@ -124,7 +124,7 @@ export function ChatWorkspace({
             </SheetTrigger>
             <SheetContent
               side="bottom"
-              className="h-dvh overflow-y-auto md:h-[70dvh] min-[1200px]:hidden"
+              className="h-dvh overflow-y-auto pt-10 md:h-[70dvh] min-[1200px]:hidden"
               onOpenAutoFocus={(e) => run.pending && e.preventDefault()}
             >
               <SheetTitle className="sr-only">Permit</SheetTitle>

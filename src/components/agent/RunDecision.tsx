@@ -9,7 +9,6 @@ import { formatDate } from "@/components/documents/format";
 import type { Citation } from "@/lib/events";
 
 import { ApprovalGate } from "./ApprovalGate";
-import { BudgetStrip } from "./BudgetStrip";
 import { Permit } from "./Permit";
 import { RunSign } from "./RunSign";
 import type { RunState } from "./run-state";
@@ -64,7 +63,6 @@ export function RunDecision({ seed, summary }: { seed: RunState; summary: string
           </p>
         ) : null}
       </section>
-      <BudgetStrip usage={run.usage} />
       <p role="status" aria-atomic="true" className="sr-only">
         {announce}
       </p>

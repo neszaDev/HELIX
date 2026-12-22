@@ -52,6 +52,13 @@ describe("Permit", () => {
     expect(screen.getByRole("status")).toHaveTextContent("Step 1: search_knowledge succeeded");
   });
 
+  it("the page variant leaves the heading and budget to the page", () => {
+    render(<Permit run={run({ items: [item({})] })} variant="page" />);
+    expect(screen.queryByText("Work items")).toBeNull();
+    expect(screen.queryByText(/Budget|Steps/)).toBeNull();
+    expect(screen.getByRole("list", { name: "Work items" })).toBeInTheDocument();
+  });
+
   it("empty state", () => {
     render(<Permit run={initialRun} variant="panel" />);
     expect(screen.getByText("No run yet. Ask something and each step appears here.")).toBeInTheDocument();

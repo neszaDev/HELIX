@@ -4,6 +4,8 @@ import { chromium } from "@playwright/test";
 
 const BASE = process.env.WEB_URL ?? "http://localhost:3000";
 const out = process.argv[2] ?? ".impeccable/review";
+// Next keeps visited pages in a hidden <Activity>; act on the visible copy only.
+const v = (locator) => locator.filter({ visible: true });
 const browser = await chromium.launch();
 for (const [w, h] of [
   [1440, 900],
@@ -26,18 +28,18 @@ for (const [w, h] of [
   await page.goto(`${BASE}/chat`, { waitUntil: "networkidle" });
   await shot("chat-empty");
   const ask = async (text) => {
-    await page.getByLabel("Message").fill(text);
-    await page.getByLabel("Message").press("Enter");
+    await v(page.getByLabel("Message")).fill(text);
+    await v(page.getByLabel("Message")).press("Enter");
   };
   await ask("Can a customer return opened boxes of floor tiles?");
-  await page.getByRole("button", { name: /^Open source/ }).first().waitFor({ timeout: 30_000 });
+  await v(page.getByRole("button", { name: /^Open source/ })).first().waitFor({ timeout: 30_000 });
   await shot("chat-answer");
-  await page.getByRole("button", { name: /^Open source/ }).first().click();
-  await page.getByText("Cited passage").waitFor();
+  await v(page.getByRole("button", { name: /^Open source/ })).first().click();
+  await v(page.getByText("Cited passage")).waitFor();
   await shot("citation");
   await page.keyboard.press("Escape");
   await ask("Raise a ticket: ORD-1042 arrived with damaged tiles");
-  await page.getByText(/Approval needed · step/).first().waitFor({ timeout: 30_000 });
+  await v(page.getByText(/Approval needed · step/)).first().waitFor({ timeout: 30_000 });
   await shot("chat-approval");
   await page.goto(`${BASE}/agent-runs`, { waitUntil: "networkidle" });
   await shot("runs");

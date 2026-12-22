@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
+import { BudgetStrip } from "@/components/agent/BudgetStrip";
 import { RunDecision } from "@/components/agent/RunDecision";
 import { RunSign } from "@/components/agent/RunSign";
 import { runFromDetail } from "@/components/agent/run-state";
@@ -51,6 +52,9 @@ export default async function RunPage({ params }: { params: Promise<{ id: string
       <RunDecision seed={runFromDetail(run)} summary={run.reasoning_summary} />
       <section aria-labelledby="s5" className="grid gap-3">
         <h2 id="s5" className={H2}>5 Usage</h2>
+        <BudgetStrip
+          usage={{ input_tokens: run.input_tokens, output_tokens: run.output_tokens, iterations: run.iterations, budget: null }}
+        />
         {run.llm_calls.length === 0 ? (
           <p className="text-sm text-ink-muted">No model calls recorded.</p>
         ) : (
