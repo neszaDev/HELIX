@@ -53,13 +53,13 @@ export function useRun(seed: RunState, { pollMs = 2000 }: { pollMs?: number } = 
   const [announce, setAnnounce] = useState("");
   const [decided, setDecided] = useState<string | null>(null);
   // The question being sent, shown until the stored user message arrives. `after` is the run it follows.
-  const [question, setQuestion] = useState<{ text: string; after: string | null } | null>(null);
+  const [question, setQuestion] = useState<{ text: string; after: string | null; convId: string } | null>(null);
   const current = useRef(run);
   const abort = useRef<AbortController | null>(null);
   useEffect(() => {
     current.current = run;
   }, [run]);
-  useEffect(() => () => abort.current?.abort(), []);
+  // No abort on unmount: a hidden page (Activity) unmounts effects, and the run must keep streaming.
 
   const settle = useCallback(
     (s: RunState) => {
@@ -69,16 +69,14 @@ export function useRun(seed: RunState, { pollMs = 2000 }: { pollMs?: number } = 
     [router],
   );
 
-  const reload = useCallback(
-    async (runId: string, budget: RunState["usage"]) => {
-      const loaded = runFromDetail(await api<RunDetail>(`/agent/runs/${runId}`));
-      // A stored run does not record its limits; keep the ones the stream reported.
-      if (loaded.usage && budget?.budget) loaded.usage.budget = budget.budget;
-      dispatch({ event: "load", data: loaded });
-      return loaded;
-    },
-    [],
-  );
+  /** The stored run, keeping what the stream knew and the store does not: limits and step previews. */
+  const reload = useCallback(async (prev: RunState) => {
+    const loaded = runFromDetail(await api<RunDetail>(`/agent/runs/${prev.runId}`));
+    if (loaded.usage && prev.usage?.budget) loaded.usage.budget = prev.usage.budget;
+    loaded.items = loaded.items.map((i) => ({ ...i, preview: prev.items.find((p) => p.toolCallId === i.toolCallId)?.preview ?? null }));
+    dispatch({ event: "load", data: loaded });
+    return loaded;
+  }, []);
 
   const recover = useCallback(
     async (s: RunState, signal: AbortSignal) => {
@@ -86,7 +84,7 @@ export function useRun(seed: RunState, { pollMs = 2000 }: { pollMs?: number } = 
       for (let i = 0; i < MAX_POLLS && !signal.aborted; i++) {
         await sleep(pollMs);
         try {
-          const loaded = await reload(s.runId!, s.usage);
+          const loaded = await reload(s);
           if (isTerminal(loaded.status) || loaded.status === "AWAITING_APPROVAL") {
             setNotice(null);
             settle(loaded);
@@ -101,49 +99,70 @@ export function useRun(seed: RunState, { pollMs = 2000 }: { pollMs?: number } = 
     [pollMs, reload, settle],
   );
 
-  /** Returns true once the API accepted the request (the run exists), false if it was refused. */
+  /**
+   * Resolves true once the API accepted the request (the run exists) and rejects if it was refused.
+   * The stream goes on after that; `busy` stays true until it ends.
+   */
   const consume = useCallback(
-    async (open: (signal: AbortSignal) => Promise<ReadableStream<Uint8Array>>, start: RunState) => {
-      abort.current?.abort();
-      const ctrl = new AbortController();
-      abort.current = ctrl;
-      setBusy(true);
-      setNotice(null);
-      setAnnounce("");
-      let s = start;
-      let started = false;
-      let done = false;
-      try {
-        const body = await open(ctrl.signal);
-        for await (const event of parseSSE(body)) {
-          s = runReducer(s, event);
-          dispatch(event);
-          if (event.event === "run") started = true;
-          if (event.event === "done") done = true;
-        }
-      } catch (err) {
-        // Refused before the run started (quota, rate limit, 409): the caller reports it.
-        // After `run`, a broken stream falls through to polling: the run continues server-side.
-        if (!started) throw err;
-      }
-      if (done) settle(s);
-      else if (s.runId && !ctrl.signal.aborted) await recover(s, ctrl.signal);
-      setBusy(false);
-      return true;
-    },
-    [recover, settle],
+    (open: (signal: AbortSignal) => Promise<ReadableStream<Uint8Array>>, start: RunState) =>
+      new Promise<boolean>((accept, refuse) => {
+        abort.current?.abort();
+        const ctrl = new AbortController();
+        abort.current = ctrl;
+        setBusy(true);
+        setNotice(null);
+        setAnnounce("");
+        void (async () => {
+          let s = start;
+          let started = false;
+          let ended = false;
+          try {
+            const body = await open(ctrl.signal);
+            for await (const event of parseSSE(body)) {
+              s = runReducer(s, event);
+              dispatch(event);
+              if (event.event === "run") {
+                started = true;
+                accept(true);
+              }
+              // `error` ends the stream as surely as `done`: the run stopped server-side.
+              if (event.event === "done" || event.event === "error") ended = true;
+            }
+          } catch (err) {
+            // Refused before the run started (quota, rate limit, 409): the caller reports it.
+            // After `run`, a broken stream falls through to polling: the run continues server-side.
+            if (!started) {
+              setBusy(false);
+              refuse(err);
+              return;
+            }
+          }
+          accept(true);
+          if (ended && isTerminal(s.status) && s.messageId) {
+            // The stored answer carries canonical citation markers; the streamed one may not.
+            try {
+              s = await reload(s);
+            } catch {
+              // Keep the streamed answer.
+            }
+          }
+          if (ended) settle(s);
+          else if (s.runId && !ctrl.signal.aborted) await recover(s, ctrl.signal);
+          setBusy(false);
+        })();
+      }),
+    [recover, reload, settle],
   );
 
   const send = useCallback(
     async (convId: string, content: string) => {
       setDecided(null);
-      setQuestion({ text: content, after: current.current.runId });
+      setQuestion({ text: content, after: current.current.runId, convId });
       try {
         return await consume((signal) => apiStream(`/conversations/${convId}/messages`, { content }, signal), current.current);
       } catch (err) {
         const e = err as ApiError;
-        setNotice(e.code === "quota_exceeded" ? QUOTA : e.detail);
-        setBusy(false);
+        setNotice(e.code === "quota_exceeded" ? QUOTA : (e.detail ?? UNREACHABLE));
         setQuestion(null);
         return false;
       }
@@ -160,21 +179,33 @@ export function useRun(seed: RunState, { pollMs = 2000 }: { pollMs?: number } = 
         await consume((signal) => apiStream(`/agent/runs/${s.runId}/${decision}`, body, signal), s);
       } catch (err) {
         const e = err as ApiError;
-        setBusy(false);
-        if (e.code === "already_decided") {
-          setDecided(titleCase(String(e.body.decision ?? "decided")));
-          settle(await reload(s.runId, s.usage));
-        } else {
-          setNotice(e.detail);
+        if (e.code !== "already_decided") {
+          setNotice(e.detail ?? UNREACHABLE);
+          return;
+        }
+        setDecided(titleCase(String(e.body.decision ?? "decided")));
+        try {
+          const loaded = await reload(s);
+          if (isTerminal(loaded.status) || loaded.status === "AWAITING_APPROVAL") settle(loaded);
+          else {
+            // Decided elsewhere and still running: follow it to the end.
+            const ctrl = new AbortController();
+            abort.current = ctrl;
+            await recover(loaded, ctrl.signal);
+          }
+        } catch {
+          setNotice(UNREACHABLE);
         }
       }
     },
-    [consume, reload, settle],
+    [consume, recover, reload, settle],
   );
 
-  /** Adopt a stored run (another conversation's page), dropping this one's notices. */
+  /** Adopt a stored run (another conversation's page, or this one decided elsewhere), dropping notices. */
   const load = useCallback((s: RunState) => {
-    dispatch({ event: "load", data: s });
+    // The store does not record limits: keep the ones this run's stream reported.
+    const budget = current.current.runId === s.runId ? current.current.usage?.budget : null;
+    dispatch({ event: "load", data: budget && s.usage ? { ...s, usage: { ...s.usage, budget } } : s });
     setNotice(null);
     setAnnounce("");
     setDecided(null);

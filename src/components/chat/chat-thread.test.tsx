@@ -26,6 +26,13 @@ const msg = (over: Partial<Message>): Message => ({
 });
 
 describe("ChatThread", () => {
+  it("links each answer to the permit of the run that wrote it", () => {
+    render(<ChatThread messages={[msg({ id: "u", role: "user", content: "Q" }), msg({})]} notes={{}} live={null} onOpen={() => {}} />);
+    const links = screen.getAllByRole("link", { name: "Open permit" });
+    expect(links).toHaveLength(1);
+    expect(links[0]).toHaveAttribute("href", "/agent-runs/r1");
+  });
+
   it("log role and no per-token announcements", () => {
     render(<ChatThread messages={[]} notes={{}} live={{ question: "Q?", answer: "partial ans", phase: "generating" }} onOpen={() => {}} />);
     const log = screen.getByRole("log");

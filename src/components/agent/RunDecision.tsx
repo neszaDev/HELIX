@@ -44,9 +44,10 @@ export function RunDecision({ seed, summary }: { seed: RunState; summary: string
         </ul>
         {run.pending ? (
           <div className="max-w-xl">
-            <ApprovalGate pending={run.pending} busy={busy} decided={decided} onDecide={(d, note) => void decide(d, note)} />
+            <ApprovalGate pending={run.pending} busy={busy} onDecide={(d, note) => void decide(d, note)} />
           </div>
         ) : null}
+        {decided ? <p className="text-sm font-semibold">Already decided: {decided}</p> : null}
         {notice ? <p className="text-sm">{notice}</p> : null}
       </section>
       <section aria-labelledby="s4" className="grid gap-3">

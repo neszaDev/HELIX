@@ -36,6 +36,8 @@ describe("CitationViewer", () => {
     await userEvent.click(code);
     expect(await screen.findByText("Cited passage")).toBeInTheDocument();
     expect(m.api).toHaveBeenCalledWith("/documents/d1/chunks?page=4");
+    // Passages count from 1 for people; the anchor keeps the stored index.
+    expect(screen.getByText("#2")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Open DOC-02 p.4 in Knowledge" })).toHaveAttribute("href", "/knowledge/d1?page=4#p4-c1");
     await userEvent.keyboard("{Escape}");
     expect(screen.queryByText("Cited passage")).toBeNull();

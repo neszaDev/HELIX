@@ -18,9 +18,10 @@ export const PHASE: Record<string, string> = {
   generating: "Writing the answer…",
 };
 
+/** The question as a log entry: a hairline and weight mark it, not a bubble. */
 function Question({ text }: { text: string }) {
   return (
-    <li className="ml-auto max-w-[72ch] border border-rule bg-surface px-4 py-3 whitespace-pre-wrap">
+    <li className="max-w-[72ch] border-t border-rule pt-3 font-semibold whitespace-pre-wrap">
       <span className="sr-only">You: </span>
       {text}
     </li>
@@ -68,6 +69,13 @@ export function ChatThread({
             <span className="sr-only">Agent: </span>
             <CitedText text={m.content} citations={m.citations as Citation[]} onOpen={onOpen} />
             {notes[m.id] ? <NoteLine note={notes[m.id]} /> : null}
+            {m.agent_run_id && notes[m.id]?.kind !== "failed" ? (
+              <p className="mt-2 text-sm">
+                <Link href={`/agent-runs/${m.agent_run_id}`} className="text-mandatory underline underline-offset-4">
+                  Open permit
+                </Link>
+              </p>
+            ) : null}
           </li>
         ),
       )}

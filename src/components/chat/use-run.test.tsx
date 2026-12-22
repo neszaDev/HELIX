@@ -59,7 +59,7 @@ const awaiting = {
   pending: { toolCallId: "t1", step: 1, tool: "create_support_ticket", args: {}, summary: "s" },
 };
 
-beforeEach(() => vi.clearAllMocks());
+beforeEach(() => vi.resetAllMocks());
 
 describe("useRun", () => {
   it("streams events into state and refreshes on done", async () => {
@@ -73,6 +73,7 @@ describe("useRun", () => {
     });
     expect(ok).toBe(true);
     expect(m.apiStream).toHaveBeenCalledWith("/conversations/c1/messages", { content: "hello" }, expect.any(AbortSignal));
+    await waitFor(() => expect(result.current.busy).toBe(false));
     expect(result.current.run).toMatchObject({ code: "RUN-0001", status: "COMPLETED", answer: "Hi", messageId: "m1" });
     expect(result.current.busy).toBe(false);
     expect(m.refresh).toHaveBeenCalled();
@@ -86,7 +87,7 @@ describe("useRun", () => {
     act(() => {
       sent = result.current.send("c1", "hello");
     });
-    expect(result.current.question).toEqual({ text: "hello", after: null });
+    expect(result.current.question).toEqual({ text: "hello", after: null, convId: "c1" });
     await act(async () => {
       release(Promise.reject(new ApiError(429, "rate_limited", "Slow down.")));
       await sent;
@@ -123,7 +124,7 @@ describe("useRun", () => {
       expect(await sent).toBe(true);
     });
     expect(m.api).toHaveBeenCalledWith("/agent/runs/r1");
-    expect(result.current.notice).toBeNull();
+    await waitFor(() => expect(result.current.notice).toBeNull());
     expect(result.current.run).toMatchObject({ status: "COMPLETED", answer: "Done" });
   });
 
@@ -153,7 +154,7 @@ describe("useRun", () => {
       { tool_call_id: "t1", note: "wrong order" },
       expect.any(AbortSignal),
     );
-    expect(result.current.announce).toBe("Ticket not created");
+    await waitFor(() => expect(result.current.announce).toBe("Ticket not created"));
   });
 
   it("announces once", async () => {
@@ -169,6 +170,90 @@ describe("useRun", () => {
     await act(async () => {
       await result.current.send("c1", "hello");
     });
-    expect(result.current.announce).toBe("Answer ready, 2 sources");
+    await waitFor(() => expect(result.current.announce).toBe("Answer ready, 2 sources"));
+  });
+
+  it("an error event ends the run: no connection-lost notice, the reason is announced", async () => {
+    m.apiStream.mockResolvedValue(body(RUN, frame("error", { code: "run_timeout", detail: "The run took too long." })));
+    const { result } = renderHook(() => useRun(initialRun, { pollMs: 10 }));
+    await act(async () => {
+      await result.current.send("c1", "hello");
+    });
+    await waitFor(() => expect(result.current.announce).toBe("Run failed: The run took too long."));
+    expect(result.current.notice).toBeNull();
+    expect(result.current.run.status).toBe("FAILED");
+    expect(m.api).not.toHaveBeenCalled();
+  });
+
+  it("done with a stored message shows the stored answer", async () => {
+    m.apiStream.mockResolvedValue(
+      body(RUN, frame("token", { content: "raw" }), frame("done", { run_id: "r1", status: "COMPLETED", message_id: "m1" })),
+    );
+    m.api.mockResolvedValue(detail("COMPLETED"));
+    const { result } = renderHook(() => useRun(initialRun));
+    await act(async () => {
+      await result.current.send("c1", "hello");
+    });
+    await waitFor(() => expect(result.current.run.answer).toBe("Done"));
+    expect(m.api).toHaveBeenCalledWith("/agent/runs/r1");
+  });
+
+  it("send resolves once the run starts while the stream goes on", async () => {
+    let ctl: ReadableStreamDefaultController<Uint8Array> | undefined;
+    m.apiStream.mockResolvedValue(
+      new ReadableStream<Uint8Array>({
+        start(c) {
+          ctl = c;
+          c.enqueue(enc.encode(RUN));
+        },
+      }),
+    );
+    const { result } = renderHook(() => useRun(initialRun));
+    let ok = false;
+    await act(async () => {
+      ok = await result.current.send("c1", "hello");
+    });
+    expect(ok).toBe(true);
+    expect(result.current.busy).toBe(true);
+    await act(async () => {
+      ctl!.enqueue(enc.encode(frame("done", { run_id: "r1", status: "COMPLETED", message_id: null })));
+      ctl!.close();
+    });
+    await waitFor(() => expect(result.current.busy).toBe(false));
+  });
+
+  it("unmounting does not abort the run's stream", async () => {
+    m.apiStream.mockResolvedValue(new ReadableStream<Uint8Array>({ start: (c) => c.enqueue(enc.encode(RUN)) }));
+    const { result, unmount } = renderHook(() => useRun(initialRun));
+    act(() => {
+      void result.current.send("c1", "hello");
+    });
+    await waitFor(() => expect(m.apiStream).toHaveBeenCalled());
+    unmount();
+    expect((m.apiStream.mock.calls[0][2] as AbortSignal).aborted).toBe(false);
+  });
+
+  it("409 already_decided survives a failed reload", async () => {
+    m.apiStream.mockRejectedValue(
+      new ApiError(409, "already_decided", "This approval was already decided.", { decision: "REJECTED" }),
+    );
+    m.api.mockRejectedValue(new TypeError("network error"));
+    const { result } = renderHook(() => useRun(awaiting));
+    await act(async () => {
+      await result.current.decide("approve", "");
+    });
+    expect(result.current.decided).toBe("Rejected");
+  });
+
+  it("409 already_decided on a run still going polls until it ends", async () => {
+    m.apiStream.mockRejectedValue(
+      new ApiError(409, "already_decided", "This approval was already decided.", { decision: "APPROVED" }),
+    );
+    m.api.mockResolvedValueOnce(detail("RUNNING")).mockResolvedValue(detail("COMPLETED"));
+    const { result } = renderHook(() => useRun(awaiting, { pollMs: 10 }));
+    await act(async () => {
+      await result.current.decide("approve", "");
+    });
+    await waitFor(() => expect(result.current.run.status).toBe("COMPLETED"));
   });
 });

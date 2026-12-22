@@ -17,7 +17,7 @@ export function WorkItem({ item, runCode }: { item: Item; runCode: string | null
       {item.preview || item.error ? (
         <p className="text-sm">{item.error ?? item.preview}</p>
       ) : null}
-      {item.latencyMs !== null ? <p className="tabular text-xs text-ink-muted">{item.latencyMs} ms</p> : null}
+      {item.latencyMs !== null ? <p className="tabular text-sm">{item.latencyMs} ms</p> : null}
       <ToolCallInspector args={item.args} result={item.result} />
     </li>
   );

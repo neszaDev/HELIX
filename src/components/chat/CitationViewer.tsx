@@ -56,7 +56,7 @@ function Passages({ citation }: { citation: Citation }) {
               className={cn("grid gap-1 px-3 py-3 text-sm", isCited ? "border-y-2 border-mandatory bg-wash" : "text-ink-muted")}
             >
               <span className="font-mono text-xs">
-                #{c.chunk_index}
+                #{c.chunk_index + 1}
                 {isCited ? <strong className="ml-2 font-sans text-ink">Cited passage</strong> : null}
               </span>
               <p className="whitespace-pre-wrap">{c.content}</p>

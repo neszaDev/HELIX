@@ -19,9 +19,9 @@ describe("RunProvider", () => {
   it("a remount with the same run keeps the live state; another run's page loads its own", () => {
     const view = (seed: RunState, key: string) => <ChatWorkspace key={key} convId="c1" messages={[]} notes={{}} seed={seed} />;
     const { rerender } = render(<RunProvider>{view(live, "a")}</RunProvider>);
-    expect(screen.getAllByText("Steps 1/6").length).toBeGreaterThan(0);
+    expect(screen.getAllByTestId("budget-steps")[0]).toHaveTextContent("Iterations 1/6");
     rerender(<RunProvider>{view(stored, "b")}</RunProvider>);
-    expect(screen.getAllByText("Steps 1/6").length).toBeGreaterThan(0);
+    expect(screen.getAllByTestId("budget-steps")[0]).toHaveTextContent("Iterations 1/6");
     rerender(<RunProvider>{view(other, "c")}</RunProvider>);
     expect(screen.getAllByText("RUN-0002").length).toBeGreaterThan(0);
   });

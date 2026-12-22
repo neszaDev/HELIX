@@ -5,6 +5,8 @@ import { RunSign } from "./RunSign";
 import type { RunState, WorkItem as Item } from "./run-state";
 import { WorkItem } from "./WorkItem";
 
+const H3 = "text-sm font-semibold";
+
 const OUTCOME: Record<string, string> = {
   SUCCEEDED: "succeeded",
   APPROVED: "succeeded",
@@ -39,9 +41,14 @@ export function Permit({
           {run.status !== "IDLE" ? <RunSign status={run.status} className="text-sm" /> : null}
         </header>
       ) : null}
-      {variant === "panel" ? <BudgetStrip usage={run.usage} /> : null}
+      {variant === "panel" ? (
+        <section className="grid gap-2">
+          <h3 className={H3}>1 Budget</h3>
+          <BudgetStrip usage={run.usage} />
+        </section>
+      ) : null}
       <section className="grid gap-1">
-        {variant === "panel" ? <h3 className="text-sm font-semibold">Work items</h3> : null}
+        {variant === "panel" ? <h3 className={H3}>2 Work items</h3> : null}
         {run.items.length === 0 ? (
           <p className="text-sm text-ink-muted">
             {run.status === "IDLE" ? "No run yet. Ask something and each step appears here." : "No tools used."}
@@ -57,7 +64,14 @@ export function Permit({
       <p role="status" className="sr-only">
         {announcement(run.items)}
       </p>
-      {children}
+      {children && variant === "panel" ? (
+        <section className="grid gap-2">
+          <h3 className={H3}>3 Sign-off</h3>
+          {children}
+        </section>
+      ) : (
+        children
+      )}
     </div>
   );
 }

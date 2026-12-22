@@ -10,7 +10,7 @@ const PENDING: Pending = {
   toolCallId: "t3",
   step: 3,
   tool: "create_support_ticket",
-  args: { order_number: "ORD-1042", priority: "HIGH" },
+  args: { title: "Broken tiles", category: "WRONG_ITEM", priority: "HIGH", order_number: "ORD-1042", description: "Six tiles cracked." },
   summary: 'HIGH DAMAGED ticket "Broken tiles" for ORD-1042',
 };
 
@@ -55,15 +55,14 @@ describe("ApprovalGate", () => {
     expect(screen.getByLabelText("Note (optional)")).toHaveAttribute("maxlength", "500");
   });
 
-  it("shows an already-decided outcome", () => {
-    gate({ decided: "Approved" });
-    expect(screen.getByText("Already decided: Approved")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /ticket/ })).toBeNull();
-  });
-
-  it("falls back to arguments when summary is empty", () => {
+  it("lists the ticket fields in plain words, not JSON", () => {
     gate({ pending: { ...PENDING, summary: "" } });
-    expect(screen.getByText("create_support_ticket")).toBeInTheDocument();
-    expect(screen.getByText(/ORD-1042/)).toBeInTheDocument();
+    const field = (term: string) => screen.getByText(term, { selector: "dt" }).nextElementSibling;
+    expect(field("Title")).toHaveTextContent("Broken tiles");
+    expect(field("Category")).toHaveTextContent("Wrong item");
+    expect(field("Priority")).toHaveTextContent("High");
+    expect(field("Order")).toHaveTextContent("ORD-1042");
+    expect(field("Description")).toHaveTextContent("Six tiles cracked.");
+    expect(screen.queryByText(/"priority"/)).toBeNull();
   });
 });

@@ -55,8 +55,21 @@ describe("Permit", () => {
   it("the page variant leaves the heading and budget to the page", () => {
     render(<Permit run={run({ items: [item({})] })} variant="page" />);
     expect(screen.queryByText("Work items")).toBeNull();
-    expect(screen.queryByText(/Budget|Steps/)).toBeNull();
+    expect(screen.queryByText(/Budget|Iterations/)).toBeNull();
     expect(screen.getByRole("list", { name: "Work items" })).toBeInTheDocument();
+  });
+
+  it("numbers the panel sections; sign-off only when a gate is in it", () => {
+    const { rerender } = render(<Permit run={run({ items: [item({})] })} variant="panel" />);
+    expect(screen.getByRole("heading", { name: "1 Budget" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "2 Work items" })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "3 Sign-off" })).toBeNull();
+    rerender(
+      <Permit run={run({ items: [item({})] })} variant="panel">
+        <p>gate</p>
+      </Permit>,
+    );
+    expect(screen.getByRole("heading", { name: "3 Sign-off" })).toBeInTheDocument();
   });
 
   it("empty state", () => {
@@ -68,14 +81,14 @@ describe("Permit", () => {
 describe("BudgetStrip", () => {
   it("budget strip never overflows", () => {
     render(<BudgetStrip usage={{ input_tokens: 100, output_tokens: 20, iterations: 9, budget: { max_tokens: 12000, max_iterations: 6 } }} />);
-    expect(screen.getByText("Steps 9/6")).toBeInTheDocument();
+    expect(screen.getByTestId("budget-steps")).toHaveTextContent("Iterations 9/6");
     expect(screen.getByTestId("fill-steps")).toHaveStyle({ width: "100%" });
-    expect(screen.getByText("Tokens 120/12000")).toBeInTheDocument();
+    expect(screen.getByTestId("budget-tokens")).toHaveTextContent("Tokens 120/12000");
   });
 
   it("a stored run shows usage without limits", () => {
     render(<BudgetStrip usage={{ input_tokens: 100, output_tokens: 20, iterations: 2, budget: null }} />);
-    expect(screen.getByText("Steps 2 · Tokens 120")).toBeInTheDocument();
+    expect(screen.getByText("Iterations 2 · Tokens 120")).toBeInTheDocument();
     expect(screen.getByText("Limits are shown on live runs")).toBeInTheDocument();
   });
 

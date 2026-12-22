@@ -67,9 +67,9 @@ export function runReducer(state: RunState, action: RunAction): RunState {
     case "load":
       return action.data;
     case "run":
-      // A resumed run (approve/reject) keeps its work items; a new run starts clean.
+      // A resumed run (approve/reject) keeps its work items but writes a new answer; a new run starts clean.
       return action.data.run_id === state.runId
-        ? { ...state, status: "RUNNING", pending: null, problem: null }
+        ? { ...state, status: "RUNNING", pending: null, problem: null, answer: "", citations: [], messageId: null }
         : { ...initialRun, runId: action.data.run_id, code: action.data.code, status: "RUNNING" };
     case "status":
       return { ...state, phase: action.data.phase };

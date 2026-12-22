@@ -24,10 +24,13 @@ describe("runReducer", () => {
     const waiting = fold([
       RUN,
       STEP,
+      { event: "token", data: { content: "I can open a ticket." } },
+      { event: "citation", data: { code: "DOC-01", chunk_id: "c1", document_id: "d", page: null, filename: "f", score: 1 } },
       { event: "approval_required", data: { tool_call_id: "t1", step: 1, tool: "create_support_ticket", arguments: {}, summary: "s" } },
     ]);
     const resumed = runReducer(waiting, RUN);
-    expect(resumed).toMatchObject({ status: "RUNNING", pending: null });
+    // The answer after a decision is a new message: the interim text must not prefix it.
+    expect(resumed).toMatchObject({ status: "RUNNING", pending: null, answer: "", citations: [] });
     expect(resumed.items).toHaveLength(1);
   });
 
