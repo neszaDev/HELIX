@@ -343,7 +343,7 @@ $ curl -X POST :3000/api/v1/agent/runs/019f3d2f-…/approve -d '{"tool_call_id":
 - The run trace shows provider `groq/openai/gpt-oss-20b`, 2 LLM calls (704 ms and 880 ms, both OK), 1806 ms active latency, the reasoning summary "Created ticket TCK-0002 → answered", and the decision note "photos checked".
 - TCK-0002, not TCK-0001: the smoke run had already created TCK-0001 in the demo org. This visitor's `/tickets` shows only their own session's ticket, as designed.
 
-**M5 acceptance status:** awaiting the final review, then the author's acceptance. CI not run (no remote).
+**M5 acceptance status:** ACCEPTED on 2026-12-22 by the author on local evidence. The final whole-branch review was still running at acceptance; its Critical/Important fixes land on `m5-approval` before M6 branches from it. CI not run (no remote).
 
 ## Definition of Done (master prompt §11)
 
