@@ -530,7 +530,7 @@ Plan: `docs/superpowers/plans/2026-12-22-m8-eval-dashboard.md`. Executed inline.
 - A screen-reader pass.
 - The chat answering live against Groq with these M8 pages (only the recorder and the eval drove Groq).
 
-**M8 acceptance status:** awaiting the author.
+**M8 acceptance status:** ACCEPTED on 2026-12-22 by the author on local evidence (API 246/246, web 176/176, probes 29/29 and 23/23, clean Compose SMOKE PASSED; real-model full suite partial, stopped by the free daily quota). CI not run (no remote).
 
 **Next**: M9, deployment readiness and README.
 
