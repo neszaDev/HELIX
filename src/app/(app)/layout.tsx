@@ -5,9 +5,15 @@ import { TopBar, TopBarSkeleton } from "@/components/shell/TopBar";
 import { serverApi } from "@/lib/api/server";
 import { getSession } from "@/lib/session";
 
+type Quota = { runs_used: number; runs_limit: number; live: boolean };
+
 async function SessionBar() {
-  const { user, organization } = await getSession();
-  return <TopBar org={organization} user={user} />;
+  // The meter is a hint like the badge: if the quota can't be read, show none.
+  const [{ user, organization }, quota] = await Promise.all([
+    getSession(),
+    serverApi<Quota>("/quota").catch(() => null),
+  ]);
+  return <TopBar org={organization} user={user} quota={quota} />;
 }
 
 async function Rail() {

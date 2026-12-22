@@ -1,6 +1,7 @@
 "use client";
 
 import { LogOut, Settings } from "lucide-react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
@@ -56,8 +57,10 @@ export function UserMenu({ name, email, role }: { name: string; email: string; r
           <span className="font-mono text-2xs text-ink-muted">{role}</span>
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
-        <DropdownMenuItem disabled className="md:hidden">
-          <Settings aria-hidden /> Settings (not built yet)
+        <DropdownMenuItem asChild className="md:hidden">
+          <Link href="/settings">
+            <Settings aria-hidden /> Settings
+          </Link>
         </DropdownMenuItem>
         <DropdownMenuItem onSelect={onSignOut}>
           <LogOut aria-hidden /> Sign out

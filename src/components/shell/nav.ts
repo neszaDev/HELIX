@@ -17,7 +17,7 @@ export const NAV: NavItem[] = [
   { href: "/chat", label: "Chat", icon: MessageSquareText, built: true },
   { href: "/agent-runs", label: "Agent runs", icon: ClipboardList, built: true },
   { href: "/evaluations", label: "Evaluations", icon: Gauge, built: false },
-  { href: "/settings", label: "Settings", icon: Settings, built: false },
+  { href: "/settings", label: "Settings", icon: Settings, built: true },
 ];
 
 export function navTitle(pathname: string): string {
