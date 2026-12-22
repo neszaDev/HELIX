@@ -254,17 +254,11 @@
     "rootFontSize": "15px",
     "focusRing": "2px solid var(--mandatory), offset 2px",
     "planned": [
-      "chat thread and composer",
-      "citation codes and viewer",
-      "live permit trace, work items, tool-call inspector",
-      "budget strip",
-      "approval gate with barrier band",
       "replay banner",
       "quota meter",
       "metric figure with delta",
       "evaluation scoreboard and delta chart",
       "dashboard",
-      "rail expansion to 220px (M7)",
       "not-found page"
     ]
   },
@@ -344,7 +338,7 @@
   ],
   "narrative": {
     "northStar": "The Site Permit",
-    "overview": "HELIX AI is set like the paperwork and signage of a building-materials yard: a cool galvanised ground, black ink, hairline rules, and ISO 7010 safety shapes that say what state a thing is in. The interface reads as a form to be filled and signed, not a set of cards to browse. Information sits in ruled rows and labelled fields; numbers are set large and tabular so they scan like a sign; reference codes (`DOC-08 p.1 #0`) are mono and clickable.\n\nDensity is operational. Tables run 40px-class rows, headings are bold and close to their content, and colour is held back so the few signal colours mean something. Depth comes only from tone (ground, surface, wash) and 1px rules; nothing floats, nothing glows. State changes snap in two hard steps over 90ms instead of easing, and the running sign blinks rather than fades. Users who ask for reduced motion get instant changes and no blink.\n\nThe light theme is the only theme. The shipped surfaces are sign-in, register, the Knowledge list, and the document detail. Chat, the live permit trace, the approval gate, evaluations, the dashboard, the quota meter, the 220px expanded rail, and a not-found page are planned in `docs/DESIGN_BRIEF.md` but not built; this file records them as planned, never as shipped.",
+    "overview": "HELIX AI is set like the paperwork and signage of a building-materials yard: a cool galvanised ground, black ink, hairline rules, and ISO 7010 safety shapes that say what state a thing is in. The interface reads as a form to be filled and signed, not a set of cards to browse. Information sits in ruled rows and labelled fields; numbers are set large and tabular so they scan like a sign; reference codes (`DOC-08 p.1 #1`) are mono and clickable.\n\nDensity is operational. Tables run 40px-class rows, headings are bold and close to their content, and colour is held back so the few signal colours mean something. Depth comes only from tone (ground, surface, wash) and 1px rules; nothing floats, nothing glows. State changes snap in two hard steps over 90ms instead of easing, and the running sign blinks rather than fades. Users who ask for reduced motion get instant changes and no blink.\n\nThe light theme is the only theme. The shipped surfaces are sign-in, register, the Knowledge list, the document detail, Chat with its live permit and approval gate, the Agent runs list and the run permit page, and the rail expanding to 220px. Evaluations, the dashboard, the quota meter, the replay banner and a not-found page are planned in `docs/DESIGN_BRIEF.md` but not built; this file records them as planned, never as shipped.",
     "keyCharacteristics": [
       "Cool galvanised ground with white form surfaces and 1px hairlines; no shadows anywhere.",
       "One action colour (ISO mandatory blue) plus three safety signal colours, each bound to a meaning.",

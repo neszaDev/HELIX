@@ -395,6 +395,40 @@ Plan: `docs/superpowers/plans/2026-12-22-m6-frontend.md`. Executed inline; one f
 
 **Next**: M7, the chat UI with streaming, citations, the live permit trace and the approval gate.
 
+## 2026-12-22 · M7 Chat UI, live permit and approval gate (branch `m7-chat-ui`, commits 63dd202..HEAD)
+
+Plan: `docs/superpowers/plans/2026-12-22-m7-chat-ui.md`. Executed inline; one fresh Opus whole-branch review plus the Impeccable finish review, then one fix pass.
+
+**Built**
+- SSE client: `parseSSE` (`src/lib/sse.ts`) handles chunk splits, CRLF split across chunks, comments and an unterminated last frame; `apiStream` posts with CSRF and returns the body.
+- Run state (`src/components/agent/run-state.ts`): a pure reducer folds `run, status, step, step_result, approval_required, token, citation, usage, done, error` into the permit; a resumed run keeps its work items and starts a new answer. `runFromDetail` rebuilds a stored run.
+- `useRun`: streams a message or a decision; `send` returns once the run starts; `error` ends a run; on `done` it reloads the stored answer (canonical citation markers) and keeps the streamed limits; a dropped stream polls the run (cap 90 polls, then "Couldn't reach the server"); 409 `already_decided` shows the outcome and follows the run. Unmounting never aborts a run.
+- `/chat` and `/chat/{id}` (home after sign-in): conversation log, live phase, citation codes that open a viewer on the cited passage with a link to its Knowledge anchor, composer (Enter sends, 4000 cap, draft kept), suggestions and recent conversations, "Open permit" per answer, "Not in the knowledge base" and failed-run notes. The run state lives in a provider in the chat layout, so it survives the page remount and Next's hidden Activity pages.
+- Live permit: 380px panel from 1200px, bottom sheet below (full screen under 768px, opens itself when a write waits); numbered 1 Budget, 2 Work items, 3 Sign-off; budget bars that never overflow; work items with signs, previews, latency and an inspector; screen-reader status per step and one outcome announcement per run.
+- Approval gate: barrier band, focused heading, ticket fields as a labelled list, optional note, Approve/Reject disabled while busy.
+- `/agent-runs` (status tabs, admin Everyone/Mine, cursor paging) and `/agent-runs/{id}` (1 Request, 2 Work items, 3 Sign-off with the gate, 4 Result, 5 Usage with LLM calls).
+- Shell: Chat and Agent runs built; pending-approvals badge on the rail and tab bar; rail expands to 220px with labels and remembers it; `/` goes to `/chat`.
+
+**Verified evidence**
+- Web gate: `pnpm test` 143 passed (24 files), `pnpm lint` clean, `pnpm typecheck` clean, `pnpm build` OK.
+- Clean Compose (`down -v`, `build --no-cache`, `up --wait`) after the fix pass, then `scripts/smoke_compose.sh`: SMOKE PASSED, including "/chat, /chat/{id}, /agent-runs and the approved run permit render".
+- Browser probe `node tests/e2e-probe-m7.mjs` against the Compose prod build: PROBE PASSED, 23/23 — lands on /chat; URL moves to /chat/{id} while the stream continues; Read step; budget filled; "Answer ready, 1 source" announced; viewer marks the passage and links to `#p1-c0`; Esc returns focus to the code; gate heading focused; composer disabled while awaiting; badge "1 pending approval"; approved step and TCK code; badge cleared; runs list; run page five sections; note shown; 1024 sheet; 390 full-screen sheet; no horizontal scroll; rail 220px and remembered; no page errors.
+- Found only in the browser and fixed test-first: the page remount dropped the live run; an arrow-bodied effect returned `scrollIntoView()`'s Promise as its cleanup and crashed on close; focus fell to the page after the citation sheet; hidden Activity pages kept a second composer with stale state.
+- Screenshots at 1440, 1024 and 390 px of chat (empty, answer, citation, approval), runs and the run page in `.impeccable/review/` (not committed); two rounds after the review fixes, the second clean. `impeccable detect` on `src/app src/components`: 0 findings.
+
+**Reviews**
+- Code review (fresh Opus): 0 Critical, 5 Important, all fixed test-first: leaving /chat mid-run aborted the stream; an `error` event was treated as a dropped connection; the run page never showed the stored answer after a decision (and a resumed run kept the interim text); a 409 outcome was invisible once the gate closed; `send` returned only at stream end. Also fixed: another conversation's live question showed in this one's log.
+- Impeccable finish review: disposition "fix", 8 items. Fixed: composer pinned at ≥1200px; question as a log entry, not a bubble; "Open permit" per answer; gate fields instead of JSON; numbered panel sections; large tabular budget figures and "Iterations"; passages count from 1 (also in Knowledge); gate heading without a focus ring. Not fixed, with reasons: per-step tokens (the API records tokens per LLM call), DOC codes on the search step (the live event carries only a count), RUN codes inline on answers (messages carry the run id; the link covers it).
+- Deferred minors: 409 `run_not_awaiting_approval` does not reload; a refused first send leaves an empty conversation; the disabled composer and closing gate drop keyboard focus; a CR-only frame at the very end of a stream is dropped; "Open conversation" 404s for an admin on another user's run; a stale comment in the chat page; no "Cancelled" runs filter; Overpass sets the middle dot tight ("·step 1").
+
+**Decisions**: the run state lives in a chat-layout provider (supersedes the plan's `history.replaceState`); the permit sheet opens itself when a write waits; recovery polling is capped; stored runs show usage without limits (the API does not store them); the sign-off shows decision, time and note, not the decider's name (only an id is stored); the run code is the run page H1, not in the top bar; a failed approvals read shows no badge.
+
+**Not checked**: recovery after a real dropped connection in a browser (covered by unit tests only); PDF citations in the viewer (TXT demo documents only); a screen-reader pass; the chat UI against the real Groq model (Compose runs `LLM_PROVIDER=fake`); a run page left open while its run is still going does not update.
+
+**M7 acceptance status:** awaiting the author's review of the local evidence. CI not run (no remote).
+
+**Next**: M8, evaluation, dashboard, settings, quotas and replay.
+
 ## Definition of Done (master prompt §11)
 
 - [x] Product documentation exists (`PRODUCT.md`, `docs/PRD.md`)
