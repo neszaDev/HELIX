@@ -566,6 +566,17 @@ Plan: `docs/superpowers/plans/2026-12-22-m9-deploy-readiness.md`. Executed inlin
 - CI has not run (no remote).
 - Deferred minors: login and 404 pages use none of the world's devices; tight middle-dot spacing; plus the M8 list (raw model markdown in the thread, eval detail widths, number grouping).
 
+**Final whole-branch review (fresh Opus reviewer):** 1 Critical and 5 Important, all fixed in one pass (`fix(ops): final review fixes`):
+- `deploy.yml` now runs only for a push to this repository's `main`. Before, a fork PR from a branch named `main` could have reached the production database secret.
+- `deploy` and `maintenance` are skipped until `PRODUCTION_URL` is set.
+- Migrations run before the deploy: Vercel's auto-deploy of `main` is off, and `deploy.yml` triggers a Deploy Hook after migrating.
+- The nightly encrypted dump now runs before the demo reset. Its pipe was verified against Compose: the dump decrypts, and `pg_restore --list` shows 24 table-data entries.
+- CI builds with canary secret values and runs the bundle check.
+- A new e2e test reloads while a run waits for approval, and the gate comes back working.
+- The runbook says `API_ORIGIN` must be the deployment origin on Vercel.
+- After the fixes, `pnpm e2e` gives 30 passed, actionlint exits 0, and `vercel.json` validates.
+- Deferred minors: checkpoint rows of deleted demo runs; empty-ID guard and open-state scans in `a11y.spec`; job timeouts in `ci.yml`; "this run" fallback copy.
+
 **M9 acceptance status:** awaiting the author.
 
 ## Definition of Done (master prompt §11)
@@ -587,7 +598,7 @@ Plan: `docs/superpowers/plans/2026-12-22-m9-deploy-readiness.md`. Executed inlin
 - [x] Agent traces are persisted (M4: agent_runs, tool_calls, llm_calls, messages; tests + Compose smoke)
 - [ ] Evaluation dataset runs successfully (M3: retrieval suite via API, CLI and Compose smoke. M8/M9: answer and agent suites run in tests and against Groq; the real full suite has not completed in one run within the free daily quota, three attempts)
 - [x] Frontend is fully integrated (M9: 29 Playwright tests over every route against Compose, including the master-prompt journey; axe clean on every route)
-- [x] Tests pass (M9 final: API 249, Vitest 180, Playwright 29, Compose smoke 16)
+- [x] Tests pass (M9 final: API 249, Vitest 180, Playwright 30, Compose smoke 16)
 - [x] Production builds succeed (M9: `next build` and `docker compose build --no-cache`; a Vercel build has not run, not deployed)
 - [x] Docker Compose works locally (M9 final clean `down -v` → `build --no-cache` → smoke + e2e)
 - [x] Deployment instructions are complete (runbook written; not executed)

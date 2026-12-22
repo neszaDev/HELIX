@@ -82,7 +82,7 @@ Sign in with **Demo employee** or **Demo admin**, or register your own workspace
 |---|---|---|
 | API unit and integration (Postgres) | `cd api && uv run pytest` | 249 |
 | Web unit (Vitest + Testing Library) | `pnpm test` | 180 |
-| End to end (Playwright, against Compose): journey, auth, knowledge, runs, evaluations, SSE reconnect, axe on every route | `pnpm e2e` | 29 |
+| End to end (Playwright, against Compose): journey, auth, knowledge, runs, evaluations, SSE reconnect, axe on every route | `pnpm e2e` | 30 |
 | Compose smoke | `scripts/smoke_compose.sh` | 16 checks |
 
 Linting and types: `ruff`, `mypy`, `eslint` and `tsc`. CI ([ci.yml](.github/workflows/ci.yml)) runs all of the above, plus gitleaks, behind one gate job.
