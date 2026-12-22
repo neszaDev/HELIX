@@ -28,6 +28,7 @@ class Organization(Base):
         Integer, server_default="0"
     )  # DOC-nn, never reused
     last_run_number: Mapped[int] = mapped_column(Integer, server_default="0")  # RUN-nnnn
+    last_ticket_number: Mapped[int] = mapped_column(Integer, server_default="0")  # TCK-nnnn
     created_at: Mapped[datetime] = created_at()
 
 

@@ -65,6 +65,7 @@ class AgentRun(Base):
     thread_id: Mapped[str] = mapped_column(String(100))
     is_showcase: Mapped[bool] = mapped_column(Boolean, server_default="false")
     started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    resumed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))  # last approval
     completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 

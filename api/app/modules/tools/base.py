@@ -37,3 +37,5 @@ class Tool:
     args_model: type[BaseModel]
     cls: Literal["read", "write"]
     run: Callable[[ToolContext, Any], Awaitable[ToolOutcome]]
+    # Write tools: checked before asking for approval; returns an error message or None.
+    preflight: Callable[[ToolContext, Any], Awaitable[str | None]] | None = None
