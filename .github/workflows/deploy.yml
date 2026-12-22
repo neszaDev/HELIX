@@ -1,6 +1,6 @@
-# Production database steps after CI passes on main. Vercel's Git integration builds and deploys
-# the app itself. Inert until the author provisions Neon and Vercel (docs/DEPLOYMENT.md §3) and sets
-# the NEON_DATABASE_URL_DIRECT secret and the PRODUCTION_URL variable on the `production` environment.
+# Production release after CI passes on main: migrate first, then ask Vercel to build and promote
+# (vercel.json turns off Vercel's own auto-deploy of main, so new code never meets an old schema). Skipped until the author provisions Neon and Vercel (docs/DEPLOYMENT.md §3) and sets
+# the NEON_DATABASE_URL_DIRECT and VERCEL_DEPLOY_HOOK_URL secrets and the PRODUCTION_URL variable.
 name: Deploy
 
 on:
@@ -18,7 +18,14 @@ concurrency:
 
 jobs:
   migrate:
-    if: github.event.workflow_run.conclusion == 'success'
+    # Only a successful CI run of a push to this repository's main: a fork PR from a branch named
+    # `main` also matches `branches: [main]`, and must never reach the production secret.
+    # Skipped (not failed) until the author sets PRODUCTION_URL, i.e. until provisioning.
+    if: >-
+      vars.PRODUCTION_URL != ''
+      && github.event.workflow_run.conclusion == 'success'
+      && github.event.workflow_run.event == 'push'
+      && github.event.workflow_run.head_repository.full_name == github.repository
     runs-on: ubuntu-latest
     environment: production
     timeout-minutes: 20
@@ -42,6 +49,12 @@ jobs:
       - run: uv run alembic upgrade head
       # Idempotent: creates only what is missing from the demo org.
       - run: uv run python -m app.cli.seed
+      # Only after the schema is migrated: build and promote the commit CI tested.
+      - name: Trigger the Vercel production deployment
+        working-directory: .
+        env:
+          HOOK: ${{ secrets.VERCEL_DEPLOY_HOOK_URL }}
+        run: curl -fsS -X POST "$HOOK" > /dev/null
 
   smoke:
     needs: migrate

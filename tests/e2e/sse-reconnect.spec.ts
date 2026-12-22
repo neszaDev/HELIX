@@ -41,3 +41,23 @@ test("a reload after a dropped stream shows the finished answer", async ({ page 
   await expect(v(page.getByRole("button", { name: /^Open source/ })).first()).toBeVisible({ timeout: 30_000 });
   expect(sql(`select status from agent_runs where id = '${run.id}'`)).toBe("COMPLETED");
 });
+
+// A live run, not a finished one: the ticket request parks at the approval gate. The client's
+// stream is cut before `approval_required`, so the gate can only come back from the server.
+test("a reload while a run waits for approval restores the gate, and it still works", async ({ page }) => {
+  await signInDemo(page, "Demo employee");
+  await page.route("**/api/v1/conversations/*/messages", async (route) => {
+    if (route.request().method() !== "POST") return route.continue();
+    const response = await route.fetch();
+    const blocks = (await response.text()).split("\n\n");
+    const gate = blocks.findIndex((b) => b.includes("\nevent: approval_required\n"));
+    expect(gate, "the stream reached the approval gate").toBeGreaterThan(0);
+    await route.fulfill({ response, body: `${blocks.slice(0, gate).join("\n\n")}\n\n` });
+  });
+  await ask(page, "Raise a ticket: ORD-1042 arrived with damaged tiles");
+  await page.waitForURL(/\/chat\/[0-9a-f-]{36}$/);
+  await page.unroute("**/api/v1/conversations/*/messages");
+  await page.reload();
+  await v(page.getByRole("button", { name: "Approve ticket" })).click({ timeout: 30_000 });
+  await expect(page.getByText(/TCK-\d+/).first()).toBeVisible({ timeout: 30_000 });
+});

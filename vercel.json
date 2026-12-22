@@ -1,5 +1,10 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
+  "git": {
+    "deploymentEnabled": {
+      "main": false
+    }
+  },
   "services": {
     "web": {
       "root": "./",
@@ -9,12 +14,24 @@
       "root": "api/",
       "entrypoint": "app.main:app",
       "functions": {
-        "**/*.py": { "maxDuration": 300 }
+        "**/*.py": {
+          "maxDuration": 300
+        }
       }
     }
   },
   "rewrites": [
-    { "source": "/api/(.*)", "destination": { "service": "api" } },
-    { "source": "/(.*)", "destination": { "service": "web" } }
+    {
+      "source": "/api/(.*)",
+      "destination": {
+        "service": "api"
+      }
+    },
+    {
+      "source": "/(.*)",
+      "destination": {
+        "service": "web"
+      }
+    }
   ]
 }

@@ -45,10 +45,10 @@ The budget is **$0/month** with no card, no trials and no credits. The provider 
 | `QUOTA_RUNS_PER_DAY`, `GLOBAL_LLM_CALLS_PER_DAY` | 50, 10000 | 20 (demo), 250 | The global cap stays below the provider's free cap |
 | `MAX_UPLOAD_MB`, `MAX_PDF_PAGES` | 4, 200 | 4, 200 | |
 | `DEMO_MODE`, `REGISTRATION_ENABLED` | true, true | true, false | Public demo: no open registration (prevents quota abuse) |
-| `API_ORIGIN` | `http://api:8000` | unset (primary) / Render URL (fallback) | Next.js rewrite target |
+| `API_ORIGIN` | `http://api:8000` | the deployment's own origin, same as `APP_ORIGIN` (primary) / Render URL (fallback) | Server components fetch `${API_ORIGIN}/api/v1/...` directly, so it must be set in both setups; Vercel's `/api` rewrite then routes it to the `api` service |
 | `SENTRY_DSN` | unset | optional, free tier | Off by default |
 
-GitHub Actions secrets: `NEON_DATABASE_URL_DIRECT`, `BACKUP_PASSPHRASE`, `GROQ_API_KEY` (manual eval workflow only).
+GitHub Actions secrets (on the `production` environment, with the author as required reviewer): `NEON_DATABASE_URL_DIRECT`, `VERCEL_DEPLOY_HOOK_URL`, `BACKUP_PASSPHRASE`; repository secret `GROQ_API_KEY` (manual eval workflow only); repository variable `PRODUCTION_URL` (its absence keeps `deploy` and `maintenance` skipped).
 
 ## 3. One-time setup (primary), each step approved by the author first
 
@@ -58,7 +58,8 @@ GitHub Actions secrets: `NEON_DATABASE_URL_DIRECT`, `BACKUP_PASSPHRASE`, `GROQ_A
 4. **Vercel:**
    - Import the repo as one project. `vercel.json` declares two services (Beta): `web` (Next.js, root `./`) and `api` (FastAPI, root `api/`, entrypoint `app.main:app`, `maxDuration` 300 s, the Hobby maximum), with `/api/(.*)` rewritten to `api` before the `/(.*)` catch-all to `web`. The rewrite keeps the `/api` prefix, which matches the API's `/api/v1` routes.
    - Checked on 2026-12-22 against https://vercel.com/docs/services (updated 2026-12-16) and https://vercel.com/docs/services/config-reference (updated 2026-10-06); the file validates against https://openapi.vercel.sh/vercel.json (its `services` key is marked private). Docs say Services are in Beta on all plans, including Hobby.
-   - **Confirm before provisioning** (UNVERIFIED, not covered by the docs read): that `root: "./"` is accepted for a service at the repo root; that Python dependencies resolve from `api/pyproject.toml` + `uv.lock` (the docs name `pyproject.toml`); that fastembed + its ONNX model fit the 500 MB Python function size; what "Services are private by default" requires for a public demo; and that the per-request service pricing on https://vercel.com/docs/services/pricing never bills a Hobby account (Hobby must pause at limits, not charge). If any of these fails, use the Render fallback below.
+   - Production deploys: `vercel.json` sets `git.deploymentEnabled.main: false`, so pushing `main` does not deploy. `deploy.yml` migrates, then calls a Vercel Deploy Hook (Project → Settings → Git → Deploy Hooks, branch `main`; store its URL as `VERCEL_DEPLOY_HOOK_URL`). Preview deployments of other branches stay on.
+   - **Confirm before provisioning** (UNVERIFIED, not covered by the docs read): that a Deploy Hook still deploys `main` with `deploymentEnabled.main: false`; that server components reach the API with `API_ORIGIN` set to the deployment origin (the alternative is a Services binding); that `root: "./"` is accepted for a service at the repo root; that Python dependencies resolve from `api/pyproject.toml` + `uv.lock` (the docs name `pyproject.toml`); that fastembed + its ONNX model fit the 500 MB Python function size; what "Services are private by default" requires for a public demo; and that the per-request service pricing on https://vercel.com/docs/services/pricing never bills a Hobby account (Hobby must pause at limits, not charge). If any of these fails, use the Render fallback below.
    - Set the env vars from §2.
    - Leave function regions near Neon.
 5. **Migrate and seed:** after CI passes on `main`, the GitHub Actions `deploy` workflow runs `alembic upgrade head` and `python -m app.cli.seed` against the Neon direct URL (secret `NEON_DATABASE_URL_DIRECT` on the `production` environment), then polls `${PRODUCTION_URL}/api/v1/health/ready` (repository variable `PRODUCTION_URL`) up to 10 times, 30 s apart.
@@ -89,9 +90,9 @@ Placeholders only: `FRONTEND_DOMAIN=your-domain.com`. `API_DOMAIN` is **not need
 | Workflow | Trigger | Does |
 |---|---|---|
 | `ci.yml` | push / PR | lint, types, unit + integration tests (Postgres service), `next build`, Compose smoke, Playwright (`pnpm e2e`) against Compose with the `fake` LLM, gitleaks, then the single `ci-gate` job |
-| `deploy.yml` | `CI` completed successfully on `main` | migrate Neon (direct URL), idempotent seed; Vercel's Git integration builds; bounded smoke test of `/api/v1/health/ready` |
+| `deploy.yml` | `CI` completed successfully for a **push** to `main` of this repository (never a fork PR); skipped until `PRODUCTION_URL` is set | migrate Neon (direct URL), idempotent seed, then trigger the Vercel Deploy Hook (auto-deploy of `main` is off, so code never runs ahead of its schema); bounded smoke test of `/api/v1/health/ready` |
 | `eval.yml` | manual | `run_eval --suite full\|retrieval --pace-s N` against Groq (secret `GROQ_API_KEY`); results uploaded as an artifact, committed only through a reviewed PR |
-| `maintenance.yml` | cron daily 03:00 UTC | `python -m app.cli.maintenance`: purge expired or idle sessions and counters older than 2 days, delete demo-org conversations idle over 24 h (and the tickets their runs created; showcase runs kept), re-seed; then an AES-256 `gpg`-encrypted `pg_dump` artifact (7-day retention, secret `BACKUP_PASSPHRASE`) |
+| `maintenance.yml` | cron daily 03:00 UTC | `python -m app.cli.maintenance`: purge expired or idle sessions and counters older than 2 days, delete demo-org conversations idle over 24 h (and the tickets their runs created; showcase runs kept), re-seed; preceded by an AES-256 `gpg`-encrypted `pg_dump` artifact taken first (7-day retention, secret `BACKUP_PASSPHRASE`; pipe verified against Compose: decrypts and `pg_restore --list`s) |
 
 Keep-alive is not needed: Neon resumes in under a second, and Vercel functions don't sleep.
 

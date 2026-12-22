@@ -58,9 +58,14 @@ jobs:
       - run: pnpm lint
       - run: pnpm typecheck
       - run: pnpm test
+      # Canary secret values: if any reaches the client bundle, the check below finds it.
       - run: pnpm build
         env:
           API_ORIGIN: http://localhost:8000
+          GROQ_API_KEY: gsk_HELIXCANARY0000000000
+          SESSION_SECRET: HELIXCANARY-session-secret
+          DATABASE_URL: postgresql://helix:HELIXCANARY@db:5432/helix
+      - run: scripts/check_bundle_secrets.sh
 
   compose:
     runs-on: ubuntu-latest
