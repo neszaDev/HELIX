@@ -429,6 +429,111 @@ Plan: `docs/superpowers/plans/2026-12-22-m7-chat-ui.md`. Executed inline; one fr
 
 **Next**: M8, evaluation, dashboard, settings, quotas and replay.
 
+## 2026-12-22 · M8 Evaluation, dashboard, settings, quotas and replay (branch `m8-eval-dashboard`, commits 4097d33..HEAD)
+
+Plan: `docs/superpowers/plans/2026-12-22-m8-eval-dashboard.md`. Executed inline. A fresh Opus whole-branch review and the Impeccable finish review followed, then one fix pass. The real Groq run found one more harness bug, fixed test-first.
+
+**Built**
+- API:
+  - `PATCH /me` (name) and `POST /me/password`. The password change verifies the current password, rehashes, and ends every other session; demo accounts get 403 `demo_restricted`.
+  - `GET /quota`: runs today against the cap, `live`, `replay_available`.
+  - `GET /settings/ai` (admins): provider/model names, circuit state, retrieval and limits. It never returns a key.
+  - `GET /metrics/overview?range=24h|7d|30d`: runs, success rate, p50/p95, tokens, failed runs, pending approvals, documents ready, a bucketed series, and the latest eval for admins. Scoped like the runs list.
+- Evaluation:
+  - Answer suite: 20 answer cases plus 4 negatives. Agent suite: 22 cases covering tool selection, tool execution and the approval gate.
+  - An LLM judge for faithfulness on the same free slots. A reply that isn't a JSON number in 0..1 (prose, a boolean, out of range) is recorded as `judge_error`, never as a score.
+  - Verdicts are cached by answer hash.
+  - A run that stops (iteration or token limit) is not judged.
+  - The judge sees the same passages the agent retrieved. They are retrieved again, because traces never store document text.
+  - `run_eval --suite full --pace-s N` runs as the demo admin and cancels write cases after scoring. It stops cleanly on quota: status FAILED, `summary.stopped`, scored cases kept.
+  - A full suite holds the org's eval slot for up to 2 h.
+- Showcase replay:
+  - `GET /showcase/runs` and `/showcase/runs/{id}/stream` are public in demo mode only. They cover completed, flagged runs of the demo org only and re-emit the stored run as the same SSE events, starting with `replay`.
+  - Replay makes no model call and never emits `approval_required`.
+  - `app.cli.record_showcase` records the three chat suggestions, approving the ticket write. It replaces the previous showcase only when all three complete.
+- Web:
+  - `/dashboard`: figures, a runs chart with failed share and a table twin, 24h/7d/30d tabs, approvals waiting, and the latest eval for admins.
+  - `/evaluations`: runs list (stacked below 768 px), "Run retrieval suite", 409 shown in place.
+  - `/evaluations/{id}`: scoreboard against the baseline with signed changes in words, a 0–1 dumbbell chart, and per-case rows showing the deciding score that expand to expected against actual. "Mark as baseline" is hidden for demo accounts.
+  - A 403 "Admins only." page with "Back to Chat".
+  - `/settings`: 1 Profile, 2 Password, 3 AI.
+  - Quota meter in the top bar.
+  - In chat, a replay banner once the live quota is spent. Replays are labelled "Recorded run" in the thread and the permit, and a replay stays in the conversation it was started in.
+  - Every nav item is now built.
+
+**Verified evidence**
+- API gate: `uv run pytest` 246 passed; ruff and ruff format clean; mypy "no issues found in 99 source files".
+- Web gate: `pnpm test` 176 passed; lint, typecheck and `pnpm build` clean.
+- Clean Compose after the fix pass (`down -v`, `build --no-cache`, `up --wait`), then `scripts/smoke_compose.sh`: SMOKE PASSED, 16 checks. New in M8:
+  - "/dashboard, /evaluations, /settings render; /settings/ai keyless; /quota live; employee gets Admins only"
+  - "record_showcase records 3 runs; the public replay starts with event: replay"
+- Browser probes against that build:
+  - `node tests/e2e-probe-m8.mjs`: PROBE PASSED, 29/29. Covers dashboard figures and chart table, range tab URL, the latest eval for the admin, a retrieval run reaching its scoreboard, no baseline button for demo, the failed-only filter, demo settings notices, the AI section without a key, a registered admin saving a name (top bar follows), short password blocked, employee "Admins only.", and replay with breakers tripped: banner, "Live quota used up", permit and thread labelled "Recorded run", no Approve button, composer usable. Also: no horizontal scroll at 390 px, meter hidden at 390 px, no page errors.
+  - `node tests/e2e-probe-m7.mjs` (regression): PROBE PASSED, 23/23.
+- Screenshots at 1440, 1024 and 390 px of dashboard, evaluations, evaluation, settings, replay offer and replayed run are in `.impeccable/review/` (not committed). One confirm round after each fix batch. `impeccable detect` on `src/app src/components`: 0 findings.
+
+**Real-model evidence (2026-12-22, Groq free tier: `openai/gpt-oss-20b`, fallback `openai/gpt-oss-120b`, judge on the same slots)**
+- `record_showcase` on a fresh volume: 3/3 COMPLETED. "Raise a ticket: ORD-1042 arrived with damaged tiles" approved, answer "Ticket created: **TCK-0001** – “Damaged tiles received for ORD-1042” (status: OPEN)". The replay of that recording in the browser showed the Approved step, "TCK-0001 created" and the "Recorded run" plate, with no Approve button.
+- First full run (`1066d398`, 08:05–08:21 UTC):
+  - Completed all 106 cases.
+  - It exposed a harness bug: every answer was judged against an empty context, and all 20 rationales said "no context is provided". Faithfulness 0.0 from that run is invalid and is not reported as a measurement. The run is marked FAILED with `stopped: harness_bug_empty_judge_context`, and no results file was written (a second bug: the container user could not write `evals/results`; fixed).
+  - Its agent suite does not depend on the judge: 22 cases, tool selection accuracy 1.0, tool execution success 1.0, approval gate compliance 1.0. Citation correctness over the 24 answer and negative cases: 0.9583. These numbers come from the stored run summary; the stack was reset afterwards and they have no committed JSON.
+- Rerun after the fix (`dcff7c0e`, committed as `api/evals/results/full-v1-openai_gpt-oss-20b-2026-12-22.json`):
+  - Stopped by quota after 5 answer cases (`status: FAILED`, `stopped: quota_exceeded`, 0 agent cases).
+  - Faithfulness 1.0 over the 4 judged cases (the fifth judge call hit the quota and is recorded as `judge_error`). Citation correctness 1.0 over 5.
+  - Retrieval in the same run (deterministic, 60 cases): recall@5 1.0, precision@5 0.212, MRR 0.925, context recall 1.0, context precision 0.224, negative rejection 0.9, positive grounded 0.98 at threshold 0.6.
+  - Not rerun, per the plan: the next run waits for the free daily quota and the author's call.
+
+**Reviews**
+- Code review (fresh Opus): 0 Critical, 5 Important, all fixed test-first.
+  1. A replay hid another conversation's run and its pending approval.
+  2. A cut replay polled a run the visitor can't read for 3 minutes.
+  3. The recorder could make a failed run the public replay.
+  4. Stopped runs were judged, and their canned message scored 1.
+  5. A paced full suite outlived the 10-minute eval slot, and its DB session sat idle in a transaction.
+  - Also fixed: a boolean judge score was accepted.
+- Impeccable finish review: disposition "fix", 6 material items, all fixed:
+  - Tables stack below 768 px.
+  - The quota fill is full when the quota is out.
+  - Eval rows show time, version and "Retrieval only".
+  - Case rows show the deciding score ("Top score 0.58 / 0.60").
+  - Replay codes don't wrap, and the chat empty state no longer overflows at 390 px.
+  - "Runs today" shows on the dashboard below md only.
+- Deferred minors:
+  - The judge regex fails (safely) on nested braces.
+  - Unjudged cases count as Failed.
+  - The judge cache key lacks the context hash and judge model.
+  - `replay_available` ignores demo scope.
+  - The public replay stream and the password check have no rate limit; the session and CSRF are not rotated after a password change.
+  - An unexpected exception in the suite drops scored rows.
+  - No metrics test for a demo visitor.
+  - No `--approve-note` option.
+  - Eval detail widths, middle-dot spacing and number grouping in the permit.
+  - The replayed run is not marked current in the banner.
+  - The chat shows the model's markdown raw (e.g. `**TCK-0001**`), first seen with real Groq output.
+
+**Decisions**:
+- `PATCH /settings/ai` is not built; settings are read-only.
+- `/quota` is a new endpoint.
+- The judge's `llm_calls.purpose` is `eval_judge`.
+- The eval runs as the demo admin with a non-demo auth context, and its write cases are cancelled after scoring.
+- A quota-stopped suite is persisted as FAILED with its scored cases.
+- A replay is read whole from the stored rows and paced in memory.
+- The chat reads `/quota` and `/showcase/runs` client-side.
+- The evaluation scoreboard is the delta chart's table view.
+- Evaluations stays in every user's nav; employees get the 403 page.
+
+**Not checked**:
+- A complete real-model full suite in one run (free daily quota).
+- The dashboard with a month of data.
+- Password change across two real browsers.
+- A screen-reader pass.
+- The chat answering live against Groq with these M8 pages (only the recorder and the eval drove Groq).
+
+**M8 acceptance status:** awaiting the author.
+
+**Next**: M9, deployment readiness and README.
+
 ## Definition of Done (master prompt §11)
 
 - [x] Product documentation exists (`PRODUCT.md`, `docs/PRD.md`)
@@ -446,7 +551,7 @@ Plan: `docs/superpowers/plans/2026-12-22-m7-chat-ui.md`. Executed inline; one fr
 - [x] Agent executes authorized tools (M4: allowlist, validation, org scoping and timeouts in tests; real Groq `openai/gpt-oss-20b` run called `search_knowledge` and `get_order_status` correctly)
 - [x] Human approval works (M5: interrupt + Postgres checkpoints, approve/reject/cancel, idempotent tickets; tests, Compose smoke and a Groq transcript)
 - [x] Agent traces are persisted (M4: agent_runs, tool_calls, llm_calls, messages; tests + Compose smoke)
-- [ ] Evaluation dataset runs successfully (M3: retrieval suite runs via API, CLI and Compose smoke; answer and tool evals come with the LLM/agent)
+- [ ] Evaluation dataset runs successfully (M3: retrieval suite via API, CLI and Compose smoke. M8: answer and agent suites run in tests and against Groq; the real full suite has not completed in one run within the free daily quota)
 - [ ] Frontend is fully integrated
 - [ ] Tests pass
 - [ ] Production builds succeed
