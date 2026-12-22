@@ -261,3 +261,22 @@ async def test_a_full_suite_keeps_its_slot_past_the_retrieval_stale_window(
     with pytest.raises(ApiError) as err:
         await _claim(db, demo.org.id, None, "helix-core", "1-y", {})
     assert err.value.status_code == 409
+
+
+async def test_the_judge_sees_the_context_the_agent_retrieved(
+    db: AsyncSession, demo: Any, app_settings: Settings
+) -> None:
+    """Stored tool results drop `context` (no document text in traces); the harness rebuilds it."""
+    from app.core.deps import AuthContext
+    from app.modules.conversations.models import Conversation
+    from app.modules.evaluations.suites import run_case
+
+    auth = AuthContext(demo.admin.id, demo.org.id, "ADMIN", False, uuid.uuid4())
+    conv = Conversation(organization_id=demo.org.id, user_id=demo.admin.id, title="ctx")
+    db.add(conv)
+    await db.commit()
+    slots = [ModelSlot("fake", "fake", FakeChatModel())]
+    question = "Can a customer return opened boxes of floor tiles?"
+    outcome = await run_case(maker_for(db), app_settings, slots, auth, conv.id, question)
+    assert outcome.tools == ["search_knowledge"]
+    assert "DOC-01" in outcome.context and "tiles" in outcome.context.lower()

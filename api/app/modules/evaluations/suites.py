@@ -26,6 +26,7 @@ from app.modules.agent.service import AgentDeps, create_run, run_agent
 from app.modules.conversations.models import Conversation, Message
 from app.modules.evaluations.judge import judge
 from app.modules.tools.models import SupportTicket
+from app.modules.tools.search_knowledge import search_knowledge
 
 Ref = tuple[str, int | None]
 OK_STATUSES = ("SUCCEEDED", "AWAITING_APPROVAL", "APPROVED")
@@ -141,16 +142,25 @@ async def run_case(
             statuses=[c.status for c in calls],
             answer=message.content if message else "",
             cited=[(c["filename"], c.get("page")) for c in (message.citations if message else [])],
-            context="\n".join(
-                str(c.result.get("context", ""))
-                for c in calls
-                if c.tool_name == "search_knowledge" and c.result
-            ),
+            context=await _contexts(db, auth.org_id, settings, calls),
             ticket_created=ticket,
         )
         if cancel_pending and stored.status == "AWAITING_APPROVAL":
             await approval.cancel(db, auth, settings, run.id)
     return outcome
+
+
+async def _contexts(
+    db: AsyncSession, org_id: uuid.UUID, settings: Settings, calls: list[ToolCall]
+) -> str:
+    """The passages each search showed the agent. Traces never store document text, so the same
+    query is retrieved again: deterministic while the documents are unchanged during the run."""
+    parts = []
+    for c in calls:
+        if c.tool_name == "search_knowledge" and c.status == "SUCCEEDED":
+            found = await search_knowledge(db, org_id, str(c.arguments.get("query", "")), settings)
+            parts.append(found.context)
+    return "\n\n".join(parts)
 
 
 async def _breaker_wait(maker: async_sessionmaker[AsyncSession], slots: list[ModelSlot]) -> float:
