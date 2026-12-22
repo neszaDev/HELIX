@@ -577,7 +577,7 @@ Plan: `docs/superpowers/plans/2026-12-22-m9-deploy-readiness.md`. Executed inlin
 - After the fixes, `pnpm e2e` gives 30 passed, actionlint exits 0, and `vercel.json` validates.
 - Deferred minors: checkpoint rows of deleted demo runs; empty-ID guard and open-state scans in `a11y.spec`; job timeouts in `ci.yml`; "this run" fallback copy.
 
-**M9 acceptance status:** awaiting the author.
+**M9 acceptance status:** ACCEPTED on 2026-12-22 by the author on local evidence (API 249, Vitest 180, Playwright 30, clean Compose SMOKE PASSED, finish review `ship`, final review fixes applied). Not deployed; CI not run (no remote); the real-model full eval is still incomplete (free daily quota).
 
 ## Definition of Done (master prompt §11)
 
