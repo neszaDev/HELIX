@@ -7,7 +7,10 @@ import { test as base, expect, type Locator, type Page } from "@playwright/test"
 export const v = (locator: Locator) => locator.filter({ visible: true });
 
 export const sql = (query: string) =>
-  execFileSync("docker", ["compose", "exec", "-T", "db", "psql", "-U", "helix", "-d", "helix", "-Atc", query])
+  // Synchronous, so it blocks Playwright's own timeouts: bound it.
+  execFileSync("docker", ["compose", "exec", "-T", "db", "psql", "-U", "helix", "-d", "helix", "-Atc", query], {
+    timeout: 20_000,
+  })
     .toString()
     .trim();
 

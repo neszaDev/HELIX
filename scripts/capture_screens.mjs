@@ -55,11 +55,14 @@ for (const [w, h] of [
   await shot("dashboard");
   await page.goto(`${BASE}/evaluations`, { waitUntil: "networkidle" });
   await shot("evaluations");
-  await page.locator("tbody a").first().click();
+  // Below md the list is stacked, not a table: take the first visible run link either way.
+  await v(page.locator('main a[href^="/evaluations/"]')).first().click();
   await v(page.getByRole("heading", { name: "Scoreboard" })).waitFor();
   await shot("evaluation");
   await page.goto(`${BASE}/settings`, { waitUntil: "networkidle" });
   await shot("settings");
+  await page.goto(`${BASE}/does-not-exist`, { waitUntil: "networkidle" });
+  await shot("not-found");
   sql("insert into llm_breakers (provider, model, open_until, reason) values ('fake','fake', now() + interval '1 hour','screens') on conflict (provider, model) do update set open_until = excluded.open_until");
   try {
     await page.goto(`${BASE}/chat`, { waitUntil: "networkidle" });

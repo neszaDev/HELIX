@@ -1,5 +1,6 @@
 "use client";
 
+import { ChevronRight } from "lucide-react";
 import { useState } from "react";
 
 import { Sign } from "@/components/signs/Sign";
@@ -76,9 +77,9 @@ export function CaseTable({ results, threshold }: { results: CaseResult[]; thres
         <ul aria-label="Cases" className="divide-y divide-rule border-y border-rule">
           {shown.map((r) => (
             <li key={r.case_id}>
-              <details>
-                <summary className="grid min-h-11 cursor-pointer grid-cols-[1.25rem_7rem_6rem_1fr_auto] items-center gap-3 px-1 text-sm hover:bg-wash max-sm:grid-cols-[1.25rem_1fr_auto]">
-                  <span aria-hidden className="text-ink-muted">›</span>
+              <details className="group">
+                <summary className="grid min-h-11 list-none [&::-webkit-details-marker]:hidden cursor-pointer grid-cols-[1.25rem_7rem_6rem_1fr_auto] items-center gap-3 px-1 text-sm hover:bg-wash max-sm:grid-cols-[1.25rem_1fr_auto]">
+                  <ChevronRight aria-hidden className="size-4 text-ink-muted group-open:rotate-90" />
                   <span className="font-mono font-semibold">{r.case_id}</span>
                   <span className="text-ink-muted max-sm:hidden">{r.category}</span>
                   <span className="tabular-nums max-sm:hidden">{keyMetric(r.metrics, threshold)}</span>

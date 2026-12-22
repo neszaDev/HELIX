@@ -57,3 +57,17 @@ test("the navigation rail expands to 220 px and remembers it", async ({ page }) 
   await expect(page.getByRole("button", { name: "Collapse navigation" })).toBeVisible();
   await page.getByRole("button", { name: "Collapse navigation" }).click();
 });
+
+test("the run's model-calls table stacks instead of clipping at 390", async ({ page }) => {
+  await signInDemo(page, "Demo employee");
+  await ask(page, "Can a customer return opened boxes of floor tiles?");
+  await v(page.getByRole("button", { name: /^Open source/ })).first().waitFor({ timeout: 30_000 });
+  await page.goto("/agent-runs");
+  await page.locator("main a[href^='/agent-runs/']").first().click();
+  await page.getByRole("heading", { name: "5 Usage" }).waitFor();
+  await page.setViewportSize({ width: 390, height: 844 });
+  const calls = page.getByRole("region", { name: "Model calls" });
+  expect(await calls.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+  const latency = calls.getByText(/\d+ ms/).first();
+  expect(await latency.evaluate((el) => el.getBoundingClientRect().right <= window.innerWidth)).toBe(true);
+});

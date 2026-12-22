@@ -17,6 +17,8 @@ export const metadata: Metadata = { title: "Agent run · HELIX AI" };
 type RunDetail = components["schemas"]["RunDetail"];
 const H2 = "text-lg font-semibold";
 const TH = "h-10 px-3 text-left text-xs font-semibold text-ink-muted whitespace-nowrap";
+const TD = "px-3 py-2 max-md:p-0";
+const UNIT = "md:hidden";
 
 export default async function RunPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -58,10 +60,10 @@ export default async function RunPage({ params }: { params: Promise<{ id: string
         {run.llm_calls.length === 0 ? (
           <p className="text-sm text-ink-muted">No model calls recorded.</p>
         ) : (
-          // Focusable so keyboard users can scroll the table sideways on narrow screens.
+          // Focusable so keyboard users can scroll it sideways between md and lg; stacks below md.
           <div role="region" aria-label="Model calls" tabIndex={0} className="overflow-x-auto border-y border-rule">
-            <table className="w-full text-sm">
-              <thead className="border-b border-rule">
+            <table className="w-full text-sm max-md:block">
+              <thead className="border-b border-rule max-md:hidden">
                 <tr>
                   <th scope="col" className={TH}>Model</th>
                   <th scope="col" className={TH}>Purpose</th>
@@ -71,17 +73,25 @@ export default async function RunPage({ params }: { params: Promise<{ id: string
                   <th scope="col" className={TH}>Status</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-rule">
+              <tbody className="divide-y divide-rule max-md:block">
                 {run.llm_calls.map((c, i) => (
-                  <tr key={i}>
-                    <td className="px-3 py-2 font-mono text-xs whitespace-nowrap">
+                  <tr key={i} className="max-md:flex max-md:flex-wrap max-md:items-baseline max-md:gap-x-3 max-md:gap-y-1 max-md:px-1 max-md:py-3">
+                    <td className={`${TD} font-mono text-xs whitespace-nowrap max-md:basis-full`}>
                       {c.provider}/{c.model}
                     </td>
-                    <td className="px-3 py-2">{c.purpose}</td>
-                    <td className="tabular px-3 py-2 text-right">{c.input_tokens}</td>
-                    <td className="tabular px-3 py-2 text-right">{c.output_tokens}</td>
-                    <td className="tabular px-3 py-2 text-right whitespace-nowrap">{c.latency_ms} ms</td>
-                    <td className="px-3 py-2 whitespace-nowrap">{c.error_code ? `${c.status} · ${c.error_code}` : c.status}</td>
+                    <td className={TD}>{c.purpose}</td>
+                    <td className={`${TD} tabular text-right max-md:text-ink-muted`}>
+                      {c.input_tokens}
+                      <span className={UNIT}> in&nbsp;·</span>
+                    </td>
+                    <td className={`${TD} tabular text-right max-md:text-ink-muted`}>
+                      {c.output_tokens}
+                      <span className={UNIT}> out&nbsp;·</span>
+                    </td>
+                    <td className={`${TD} tabular text-right whitespace-nowrap max-md:text-ink-muted`}>
+                      {c.latency_ms} ms<span className={UNIT}>&nbsp;·</span>
+                    </td>
+                    <td className={`${TD} whitespace-nowrap`}>{c.error_code ? `${c.status} · ${c.error_code}` : c.status}</td>
                   </tr>
                 ))}
               </tbody>

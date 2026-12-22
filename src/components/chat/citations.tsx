@@ -38,7 +38,7 @@ export function CitedText({
             type="button"
             onClick={() => onOpen(part)}
             aria-label={`Open source ${part.code}, ${part.filename}`}
-            className="mx-0.5 inline-flex min-h-6 items-center border border-mandatory px-1 align-baseline font-mono text-xs text-mandatory snap hover:bg-mandatory hover:text-white"
+            className="mx-0.5 inline-flex min-h-6 items-center border border-mandatory px-1 align-baseline font-mono text-xs text-mandatory hover:bg-mandatory hover:text-white"
           >
             {part.code}
           </button>

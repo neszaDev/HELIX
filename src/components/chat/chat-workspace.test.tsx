@@ -34,6 +34,15 @@ beforeEach(() => {
 });
 
 describe("ChatWorkspace", () => {
+  it("says in the thread that the run waits for sign-off", () => {
+    state(
+      { runId: "r1", code: "RUN-0088", status: "AWAITING_APPROVAL" },
+      { question: { text: "Raise a ticket", after: null, convId: "c1" } },
+    );
+    view("c1");
+    expect(screen.getByRole("log")).toHaveTextContent("Waiting for sign-off · RUN-0088");
+  });
+
   it("names the page with a level-one heading for screen readers", () => {
     view("c1");
     expect(screen.getByRole("heading", { level: 1, name: "Chat" })).toBeInTheDocument();

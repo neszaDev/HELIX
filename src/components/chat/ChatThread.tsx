@@ -17,6 +17,8 @@ export type Live = {
   recorded?: boolean;
   /** A finished replay's citations: its answer is never reloaded, so codes render from these. */
   citations?: Citation[];
+  /** The run's code while a write waits at the approval gate; the thread says so. */
+  awaiting?: string | null;
 };
 
 export const PHASE: Record<string, string> = {
@@ -107,6 +109,11 @@ export function ChatThread({
                 <Sign kind="running" label={PHASE[live.phase] ?? "Working…"} />
               </p>
             ) : null}
+          </li>
+        ) : null}
+        {live?.awaiting && !live.phase ? (
+          <li className="max-w-[72ch] text-sm">
+            <Sign kind="approval" label={`Waiting for sign-off · ${live.awaiting}`} />
           </li>
         ) : null}
       </ol>
