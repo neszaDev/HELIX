@@ -24,7 +24,7 @@ test("wrong password shows an inline error", async ({ page, context, allowErrors
 
 test("sign out returns to login and protects app routes", async ({ page }) => {
   await signInDemo(page, "Demo employee");
-  await v(page.getByRole("button", { name: /^Account:/ })).click();
+  await v(page.getByRole("button", { name: /Account:/ })).click();
   await page.getByRole("menuitem", { name: "Sign out" }).click();
   await page.waitForURL(/\/login$/);
   await page.goto("/chat");

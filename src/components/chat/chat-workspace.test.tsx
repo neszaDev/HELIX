@@ -34,6 +34,11 @@ beforeEach(() => {
 });
 
 describe("ChatWorkspace", () => {
+  it("names the page with a level-one heading for screen readers", () => {
+    view("c1");
+    expect(screen.getByRole("heading", { level: 1, name: "Chat" })).toBeInTheDocument();
+  });
+
   it("shows an already-decided outcome once the gate has closed", () => {
     state({ runId: "r1", status: "COMPLETED" }, { decided: "Approved" });
     view("c1");

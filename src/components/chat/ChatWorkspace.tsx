@@ -146,6 +146,7 @@ export function ChatWorkspace({
   return (
     <div className="-mx-4 -my-6 grid h-[calc(100dvh-56px-64px)] md:-mx-8 md:h-[calc(100dvh-56px)] min-[1200px]:grid-cols-[minmax(0,1fr)_380px]">
       <section aria-label="Chat" className="grid min-h-0 grid-rows-[auto_minmax(0,1fr)_auto] min-[1200px]:grid-rows-[minmax(0,1fr)_auto]">
+        <h1 className="sr-only">Chat</h1>
         <div className="border-b border-rule px-4 py-2 md:px-8 min-[1200px]:hidden">
           <Sheet open={open} onOpenChange={setOpen}>
             <SheetTrigger asChild>

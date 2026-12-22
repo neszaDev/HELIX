@@ -44,7 +44,7 @@ export function UserMenu({ name, email, role }: { name: string; email: string; r
     )}
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="icon" aria-label={`Account: ${name}`}>
+        <Button variant="ghost" size="icon" aria-label={`${initials}, Account: ${name}`}>
           <span className="flex size-8 items-center justify-center border border-ink font-mono text-xs font-bold">
             {initials}
           </span>

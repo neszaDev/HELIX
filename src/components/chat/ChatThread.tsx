@@ -68,46 +68,49 @@ export function ChatThread({
   onOpen: (c: Citation) => void;
 }) {
   return (
-    <ol role="log" aria-label="Conversation" className="grid content-start gap-6">
-      {messages.map((m) =>
-        m.role === "user" ? (
-          <Question key={m.id} text={m.content} />
-        ) : (
-          <li key={m.id} className="max-w-[72ch]">
-            <span className="sr-only">Agent: </span>
-            <CitedText text={m.content} citations={m.citations as Citation[]} onOpen={onOpen} />
-            {notes[m.id] ? <NoteLine note={notes[m.id]} /> : null}
-            {m.agent_run_id && notes[m.id]?.kind !== "failed" ? (
-              <p className="mt-2 text-sm">
-                <Link href={`/agent-runs/${m.agent_run_id}`} className="text-mandatory underline underline-offset-4">
-                  Open permit
-                </Link>
+    // role="log" on the <ol> itself would strip its list semantics and orphan every <li>.
+    <div role="log" aria-label="Conversation">
+      <ol className="grid content-start gap-6">
+        {messages.map((m) =>
+          m.role === "user" ? (
+            <Question key={m.id} text={m.content} />
+          ) : (
+            <li key={m.id} className="max-w-[72ch]">
+              <span className="sr-only">Agent: </span>
+              <CitedText text={m.content} citations={m.citations as Citation[]} onOpen={onOpen} />
+              {notes[m.id] ? <NoteLine note={notes[m.id]} /> : null}
+              {m.agent_run_id && notes[m.id]?.kind !== "failed" ? (
+                <p className="mt-2 text-sm">
+                  <Link href={`/agent-runs/${m.agent_run_id}`} className="text-mandatory underline underline-offset-4">
+                    Open permit
+                  </Link>
+                </p>
+              ) : null}
+            </li>
+          ),
+        )}
+        {live?.recorded ? (
+          <li className="max-w-[72ch]">
+            <RecordedPlate />
+          </li>
+        ) : null}
+        {live?.question ? <Question text={live.question} /> : null}
+        {live && (live.answer || live.phase) ? (
+          <li className="max-w-[72ch]" aria-busy={live.phase ? true : undefined}>
+            {live.answer && live.citations?.length && !live.phase ? (
+              <CitedText text={live.answer} citations={live.citations} onOpen={onOpen} />
+            ) : live.answer ? (
+              <p className="whitespace-pre-wrap">{live.answer}</p>
+            ) : null}
+            {live.phase ? (
+              <p className="mt-2 text-sm text-ink-muted">
+                <Sign kind="running" label={PHASE[live.phase] ?? "Working…"} />
               </p>
             ) : null}
           </li>
-        ),
-      )}
-      {live?.recorded ? (
-        <li className="max-w-[72ch]">
-          <RecordedPlate />
-        </li>
-      ) : null}
-      {live?.question ? <Question text={live.question} /> : null}
-      {live && (live.answer || live.phase) ? (
-        <li className="max-w-[72ch]" aria-busy={live.phase ? true : undefined}>
-          {live.answer && live.citations?.length && !live.phase ? (
-            <CitedText text={live.answer} citations={live.citations} onOpen={onOpen} />
-          ) : live.answer ? (
-            <p className="whitespace-pre-wrap">{live.answer}</p>
-          ) : null}
-          {live.phase ? (
-            <p className="mt-2 text-sm text-ink-muted">
-              <Sign kind="running" label={PHASE[live.phase] ?? "Working…"} />
-            </p>
-          ) : null}
-        </li>
-      ) : null}
-    </ol>
+        ) : null}
+      </ol>
+    </div>
   );
 }
 

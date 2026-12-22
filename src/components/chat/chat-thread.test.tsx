@@ -40,6 +40,11 @@ describe("ChatThread", () => {
     expect(screen.getByRole("button", { name: /DOC-01 p\.1/ })).toBeInTheDocument();
   });
 
+  it("keeps the entries a list inside the log, so each item is announced as a list item", () => {
+    render(<ChatThread messages={[msg({ id: "u", role: "user", content: "Q" }), msg({})]} notes={{}} live={null} onOpen={() => {}} />);
+    expect(within(screen.getByRole("log")).getByRole("list").children).toHaveLength(2);
+  });
+
   it("links each answer to the permit of the run that wrote it", () => {
     render(<ChatThread messages={[msg({ id: "u", role: "user", content: "Q" }), msg({})]} notes={{}} live={null} onOpen={() => {}} />);
     const links = screen.getAllByRole("link", { name: "Open permit" });

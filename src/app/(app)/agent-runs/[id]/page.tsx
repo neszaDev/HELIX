@@ -58,7 +58,8 @@ export default async function RunPage({ params }: { params: Promise<{ id: string
         {run.llm_calls.length === 0 ? (
           <p className="text-sm text-ink-muted">No model calls recorded.</p>
         ) : (
-          <div className="overflow-x-auto border-y border-rule">
+          // Focusable so keyboard users can scroll the table sideways on narrow screens.
+          <div role="region" aria-label="Model calls" tabIndex={0} className="overflow-x-auto border-y border-rule">
             <table className="w-full text-sm">
               <thead className="border-b border-rule">
                 <tr>

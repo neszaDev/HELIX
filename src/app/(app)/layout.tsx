@@ -32,6 +32,12 @@ function RailSkeleton() {
 export default function AppLayout({ children }: { children: React.ReactNode }) {
   return (
     <div className="flex min-h-dvh">
+      <a
+        href="#main"
+        className="sr-only z-50 bg-ink px-4 py-2 text-sm font-semibold text-surface focus:not-sr-only focus:fixed focus:top-2 focus:left-2"
+      >
+        Skip to content
+      </a>
       <Suspense fallback={<RailSkeleton />}>
         <Rail />
       </Suspense>
@@ -39,7 +45,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
         <Suspense fallback={<TopBarSkeleton />}>
           <SessionBar />
         </Suspense>
-        <main className="flex-1 px-4 py-6 md:px-8">{children}</main>
+        <main id="main" tabIndex={-1} className="flex-1 px-4 py-6 outline-none! md:px-8">{children}</main>
       </div>
     </div>
   );
