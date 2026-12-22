@@ -16,6 +16,7 @@ import type { Citation } from "@/lib/events";
 import { ChatThread, type Message, type Notes } from "./ChatThread";
 import { CitationViewer } from "./CitationViewer";
 import { Composer } from "./Composer";
+import { ReplayBanner, type ShowcaseRun } from "./ReplayBanner";
 import { useChatRun } from "./run-context";
 
 const SUGGESTIONS = [
@@ -41,24 +42,49 @@ export function ChatWorkspace({
   children?: React.ReactNode;
 }) {
   const router = useRouter();
-  const { run, busy, notice, decided, question, send, decide, load } = useChatRun();
+  const { run, busy, notice, decided, question, quotaHit, send, decide, load, replay } = useChatRun();
   // Adopt the page's stored run when the page (re)appears or refreshes, unless that run is the one
   // already live here, or the live copy is already final. A run left waiting here and decided on its
   // run page comes back with a new status. Next keeps visited pages alive in a hidden Activity, so this
   // runs on reveal too.
-  const live = useRef({ busy, runId: run.runId, status: run.status, load });
+  // A replayed run is not stored in this conversation, so the page's run never replaces it.
+  const live = useRef({ busy, runId: run.runId, status: run.status, load, recorded: !!run.recordedAt });
   useLayoutEffect(() => {
-    live.current = { busy, runId: run.runId, status: run.status, load };
+    live.current = { busy, runId: run.runId, status: run.status, load, recorded: !!run.recordedAt };
   });
   useLayoutEffect(() => {
     const now = live.current;
-    if (now.busy) return;
+    if (now.busy || now.recorded) return;
     if (now.runId !== seed.runId || (!isTerminal(now.status) && now.status !== seed.status)) now.load(seed);
   }, [seed]);
   const [fill, setFill] = useState({ text: "", n: 0 });
   const [open, setOpen] = useState(false);
   const [citation, setCitation] = useState<Citation | null>(null);
   const [createProblem, setCreateProblem] = useState<string | null>(null);
+  // Replay offer: when /quota says live runs are off, or a send was refused for quota.
+  const [quotaOut, setQuotaOut] = useState(false);
+  const [showcase, setShowcase] = useState<ShowcaseRun[]>([]);
+  useEffect(() => {
+    void (async () => {
+      try {
+        setQuotaOut(!(await api<{ live: boolean }>("/quota")).live);
+      } catch {
+        // No quota reading: offer replay only after a refused send.
+      }
+    })();
+  }, []);
+  const offerReplay = quotaOut || quotaHit;
+  useEffect(() => {
+    if (!offerReplay) return;
+    // 404 outside demo mode: no recorded runs to offer.
+    void (async () => {
+      try {
+        setShowcase((await api<{ items: ShowcaseRun[] }>("/showcase/runs")).items);
+      } catch {
+        setShowcase([]);
+      }
+    })();
+  }, [offerReplay]);
 
   // Below 1200 px the permit is a sheet: open it when a write starts waiting for a decision.
   const lastStatus = useRef(run.status);
@@ -79,6 +105,7 @@ export function ChatWorkspace({
         question: showQuestion ? question.text : null,
         answer: run.answer && !stored("assistant") ? run.answer : "",
         phase: busy ? (run.phase ?? "thinking") : null,
+        recorded: !!run.recordedAt && !!question,
       }
     : null;
 
@@ -164,6 +191,11 @@ export function ChatWorkspace({
           ) : (
             <ChatThread messages={messages} notes={notes} live={streaming} onOpen={setCitation} />
           )}
+          {offerReplay && showcase.length > 0 ? (
+            <div className="mt-6">
+              <ReplayBanner runs={showcase} disabled={busy} onReplay={(r) => void replay(r.id, r.input, convId)} />
+            </div>
+          ) : null}
           {decided ? (
             <p className="mt-4 max-w-[72ch] border-y border-rule py-2 text-sm font-semibold">Already decided: {decided}</p>
           ) : null}

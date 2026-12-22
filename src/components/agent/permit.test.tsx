@@ -96,4 +96,14 @@ describe("BudgetStrip", () => {
     render(<BudgetStrip usage={null} />);
     expect(screen.getByText("Budget reported when the run ends")).toBeInTheDocument();
   });
+
+  it("labels a replayed run as recorded", () => {
+    render(<Permit run={run({ recordedAt: "2026-12-22T09:00:00+00:00", status: "COMPLETED" })} variant="panel" />);
+    expect(screen.getByText("Recorded run")).toBeInTheDocument();
+  });
+
+  it("a live run has no recorded label", () => {
+    render(<Permit run={run({})} variant="panel" />);
+    expect(screen.queryByText("Recorded run")).toBeNull();
+  });
 });

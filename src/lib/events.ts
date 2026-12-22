@@ -17,9 +17,12 @@ export type UsageEvt = {
   budget: { max_tokens: number; max_iterations: number } | null;
 };
 export type DoneEvt = { run_id: string; status: string; message_id: string | null };
+/** First event of a showcase replay: the run being re-emitted was recorded at this time. */
+export type ReplayEvt = { recorded_at: string };
 export type ErrorEvt = { title?: string; detail?: string; code?: string; status?: number };
 
 export type HelixEvent =
+  | { event: "replay"; data: ReplayEvt }
   | { event: "run"; data: RunEvt }
   | { event: "status"; data: StatusEvt }
   | { event: "step"; data: StepEvt }

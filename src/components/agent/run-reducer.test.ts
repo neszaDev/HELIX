@@ -95,7 +95,7 @@ describe("runReducer", () => {
 
   it("unknown events are ignored", () => {
     const s = fold([RUN]);
-    expect(runReducer(s, { event: "replay", data: {} } as unknown as HelixEvent)).toBe(s);
+    expect(runReducer(s, { event: "heartbeat", data: {} } as unknown as HelixEvent)).toBe(s);
   });
 
   it("reset returns the initial state", () => {
@@ -190,5 +190,15 @@ describe("helpers", () => {
   it("terminal statuses", () => {
     expect(["COMPLETED", "FAILED", "REJECTED", "CANCELLED"].every(isTerminal)).toBe(true);
     expect(["RUNNING", "AWAITING_APPROVAL", "IDLE"].some(isTerminal)).toBe(false);
+  });
+
+  it("replay marks the run as recorded; its run keeps the mark and a load clears it", () => {
+    const replayed = runReducer(initialRun, { event: "replay", data: { recorded_at: "2026-12-22T09:00:00+00:00" } });
+    expect(replayed.recordedAt).toBe("2026-12-22T09:00:00+00:00");
+    const started = runReducer(replayed, { event: "run", data: { run_id: "r9", code: "RUN-0009", status: "RUNNING" } });
+    expect(started.recordedAt).toBe("2026-12-22T09:00:00+00:00");
+    expect(runReducer(started, { event: "load", data: initialRun }).recordedAt).toBeNull();
+    const live = runReducer(started, { event: "run", data: { run_id: "r10", code: "RUN-0010", status: "RUNNING" } });
+    expect(live.recordedAt).toBeNull();
   });
 });

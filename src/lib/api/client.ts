@@ -41,9 +41,10 @@ export async function api<T>(path: string, init: Init = {}): Promise<T> {
   return (await res.json()) as T;
 }
 
-/** POST that answers text/event-stream; returns the body for parseSSE. */
+/** POST (GET when `json` is null) that answers text/event-stream; returns the body for parseSSE. */
 export async function apiStream(path: string, json: unknown, signal?: AbortSignal): Promise<ReadableStream<Uint8Array>> {
-  const res = await send(path, { method: "POST", json, signal, headers: { Accept: "text/event-stream" } });
+  const init = json === null ? { method: "GET" } : { method: "POST", json };
+  const res = await send(path, { ...init, signal, headers: { Accept: "text/event-stream" } });
   if (!res.body) throw new ApiError(res.status, "empty_stream", "The server sent no stream.");
   return res.body;
 }

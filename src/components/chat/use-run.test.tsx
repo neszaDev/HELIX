@@ -256,4 +256,25 @@ describe("useRun", () => {
     });
     await waitFor(() => expect(result.current.run.status).toBe("COMPLETED"));
   });
+
+  it("replay streams a recorded run over GET into the same permit", async () => {
+    m.apiStream.mockResolvedValue(
+      body(
+        frame("replay", { recorded_at: "2026-12-22T09:00:00+00:00" }),
+        RUN,
+        frame("token", { content: "Done" }),
+        frame("done", { run_id: "r1", status: "COMPLETED", message_id: "m1" }),
+      ),
+    );
+    const { result } = renderHook(() => useRun(initialRun));
+    await act(async () => {
+      await result.current.replay("r1", "q", null);
+    });
+    await waitFor(() => expect(result.current.busy).toBe(false));
+    expect(m.apiStream).toHaveBeenCalledWith("/showcase/runs/r1/stream", null, expect.any(AbortSignal));
+    expect(result.current.run.recordedAt).toBe("2026-12-22T09:00:00+00:00");
+    expect(result.current.run.answer).toBe("Done");
+    expect(result.current.question?.text).toBe("q");
+    expect(m.api).not.toHaveBeenCalled(); // a recorded run is not reloaded from the visitor's runs
+  });
 });

@@ -1,5 +1,6 @@
 import Link from "next/link";
 
+import { RecordedPlate } from "@/components/agent/Permit";
 import { Sign } from "@/components/signs/Sign";
 import type { components } from "@/lib/api/schema";
 import type { Citation } from "@/lib/events";
@@ -9,7 +10,7 @@ import { CitedText } from "./citations";
 export type Message = components["schemas"]["MessageOut"];
 export type Note = { kind: "no-source" } | { kind: "failed"; runId: string };
 export type Notes = Record<string, Note>;
-export type Live = { question: string | null; answer: string; phase: string | null };
+export type Live = { question: string | null; answer: string; phase: string | null; recorded?: boolean };
 
 export const PHASE: Record<string, string> = {
   thinking: "Thinking…",
@@ -79,6 +80,11 @@ export function ChatThread({
           </li>
         ),
       )}
+      {live?.recorded ? (
+        <li className="max-w-[72ch]">
+          <RecordedPlate />
+        </li>
+      ) : null}
       {live?.question ? <Question text={live.question} /> : null}
       {live && (live.answer || live.phase) ? (
         <li className="max-w-[72ch]" aria-busy={live.phase ? true : undefined}>

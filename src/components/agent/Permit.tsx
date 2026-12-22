@@ -21,6 +21,15 @@ function announcement(items: Item[]): string {
   return settled ? `Step ${settled.step}: ${settled.tool} ${OUTCOME[settled.status]}` : "";
 }
 
+/** Marks replayed content everywhere it shows: this is a stored run, not a live one. */
+export function RecordedPlate() {
+  return (
+    <span className="border border-ink px-1.5 py-0.5 font-mono text-2xs font-bold tracking-wide uppercase">
+      Recorded run
+    </span>
+  );
+}
+
 /** The live trace as a permit form: header, budget, numbered work items, then the gate slot. */
 export function Permit({
   run,
@@ -38,6 +47,7 @@ export function Permit({
           <h2 className="flex items-baseline gap-3 text-lg font-semibold">
             Permit {run.code ? <span className="font-mono text-sm font-normal">{run.code}</span> : null}
           </h2>
+          {run.recordedAt ? <RecordedPlate /> : null}
           {run.status !== "IDLE" ? <RunSign status={run.status} className="text-sm" /> : null}
         </header>
       ) : null}

@@ -32,6 +32,8 @@ export type RunState = {
   messageId: string | null;
   errorCode: string | null;
   problem: { title?: string; detail?: string } | null;
+  /** Set when this is a showcase replay of a recorded run (never a live one). */
+  recordedAt: string | null;
 };
 
 export type RunAction = HelixEvent | { event: "reset" } | { event: "load"; data: RunState };
@@ -49,6 +51,7 @@ export const initialRun: RunState = {
   messageId: null,
   errorCode: null,
   problem: null,
+  recordedAt: null,
 };
 
 export const toolClass = (tool: string): "read" | "write" => (tool === "create_support_ticket" ? "write" : "read");
@@ -66,11 +69,20 @@ export function runReducer(state: RunState, action: RunAction): RunState {
       return initialRun;
     case "load":
       return action.data;
+    case "replay":
+      return { ...initialRun, recordedAt: action.data.recorded_at };
     case "run":
       // A resumed run (approve/reject) keeps its work items but writes a new answer; a new run starts clean.
       return action.data.run_id === state.runId
         ? { ...state, status: "RUNNING", pending: null, problem: null, answer: "", citations: [], messageId: null }
-        : { ...initialRun, runId: action.data.run_id, code: action.data.code, status: "RUNNING" };
+        : {
+            ...initialRun,
+            runId: action.data.run_id,
+            code: action.data.code,
+            status: "RUNNING",
+            // The run that follows `replay` is the recorded one; any other new run is live.
+            recordedAt: state.runId === null ? state.recordedAt : null,
+          };
     case "status":
       return { ...state, phase: action.data.phase };
     case "step": {

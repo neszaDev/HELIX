@@ -52,8 +52,9 @@ export function useRun(seed: RunState, { pollMs = 2000 }: { pollMs?: number } = 
   const [notice, setNotice] = useState<string | null>(null);
   const [announce, setAnnounce] = useState("");
   const [decided, setDecided] = useState<string | null>(null);
+  const [quotaHit, setQuotaHit] = useState(false);
   // The question being sent, shown until the stored user message arrives. `after` is the run it follows.
-  const [question, setQuestion] = useState<{ text: string; after: string | null; convId: string } | null>(null);
+  const [question, setQuestion] = useState<{ text: string; after: string | null; convId: string | null } | null>(null);
   const current = useRef(run);
   const abort = useRef<AbortController | null>(null);
   useEffect(() => {
@@ -138,7 +139,7 @@ export function useRun(seed: RunState, { pollMs = 2000 }: { pollMs?: number } = 
             }
           }
           accept(true);
-          if (ended && isTerminal(s.status) && s.messageId) {
+          if (ended && isTerminal(s.status) && s.messageId && !s.recordedAt) {
             // The stored answer carries canonical citation markers; the streamed one may not.
             try {
               s = await reload(s);
@@ -162,7 +163,24 @@ export function useRun(seed: RunState, { pollMs = 2000 }: { pollMs?: number } = 
         return await consume((signal) => apiStream(`/conversations/${convId}/messages`, { content }, signal), current.current);
       } catch (err) {
         const e = err as ApiError;
+        if (e.code === "quota_exceeded") setQuotaHit(true);
         setNotice(e.code === "quota_exceeded" ? QUOTA : (e.detail ?? UNREACHABLE));
+        setQuestion(null);
+        return false;
+      }
+    },
+    [consume],
+  );
+
+  /** Streams a recorded showcase run (no model call) into the same permit and thread. */
+  const replay = useCallback(
+    async (id: string, input: string, convId: string | null) => {
+      setDecided(null);
+      setQuestion({ text: input, after: current.current.runId, convId });
+      try {
+        return await consume((signal) => apiStream(`/showcase/runs/${id}/stream`, null, signal), current.current);
+      } catch (err) {
+        setNotice((err as ApiError).detail ?? UNREACHABLE);
         setQuestion(null);
         return false;
       }
@@ -212,5 +230,5 @@ export function useRun(seed: RunState, { pollMs = 2000 }: { pollMs?: number } = 
     setQuestion(null);
   }, []);
 
-  return { run, busy, notice, announce, decided, question, send, decide, load };
+  return { run, busy, notice, announce, decided, question, quotaHit, send, decide, load, replay };
 }
