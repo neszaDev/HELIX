@@ -68,7 +68,7 @@ def clean_tables(migrated_test_db: str) -> Iterator[None]:
 
 @pytest.fixture
 def app_settings() -> Settings:
-    return Settings(database_url=TEST_URL)
+    return Settings(_env_file=None, database_url=TEST_URL)
 
 
 @pytest.fixture
@@ -92,7 +92,9 @@ async def client(app_settings: Settings) -> AsyncIterator[AsyncClient]:
 
 @pytest.fixture
 async def client_bad_db() -> AsyncIterator[AsyncClient]:
-    settings = Settings(database_url="postgresql+psycopg://nobody:x@127.0.0.1:1/none")
+    settings = Settings(
+        _env_file=None, database_url="postgresql+psycopg://nobody:x@127.0.0.1:1/none"
+    )
     async for c in _client(create_app(settings)):
         yield c
 
