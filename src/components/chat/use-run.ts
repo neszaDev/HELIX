@@ -52,6 +52,8 @@ export function useRun(seed: RunState, { pollMs = 2000 }: { pollMs?: number } = 
   const [notice, setNotice] = useState<string | null>(null);
   const [announce, setAnnounce] = useState("");
   const [decided, setDecided] = useState<string | null>(null);
+  // The question being sent, shown until the stored user message arrives. `after` is the run it follows.
+  const [question, setQuestion] = useState<{ text: string; after: string | null } | null>(null);
   const current = useRef(run);
   const abort = useRef<AbortController | null>(null);
   useEffect(() => {
@@ -135,12 +137,14 @@ export function useRun(seed: RunState, { pollMs = 2000 }: { pollMs?: number } = 
   const send = useCallback(
     async (convId: string, content: string) => {
       setDecided(null);
+      setQuestion({ text: content, after: current.current.runId });
       try {
         return await consume((signal) => apiStream(`/conversations/${convId}/messages`, { content }, signal), current.current);
       } catch (err) {
         const e = err as ApiError;
         setNotice(e.code === "quota_exceeded" ? QUOTA : e.detail);
         setBusy(false);
+        setQuestion(null);
         return false;
       }
     },
@@ -168,5 +172,14 @@ export function useRun(seed: RunState, { pollMs = 2000 }: { pollMs?: number } = 
     [consume, reload, settle],
   );
 
-  return { run, busy, notice, announce, decided, send, decide };
+  /** Adopt a stored run (another conversation's page), dropping this one's notices. */
+  const load = useCallback((s: RunState) => {
+    dispatch({ event: "load", data: s });
+    setNotice(null);
+    setAnnounce("");
+    setDecided(null);
+    setQuestion(null);
+  }, []);
+
+  return { run, busy, notice, announce, decided, question, send, decide, load };
 }

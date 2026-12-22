@@ -28,7 +28,10 @@ function Passages({ citation }: { citation: Citation }) {
       live = false;
     };
   }, [citation]);
-  useEffect(() => cited.current?.scrollIntoView?.({ block: "center" }), [chunks]);
+  useEffect(() => {
+    // Block body: scrollIntoView now returns a Promise, and an effect may only return a cleanup.
+    void cited.current?.scrollIntoView?.({ block: "center" });
+  }, [chunks]);
 
   if (problem) return <p className="px-4 text-sm">{problem}</p>;
   if (!chunks) {
@@ -75,9 +78,21 @@ function Passages({ citation }: { citation: Citation }) {
 
 /** Opens the exact passage behind a citation code, with the cited chunk marked. */
 export function CitationViewer({ citation, onClose }: { citation: Citation | null; onClose: () => void }) {
+  // Controlled sheet without a Radix Trigger: remember the code button and give focus back to it.
+  const opener = useRef<HTMLElement | null>(null);
   return (
     <Sheet open={!!citation} onOpenChange={(open) => !open && onClose()}>
-      <SheetContent side="right" className="w-full gap-3 sm:max-w-[480px]">
+      <SheetContent
+        side="right"
+        className="w-full gap-3 sm:max-w-[480px]"
+        onOpenAutoFocus={() => {
+          opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+        }}
+        onCloseAutoFocus={(e) => {
+          e.preventDefault();
+          opener.current?.focus();
+        }}
+      >
         {citation ? (
           <>
             <SheetHeader className="pr-14">

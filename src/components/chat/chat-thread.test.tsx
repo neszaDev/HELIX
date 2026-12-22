@@ -9,8 +9,8 @@ import { ChatThread, type Message, notesFor } from "./ChatThread";
 import { ChatWorkspace } from "./ChatWorkspace";
 
 const m = vi.hoisted(() => ({ send: vi.fn(), decide: vi.fn() }));
-vi.mock("./use-run", () => ({
-  useRun: () => ({ run: initialRun, busy: false, notice: null, announce: "", decided: null, send: m.send, decide: m.decide }),
+vi.mock("./run-context", () => ({
+  useChatRun: () => ({ run: initialRun, busy: false, notice: null, announce: "", decided: null, question: null, send: m.send, decide: m.decide, load: vi.fn() }),
 }));
 vi.mock("@/lib/api/client", () => ({ api: vi.fn(), apiStream: vi.fn() }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));

@@ -78,6 +78,22 @@ describe("useRun", () => {
     expect(m.refresh).toHaveBeenCalled();
   });
 
+  it("send shows the question live; a refused send clears it", async () => {
+    let release: (v: unknown) => void = () => {};
+    m.apiStream.mockImplementationOnce(() => new Promise((r) => (release = r)));
+    const { result } = renderHook(() => useRun(initialRun));
+    let sent: Promise<boolean> = Promise.resolve(true);
+    act(() => {
+      sent = result.current.send("c1", "hello");
+    });
+    expect(result.current.question).toEqual({ text: "hello", after: null });
+    await act(async () => {
+      release(Promise.reject(new ApiError(429, "rate_limited", "Slow down.")));
+      await sent;
+    });
+    expect(result.current.question).toBeNull();
+  });
+
   it("quota_exceeded before run sets the notice and returns false", async () => {
     m.apiStream.mockRejectedValue(new ApiError(429, "quota_exceeded", "All free models are cooling down."));
     const { result } = renderHook(() => useRun(initialRun));

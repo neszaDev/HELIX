@@ -26,7 +26,9 @@ export function ApprovalGate({
   const heading = useRef<HTMLHeadingElement>(null);
   const noteId = useId();
   const [note, setNote] = useState("");
-  useEffect(() => heading.current?.focus(), [pending.toolCallId]);
+  useEffect(() => {
+    heading.current?.focus();
+  }, [pending.toolCallId]);
 
   return (
     <section aria-labelledby={`${noteId}-h`} className="border-2 border-ink bg-surface">

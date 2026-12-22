@@ -1,13 +1,14 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import { ApprovalGate } from "@/components/agent/ApprovalGate";
 import { Permit } from "@/components/agent/Permit";
 import { RunSign } from "@/components/agent/RunSign";
 import type { RunState } from "@/components/agent/run-state";
 import { Sign } from "@/components/signs/Sign";
-import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
+import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { api, type ApiError } from "@/lib/api/client";
 import type { components } from "@/lib/api/schema";
 import type { Citation } from "@/lib/events";
@@ -15,7 +16,7 @@ import type { Citation } from "@/lib/events";
 import { ChatThread, type Message, type Notes } from "./ChatThread";
 import { CitationViewer } from "./CitationViewer";
 import { Composer } from "./Composer";
-import { useRun } from "./use-run";
+import { useChatRun } from "./run-context";
 
 const SUGGESTIONS = [
   "Can a customer return opened boxes of floor tiles?",
@@ -26,7 +27,7 @@ const WIDE = "(min-width: 1200px)";
 
 /** /chat: the conversation in the centre, the live permit on the right (a sheet below 1200 px). */
 export function ChatWorkspace({
-  convId: initialConvId,
+  convId,
   messages,
   notes,
   seed,
@@ -39,9 +40,18 @@ export function ChatWorkspace({
   /** Shown under the suggestions while the conversation is empty (recent conversations). */
   children?: React.ReactNode;
 }) {
-  const { run, busy, notice, announce, decided, send, decide } = useRun(seed);
-  const [convId, setConvId] = useState(initialConvId);
-  const [question, setQuestion] = useState<{ text: string; after: string | null } | null>(null);
+  const router = useRouter();
+  const { run, busy, notice, decided, question, send, decide, load } = useChatRun();
+  // Adopt the page's stored run when the page (re)appears or refreshes, unless that run is the one
+  // already live here. Next keeps visited pages alive in a hidden Activity, so this runs on reveal too.
+  const live = useRef({ busy, runId: run.runId, load });
+  useLayoutEffect(() => {
+    live.current = { busy, runId: run.runId, load };
+  });
+  useLayoutEffect(() => {
+    const now = live.current;
+    if (!now.busy && now.runId !== seed.runId) now.load(seed);
+  }, [seed]);
   const [fill, setFill] = useState({ text: "", n: 0 });
   const [open, setOpen] = useState(false);
   const [citation, setCitation] = useState<Citation | null>(null);
@@ -59,7 +69,7 @@ export function ChatWorkspace({
 
   const stored = (role: string) => messages.some((m) => m.role === role && m.agent_run_id === run.runId && run.runId);
   const showQuestion = question && (run.runId === question.after || !stored("user"));
-  const live = {
+  const streaming = {
     question: showQuestion ? question.text : null,
     answer: run.answer && !stored("assistant") ? run.answer : "",
     phase: busy ? (run.phase ?? "thinking") : null,
@@ -67,26 +77,22 @@ export function ChatWorkspace({
 
   async function onSend(text: string): Promise<boolean> {
     setCreateProblem(null);
-    let id = convId;
-    if (!id) {
-      try {
-        const conv = await api<components["schemas"]["ConversationOut"]>("/conversations", {
-          method: "POST",
-          json: { title: text.slice(0, 80) },
-        });
-        id = conv.id;
-      } catch (err) {
-        setCreateProblem((err as ApiError).detail);
-        return false;
-      }
-      setConvId(id);
-      // Not router.replace: a navigation would remount this component and drop the live stream.
-      window.history.replaceState(null, "", `/chat/${id}`);
+    if (convId) return send(convId, text);
+    let id: string;
+    try {
+      const conv = await api<components["schemas"]["ConversationOut"]>("/conversations", {
+        method: "POST",
+        json: { title: text.slice(0, 80) },
+      });
+      id = conv.id;
+    } catch (err) {
+      setCreateProblem((err as ApiError).detail);
+      return false;
     }
-    setQuestion({ text, after: run.runId });
-    const ok = await send(id, text);
-    if (!ok) setQuestion(null);
-    return ok;
+    // The stream lives in the chat layout's provider, so it survives moving to the conversation's page.
+    const accepted = send(id, text);
+    router.replace(`/chat/${id}`);
+    return accepted;
   }
 
   const disabledReason = busy
@@ -98,22 +104,35 @@ export function ChatWorkspace({
     <ApprovalGate pending={run.pending} busy={busy} decided={decided} onDecide={(d, note) => void decide(d, note)} />
   ) : null;
   const steps = run.items.length;
-  const empty = messages.length === 0 && !live.question && !live.answer;
+  const empty = messages.length === 0 && !streaming.question && !streaming.answer;
 
   return (
     <div className="-mx-4 -my-6 grid h-[calc(100dvh-56px-64px)] md:-mx-8 md:h-[calc(100dvh-56px)] min-[1200px]:grid-cols-[minmax(0,1fr)_380px]">
       <section aria-label="Chat" className="grid min-h-0 grid-rows-[auto_minmax(0,1fr)_auto]">
         <div className="border-b border-rule px-4 py-2 md:px-8 min-[1200px]:hidden">
-          <button
-            type="button"
-            onClick={() => setOpen(true)}
-            className="flex h-11 w-full items-center justify-between gap-3 text-sm font-semibold snap hover:bg-wash"
-          >
-            <span>
-              View permit · {steps} step{steps === 1 ? "" : "s"}
-            </span>
-            {run.status !== "IDLE" ? <RunSign status={run.status} /> : null}
-          </button>
+          <Sheet open={open} onOpenChange={setOpen}>
+            <SheetTrigger asChild>
+              <button
+                type="button"
+                className="flex h-11 w-full items-center justify-between gap-3 text-sm font-semibold snap hover:bg-wash"
+              >
+                <span>
+                  View permit · {steps} step{steps === 1 ? "" : "s"}
+                </span>
+                {run.status !== "IDLE" ? <RunSign status={run.status} /> : null}
+              </button>
+            </SheetTrigger>
+            <SheetContent
+              side="bottom"
+              className="h-dvh overflow-y-auto md:h-[70dvh] min-[1200px]:hidden"
+              onOpenAutoFocus={(e) => run.pending && e.preventDefault()}
+            >
+              <SheetTitle className="sr-only">Permit</SheetTitle>
+              <Permit run={run} variant="panel">
+                {gate}
+              </Permit>
+            </SheetContent>
+          </Sheet>
         </div>
         <div className="overflow-y-auto px-4 py-6 md:px-8">
           {empty ? (
@@ -135,7 +154,7 @@ export function ChatWorkspace({
               {children}
             </div>
           ) : (
-            <ChatThread messages={messages} notes={notes} live={live} onOpen={setCitation} />
+            <ChatThread messages={messages} notes={notes} live={streaming} onOpen={setCitation} />
           )}
           {notice || createProblem ? (
             <p className="mt-4 flex max-w-[72ch] items-start gap-2 border-y border-rule py-2 text-sm">
@@ -152,21 +171,6 @@ export function ChatWorkspace({
           {gate}
         </Permit>
       </aside>
-      <Sheet open={open} onOpenChange={setOpen}>
-        <SheetContent
-          side="bottom"
-          className="h-dvh overflow-y-auto md:h-[70dvh] min-[1200px]:hidden"
-          onOpenAutoFocus={(e) => run.pending && e.preventDefault()}
-        >
-          <SheetTitle className="sr-only">Permit</SheetTitle>
-          <Permit run={run} variant="panel">
-            {gate}
-          </Permit>
-        </SheetContent>
-      </Sheet>
-      <p role="status" aria-atomic="true" className="sr-only">
-        {announce}
-      </p>
       <CitationViewer citation={citation} onClose={() => setCitation(null)} />
     </div>
   );
