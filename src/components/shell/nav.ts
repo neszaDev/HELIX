@@ -12,7 +12,7 @@ export type NavItem = { href: string; label: string; icon: LucideIcon; built: bo
 
 // shortcut: `built` marks routes that ship in later milestones (M8); drop it once all exist.
 export const NAV: NavItem[] = [
-  { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard, built: false },
+  { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard, built: true },
   { href: "/knowledge", label: "Knowledge", icon: BookOpenText, built: true },
   { href: "/chat", label: "Chat", icon: MessageSquareText, built: true },
   { href: "/agent-runs", label: "Agent runs", icon: ClipboardList, built: true },
