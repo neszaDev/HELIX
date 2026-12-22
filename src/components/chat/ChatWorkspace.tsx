@@ -47,10 +47,12 @@ export function ChatWorkspace({
   // already live here, or the live copy is already final. A run left waiting here and decided on its
   // run page comes back with a new status. Next keeps visited pages alive in a hidden Activity, so this
   // runs on reveal too.
-  // A replayed run is not stored in this conversation, so the page's run never replaces it.
-  const live = useRef({ busy, runId: run.runId, status: run.status, load, recorded: !!run.recordedAt });
+  // A replayed run is not stored anywhere the page can read, so it holds only in the conversation
+  // it was started in; anywhere else the page's own run (perhaps awaiting approval) takes over.
+  const replayHere = !!run.recordedAt && question?.convId === convId;
+  const live = useRef({ busy, runId: run.runId, status: run.status, load, recorded: replayHere });
   useLayoutEffect(() => {
-    live.current = { busy, runId: run.runId, status: run.status, load, recorded: !!run.recordedAt };
+    live.current = { busy, runId: run.runId, status: run.status, load, recorded: replayHere };
   });
   useLayoutEffect(() => {
     const now = live.current;
@@ -172,7 +174,7 @@ export function ChatWorkspace({
         </div>
         <div className="overflow-y-auto px-4 py-6 md:px-8">
           {empty ? (
-            <div className="grid max-w-[72ch] gap-4">
+            <div className="grid max-w-[72ch] grid-cols-1 gap-4">
               <p className="text-lg">Ask about a policy, an order or a product. Each step the agent takes appears in the permit.</p>
               <ul className="grid gap-2">
                 {SUGGESTIONS.map((s) => (
@@ -194,7 +196,7 @@ export function ChatWorkspace({
           )}
           {offerReplay && showcase.length > 0 ? (
             <div className="mt-6">
-              <ReplayBanner runs={showcase} disabled={busy} onReplay={(r) => void replay(r.id, r.input, convId)} />
+              <ReplayBanner runs={showcase} disabled={busy || run.status === "AWAITING_APPROVAL"} onReplay={(r) => void replay(r.id, r.input, convId)} />
             </div>
           ) : null}
           {decided ? (

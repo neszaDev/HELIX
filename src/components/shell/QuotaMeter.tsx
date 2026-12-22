@@ -22,7 +22,7 @@ export function QuotaMeter({ used, limit, live }: { used: number; limit: number;
         <span
           data-testid="quota-fill"
           className={out ? "block h-full bg-prohibition" : "block h-full bg-ink"}
-          style={{ width: `${pct}%` }}
+          style={{ width: out ? "100%" : `${pct}%` }}
         />
       </span>
     </div>

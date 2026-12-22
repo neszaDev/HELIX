@@ -13,6 +13,7 @@ type RunDetail = components["schemas"]["RunDetail"];
 const LOST = "Connection lost. The run continues; checking for the result…";
 const UNREACHABLE = "Couldn't reach the server. Reload the page to see the result.";
 const QUOTA = "The free model quota is used up. Try again later.";
+const REPLAY_CUT = "The replay was interrupted. Choose it again to replay it.";
 // The API stops a run after RUN_TIMEOUT_S (120 s); polling a little past that is enough.
 const MAX_POLLS = 90;
 
@@ -148,6 +149,8 @@ export function useRun(seed: RunState, { pollMs = 2000 }: { pollMs?: number } = 
             }
           }
           if (ended) settle(s);
+          // A recorded run can't be polled (it isn't the visitor's run): say so and stop.
+          else if (s.recordedAt) setNotice(REPLAY_CUT);
           else if (s.runId && !ctrl.signal.aborted) await recover(s, ctrl.signal);
           setBusy(false);
         })();

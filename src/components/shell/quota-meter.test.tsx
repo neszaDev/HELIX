@@ -21,5 +21,6 @@ describe("QuotaMeter", () => {
   it("says used up when every model is down below the limit", () => {
     render(<QuotaMeter used={3} limit={20} live={false} />);
     expect(screen.getByText("Live quota used up")).toBeInTheDocument();
+    expect(screen.getByTestId("quota-fill")).toHaveStyle({ width: "100%" });
   });
 });

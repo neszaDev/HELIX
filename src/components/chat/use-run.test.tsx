@@ -277,4 +277,15 @@ describe("useRun", () => {
     expect(result.current.question?.text).toBe("q");
     expect(m.api).not.toHaveBeenCalled(); // a recorded run is not reloaded from the visitor's runs
   });
+
+  it("a replay that drops mid-stream stops without polling the recorded run", async () => {
+    m.apiStream.mockResolvedValue(breaking(frame("replay", { recorded_at: "2026-12-22T09:00:00+00:00" }) + RUN));
+    const { result } = renderHook(() => useRun(initialRun, { pollMs: 1 }));
+    await act(async () => {
+      await result.current.replay("r1", "q", null);
+    });
+    await waitFor(() => expect(result.current.busy).toBe(false));
+    expect(result.current.notice).toBe("The replay was interrupted. Choose it again to replay it.");
+    expect(m.api).not.toHaveBeenCalled();
+  });
 });

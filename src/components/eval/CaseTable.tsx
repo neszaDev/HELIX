@@ -23,7 +23,11 @@ const refs = (v: unknown) =>
     : "none";
 const list = (v: unknown) => (Array.isArray(v) && v.length ? v.join(", ") : "none");
 
-function keyMetric(m: Record<string, number>): string {
+function keyMetric(m: Record<string, number>, threshold: number | null): string {
+  // Retrieval and negative cases pass or fail on the top similarity score against the threshold.
+  if (typeof m.best_score === "number" && threshold !== null) {
+    return `Top score ${m.best_score.toFixed(2)} / ${threshold.toFixed(2)}`;
+  }
   const hit = METRICS.find(([k]) => typeof m[k] === "number");
   return hit ? `${hit[1]} ${m[hit[0]].toFixed(2)}` : "—";
 }
@@ -52,7 +56,7 @@ function Facts({ d }: { d: Record<string, unknown> }) {
 }
 
 /** Every case of a run; each expands to what was expected against what happened. */
-export function CaseTable({ results }: { results: CaseResult[] }) {
+export function CaseTable({ results, threshold }: { results: CaseResult[]; threshold: number | null }) {
   const [failedOnly, setFailedOnly] = useState(false);
   const shown = failedOnly ? results.filter((r) => !r.passed) : results;
   const failed = results.filter((r) => !r.passed).length;
@@ -77,7 +81,7 @@ export function CaseTable({ results }: { results: CaseResult[] }) {
                   <span aria-hidden className="text-ink-muted">›</span>
                   <span className="font-mono font-semibold">{r.case_id}</span>
                   <span className="text-ink-muted max-sm:hidden">{r.category}</span>
-                  <span className="tabular-nums max-sm:hidden">{keyMetric(r.metrics)}</span>
+                  <span className="tabular-nums max-sm:hidden">{keyMetric(r.metrics, threshold)}</span>
                   {r.passed ? <Sign kind="ready" label="Passed" /> : <Sign kind="failed" />}
                 </summary>
                 <Facts d={r.details} />

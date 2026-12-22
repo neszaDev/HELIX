@@ -27,7 +27,7 @@ export function signed(d: number): string {
 function Change({ d }: { d: number }) {
   const dir = Math.abs(d) < 0.005 ? "no change" : d > 0 ? "up" : "down";
   return (
-    <span className={cn("inline-flex gap-1.5", dir === "down" && "font-semibold text-prohibition")}>
+    <span className={cn("inline-flex gap-1.5 whitespace-nowrap", dir === "down" && "font-semibold text-prohibition")}>
       <span>{signed(d)}</span>
       <span className="text-xs">{dir}</span>
     </span>
@@ -54,7 +54,7 @@ export function EvalScoreboard({
         <thead className="border-b border-rule text-left text-xs text-ink-muted">
           <tr>
             <th scope="col" className="py-2 pr-4 font-normal">Metric</th>
-            <th scope="col" className="py-2 pr-4 font-normal">Suite</th>
+            <th scope="col" className="py-2 pr-4 font-normal max-sm:hidden">Suite</th>
             <th scope="col" className="py-2 pr-4 text-right font-normal">This run</th>
             {compare && (
               <>
@@ -68,7 +68,7 @@ export function EvalScoreboard({
           {rows.map(([key, label, suite]) => (
             <tr key={key}>
               <th scope="row" className="py-2 pr-4 text-left font-semibold">{label}</th>
-              <td className="py-2 pr-4 text-ink-muted">{suite}</td>
+              <td className="py-2 pr-4 text-ink-muted max-sm:hidden">{suite}</td>
               <td className="py-2 pr-4 text-right text-lg font-bold">{(summary[key] as number).toFixed(2)}</td>
               {compare && (
                 <>

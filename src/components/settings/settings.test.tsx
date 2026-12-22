@@ -105,10 +105,11 @@ describe("AiSettings", () => {
 
   it("shows an open circuit with the failed sign", () => {
     render(<AiSettings config={config} />);
-    const row = screen.getByText("groq/openai/gpt-oss-20b").closest("tr")!;
+    const table = within(screen.getByRole("table", { name: /Model providers/ }));
+    const row = table.getByText("groq/openai/gpt-oss-20b").closest("tr")!;
     const open = within(row).getByText("Open");
     expect(open.parentElement?.querySelector("svg")).not.toBeNull();
-    expect(within(screen.getByText("groq/openai/gpt-oss-120b").closest("tr")!).getByText("Closed")).toBeInTheDocument();
+    expect(within(table.getByText("groq/openai/gpt-oss-120b").closest("tr")!).getByText("Closed")).toBeInTheDocument();
     expect(screen.getByText("0.35")).toBeInTheDocument();
   });
 });

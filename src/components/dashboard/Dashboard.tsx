@@ -57,7 +57,10 @@ export function Dashboard({
         <MetricFigure label="Tokens out" value={count(data.tokens_out)} />
         <MetricFigure label="Failed runs" value={count(data.errors)} />
         <MetricFigure label="Documents ready" value={count(data.documents_ready)} />
-        {quota && <MetricFigure label="Runs today" value={`${quota.runs_used}/${quota.runs_limit}`} />}
+        {/* The top-bar meter carries this from md up. */}
+        {quota && (
+          <MetricFigure className="md:hidden" label="Runs today" value={`${quota.runs_used}/${quota.runs_limit}`} />
+        )}
       </section>
 
       <section className="border-t border-rule pt-4">

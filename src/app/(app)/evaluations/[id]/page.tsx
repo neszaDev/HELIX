@@ -75,7 +75,7 @@ export default async function EvaluationPage({ params }: { params: Promise<{ id:
       </section>
       <section className="grid gap-4 border-t border-rule pt-4">
         <h2 className="text-base font-bold">Cases</h2>
-        <CaseTable results={run.results} />
+        <CaseTable results={run.results} threshold={typeof run.config.threshold === "number" ? run.config.threshold : null} />
       </section>
     </div>
   );

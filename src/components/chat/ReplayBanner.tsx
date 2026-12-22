@@ -29,8 +29,8 @@ export function ReplayBanner({
               onClick={() => onReplay(r)}
               className="flex min-h-11 w-full items-center gap-3 border border-rule bg-surface px-4 py-2 text-left text-sm snap hover:border-ink disabled:cursor-not-allowed disabled:opacity-60"
             >
-              <span className="font-mono font-semibold">{r.code}</span>
-              <span>{r.input}</span>
+              <span className="shrink-0 font-mono font-semibold whitespace-nowrap">{r.code}</span>
+              <span className="min-w-0">{r.input}</span>
             </button>
           </li>
         ))}
