@@ -66,6 +66,12 @@ describe("BudgetStrip", () => {
     expect(screen.getByText("Tokens 120/12000")).toBeInTheDocument();
   });
 
+  it("a stored run shows usage without limits", () => {
+    render(<BudgetStrip usage={{ input_tokens: 100, output_tokens: 20, iterations: 2, budget: null }} />);
+    expect(screen.getByText("Steps 2 · Tokens 120")).toBeInTheDocument();
+    expect(screen.getByText("Limits are shown on live runs")).toBeInTheDocument();
+  });
+
   it("budget strip without usage shows the empty frame", () => {
     render(<BudgetStrip usage={null} />);
     expect(screen.getByText("Budget reported when the run ends")).toBeInTheDocument();

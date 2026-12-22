@@ -22,6 +22,17 @@ function Bar({ id, label, used, max }: { id: string; label: string; used: number
 /** Fixed-length iteration and token budget: it fills, never overflows. */
 export function BudgetStrip({ usage }: { usage: UsageEvt | null }) {
   const budget = usage?.budget;
+  if (usage && !budget) {
+    // A stored run keeps its usage but not the limits it ran under.
+    return (
+      <div className="grid gap-1">
+        <span className="tabular font-mono text-xs">
+          Steps {usage.iterations} · Tokens {usage.input_tokens + usage.output_tokens}
+        </span>
+        <span className="text-xs text-ink-muted">Limits are shown on live runs</span>
+      </div>
+    );
+  }
   if (!usage || !budget) {
     return (
       <div className="grid gap-1">
