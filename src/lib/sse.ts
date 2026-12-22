@@ -17,7 +17,8 @@ function toEvent(frame: string): HelixEvent | null {
 
 /** text/event-stream body → typed events. Heartbeats and frames without `event:` are skipped. */
 export async function* parseSSE(stream: ReadableStream<Uint8Array>): AsyncIterable<HelixEvent> {
-  const reader = stream.pipeThrough(new TextDecoderStream()).getReader();
+  // Cast: TS DOM types disagree on TextDecoderStream's writable buffer type.
+  const reader = stream.pipeThrough(new TextDecoderStream() as unknown as TransformStream<Uint8Array, string>).getReader();
   let buffer = "";
   try {
     for (;;) {
