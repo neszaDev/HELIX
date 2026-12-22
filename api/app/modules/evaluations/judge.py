@@ -35,7 +35,8 @@ def parse_verdict(text: str) -> Verdict | None:
             data = json.loads(match.group(0))
         except ValueError:
             continue
-        if not isinstance(data, dict) or not isinstance(data.get("score"), int | float):
+        score = data.get("score") if isinstance(data, dict) else None
+        if not isinstance(score, int | float) or isinstance(score, bool):
             return None
         try:
             return Verdict.model_validate(

@@ -38,7 +38,8 @@ async def record(
     org_id: uuid.UUID,
     user_id: uuid.UUID,
 ) -> list[AgentRun]:
-    """Run each prompt, approve a paused write, and make these runs the only showcase runs."""
+    """Run each prompt, approve a paused write; only if all three completed do they replace the
+    showcase (a failed recording keeps the previous one)."""
     auth = AuthContext(user_id, org_id, "ADMIN", False, uuid.uuid4())
     state = SimpleNamespace(settings=settings, sessionmaker=maker, llm_slots=slots)
     async with maker() as db:
@@ -72,6 +73,9 @@ async def record(
             await task
         ids.append(outcome.run_id)
     async with maker() as db:
+        runs = list(await db.scalars(select(AgentRun).where(AgentRun.id.in_(ids))))
+        if any(r.status != "COMPLETED" for r in runs):
+            return runs
         await db.execute(
             update(AgentRun).where(AgentRun.is_showcase.is_(True)).values(is_showcase=False)
         )

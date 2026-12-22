@@ -30,7 +30,11 @@ def _showcase() -> Any:
     return (
         select(AgentRun)
         .join(Organization, Organization.id == AgentRun.organization_id)
-        .where(AgentRun.is_showcase.is_(True), Organization.is_demo.is_(True))
+        .where(
+            AgentRun.is_showcase.is_(True),
+            AgentRun.status == "COMPLETED",
+            Organization.is_demo.is_(True),
+        )
     )
 
 

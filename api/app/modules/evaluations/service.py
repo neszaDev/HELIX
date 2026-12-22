@@ -4,7 +4,7 @@ import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from sqlalchemy import select, tuple_, update
+from sqlalchemy import case, select, tuple_, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from starlette.concurrency import run_in_threadpool
 
@@ -20,6 +20,8 @@ from app.modules.evaluations.schemas import EvalConfig
 
 log = logging.getLogger("helix.evaluations")
 STALE_AFTER = timedelta(minutes=10)
+# The full suite paces its model calls (46 cases at --pace-s each), so it holds the slot for longer.
+STALE_AFTER_FULL = timedelta(hours=2)
 DELTA_KEYS = (
     "recall_at_k",
     "precision_at_k",
@@ -47,12 +49,14 @@ async def _claim(
     """Claim the org's single eval slot: a RUNNING row, committed; 409 if one is running."""
     # The org row lock serialises the RUNNING check, so two clicks cannot start two runs.
     await db.execute(select(Organization.id).where(Organization.id == org_id).with_for_update())
+    full = EvaluationRun.dataset_name == "helix-full"
+    stale = case((full, STALE_AFTER_FULL), else_=STALE_AFTER)
     await db.execute(
         update(EvaluationRun)
         .where(
             EvaluationRun.organization_id == org_id,
             EvaluationRun.status == "RUNNING",
-            EvaluationRun.started_at < datetime.now(UTC) - STALE_AFTER,
+            EvaluationRun.started_at < datetime.now(UTC) - stale,
         )
         .values(status="FAILED", completed_at=datetime.now(UTC))
     )
@@ -211,6 +215,7 @@ async def run_full_eval(
         db, org_id, user_id, "helix-full", version, base | {"llm": llm, "judge": llm}
     )
     cache = await _judge_cache(db, org_id)
+    await db.commit()  # no transaction left open while the suite runs
     try:
         summary, rows = await run_in_threadpool(evaluate, retrieval, base)
         suite_summary, suite_rows = await suites.run_suites(

@@ -1,4 +1,5 @@
 import json
+import uuid
 from pathlib import Path
 
 import pytest
@@ -214,3 +215,49 @@ async def test_suite_stops_on_quota_and_keeps_scored_cases(
     assert rows.count("retrieval") >= 40 and rows.count("answer") >= 1
     waiting = select(func.count()).where(AgentRun.status == "AWAITING_APPROVAL")
     assert await db.scalar(waiting) == 0
+
+
+def test_judge_rejects_a_boolean_score() -> None:
+    assert parse_verdict('{"score": true, "rationale": "x"}') is None
+
+
+async def test_a_failed_run_is_not_judged_and_does_not_pass() -> None:
+    from app.modules.evaluations.suites import Outcome, _score_answer
+
+    class Unreachable:
+        def __getattr__(self, name: str) -> Any:
+            raise AssertionError("the judge was called for a failed run")
+
+    stopped = Outcome(
+        uuid.uuid4(), "FAILED", "iteration_limit", [], [], "I stopped.", [], "", False
+    )
+    for category in ("answer", "negative"):
+        case = {"id": "c", "category": category, "question": "q", "expected": []}
+        row = await _score_answer(Unreachable(), case, stopped, {})  # type: ignore[arg-type]
+        assert "faithfulness" not in row["metrics"]
+        assert row["details"]["judge_error"] == "run_failed"
+        assert row["passed"] is False
+
+
+async def test_a_full_suite_keeps_its_slot_past_the_retrieval_stale_window(
+    db: AsyncSession, demo: Any
+) -> None:
+    from datetime import UTC, datetime, timedelta
+
+    from app.core.errors import ApiError
+    from app.modules.evaluations.models import EvaluationRun
+    from app.modules.evaluations.service import _claim
+
+    long_run = EvaluationRun(
+        organization_id=demo.org.id,
+        dataset_name="helix-full",
+        dataset_version="1-x",
+        config={},
+        status="RUNNING",
+        started_at=datetime.now(UTC) - timedelta(minutes=30),
+    )
+    db.add(long_run)
+    await db.commit()
+    with pytest.raises(ApiError) as err:
+        await _claim(db, demo.org.id, None, "helix-core", "1-y", {})
+    assert err.value.status_code == 409

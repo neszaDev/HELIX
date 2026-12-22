@@ -248,6 +248,16 @@ async def _score_answer(
         "status": outcome.status,
         "run_id": str(outcome.run_id),
     }
+    if outcome.status != "COMPLETED":
+        # A stopped run stores a canned message: judging it would score "no claims" as 1.
+        details["judge_error"] = "run_failed"
+        return {
+            "case_id": case["id"],
+            "category": case["category"],
+            "metrics": metrics,
+            "passed": False,
+            "details": details,
+        }
     if case["category"] == "answer":
         if (case["id"], sha) in cache:
             metrics["faithfulness"], details["judge_rationale"] = cache[(case["id"], sha)]

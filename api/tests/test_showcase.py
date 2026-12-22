@@ -186,3 +186,33 @@ async def test_recorder_approves_the_write_and_marks_three_showcase_runs(
     await record(maker_for(db), app_settings, slots, demo.org.id, demo.admin.id)
     showcase = select(func.count()).where(AgentRun.is_showcase.is_(True))
     assert await db.scalar(showcase) == 3  # a new recording replaces the last one
+
+
+async def test_a_failed_showcase_run_is_never_replayed(
+    app_settings: Settings, db: AsyncSession, client: AsyncClient, fast: Any
+) -> None:
+    demo = await seed_demo(db)
+    run = await recorded(db, demo.admin)
+    run.status = "FAILED"
+    await db.commit()
+    assert (await client.get(SHOWCASE)).json()["items"] == []
+    assert (await client.get(f"{SHOWCASE}/{run.id}/stream")).status_code == 404
+
+
+async def test_a_failed_recording_keeps_the_previous_showcase(
+    db: AsyncSession, app_settings: Settings
+) -> None:
+    from tests.test_llm import RateLimitedModel
+
+    demo = await seed_demo(db)
+    await seed_business_data(db, demo.org.id)
+    await seed_demo_documents(db, demo)
+    good = [ModelSlot("fake", "fake", FakeChatModel())]
+    await record(maker_for(db), app_settings, good, demo.org.id, demo.admin.id)
+    flagged = select(AgentRun.id).where(AgentRun.is_showcase.is_(True))
+    before = set(await db.scalars(flagged))
+    bad = [ModelSlot("fake", "limited", RateLimitedModel())]
+    runs = await record(maker_for(db), app_settings, bad, demo.org.id, demo.admin.id)
+    assert {r.status for r in runs} != {"COMPLETED"}
+    db.expire_all()
+    assert set(await db.scalars(flagged)) == before
