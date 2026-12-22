@@ -343,7 +343,21 @@ $ curl -X POST :3000/api/v1/agent/runs/019f3d2f-…/approve -d '{"tool_call_id":
 - The run trace shows provider `groq/openai/gpt-oss-20b`, 2 LLM calls (704 ms and 880 ms, both OK), 1806 ms active latency, the reasoning summary "Created ticket TCK-0002 → answered", and the decision note "photos checked".
 - TCK-0002, not TCK-0001: the smoke run had already created TCK-0001 in the demo org. This visitor's `/tickets` shows only their own session's ticket, as designed.
 
-**M5 acceptance status:** ACCEPTED on 2026-12-22 by the author on local evidence. The final whole-branch review was still running at acceptance; its Critical/Important fixes land on `m5-approval` before M6 branches from it. CI not run (no remote).
+**M5 acceptance status:** ACCEPTED on 2026-12-22 by the author on local evidence. The final whole-branch review (fresh reviewer, opus) finished after acceptance with 0 Critical, 2 Important and 10 Minor findings. Both Important findings were fixed RED→GREEN in `7ec0e06`, and the suite is at 208/208 with SMOKE PASSED:
+- Checkpoints, which hold the prompt and any retrieved document text, were kept for FAILED and reaped runs. They are now deleted.
+- `approval_required` was emitted before the run was AWAITING_APPROVAL, so an immediate approve got a terminal 409. It is now emitted after the pause is stored.
+
+The 10 minors are deferred:
+- An approval older than 7 days can still be decided until the reaper runs.
+- Reaper-cancelled runs leave their tool call AWAITING_APPROVAL.
+- A run that dies between the decision and the resume looks like "still creating".
+- A timeout after the ticket commit leaves the trace saying TIMED_OUT.
+- An error-code typo in API.md.
+- `Retrieved` is not registered with the checkpoint serializer.
+- The checkpointer package is unpinned.
+- Offline `alembic --sql` breaks on 0006.
+- Demo scoping is untested on the decision and ticket endpoints.
+- `_pause` overwrites the status without a guard. CI not run (no remote).
 
 ## Definition of Done (master prompt §11)
 
