@@ -36,10 +36,12 @@ proxied=$(curl -fsS http://localhost:3000/api/v1/health) || fail "web rewrite un
 [[ "$proxied" == '{"status":"ok"}' ]] || fail "rewrite returned: $proxied"
 check "web /api rewrite reaches api"
 
-page=$(curl -fsS http://localhost:3000/) || fail "web page unreachable"
+root=$(curl -sS -o /dev/null -w '%{http_code} %{redirect_url}' http://localhost:3000/)
+[[ "$root" == "307 http://localhost:3000/login" ]] || fail "signed-out / should go to /login: $root"
+page=$(curl -fsS http://localhost:3000/login) || fail "login page unreachable"
 [[ "$page" == *"HELIX AI"* ]] || fail "page missing product name"
 [[ "$page" == *"Ready"* ]] || fail "page does not show ready status"
-check "web page renders live status"
+check "/ redirects to /login, which renders live status"
 
 ext=$(docker compose exec -T db psql -U helix -d helix -Atc \
   "select string_agg(extname, ',' order by extname) from pg_extension") || fail "psql failed"
