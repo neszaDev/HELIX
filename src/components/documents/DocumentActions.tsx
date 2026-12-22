@@ -46,7 +46,6 @@ export function DocumentActions({ id, filename, status, chunks }: Props) {
       {status === "FAILED" && (
         <Button
           variant="ghost"
-          size="sm"
           disabled={busy}
           aria-label={`Retry ${filename}`}
           onClick={() => run(`/documents/${id}/retry`, "POST")}
@@ -62,7 +61,7 @@ export function DocumentActions({ id, filename, status, chunks }: Props) {
         }}
       >
         <AlertDialogTrigger asChild>
-          <Button variant="ghost" size="sm" aria-label={`Delete ${filename}`} className="text-prohibition">
+          <Button variant="ghost" aria-label={`Delete ${filename}`} className="text-prohibition">
             Delete
           </Button>
         </AlertDialogTrigger>

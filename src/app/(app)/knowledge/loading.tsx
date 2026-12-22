@@ -1,8 +1,10 @@
+import { SlowNotice } from "@/components/SlowNotice";
 import { Skeleton } from "@/components/ui/skeleton";
 
 export default function Loading() {
   return (
     <div aria-busy="true" aria-label="Loading documents" className="grid max-w-6xl gap-6">
+      <SlowNotice />
       <Skeleton className="h-8 w-40" />
       <div className="divide-y divide-rule border-y border-rule">
         {Array.from({ length: 6 }, (_, i) => (

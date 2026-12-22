@@ -45,7 +45,7 @@ export default async function DocumentPage({
   const pages = Array.from({ length: doc.page_count ?? 0 }, (_, i) => i + 1);
   const tab = (active: boolean) =>
     cn(
-      "inline-flex h-9 items-center px-3 font-mono text-xs snap",
+      "inline-flex h-11 min-w-11 items-center justify-center px-3 font-mono text-xs snap",
       active ? "bg-ink font-bold text-surface" : "text-ink hover:bg-wash",
     );
 
@@ -59,7 +59,7 @@ export default async function DocumentPage({
           <span className="font-mono text-sm font-bold">{doc.code}</span>
           <h1 className="min-w-0 text-2xl font-bold break-words">{doc.filename}</h1>
         </div>
-        <dl className="flex flex-wrap gap-x-8 gap-y-3 text-sm">
+        <dl className="flex flex-wrap items-end gap-x-10 gap-y-4 text-sm">
           <div>
             <dt className="text-xs text-ink-muted">Status</dt>
             <dd className="font-semibold">
@@ -68,24 +68,24 @@ export default async function DocumentPage({
           </div>
           <div>
             <dt className="text-xs text-ink-muted">Pages</dt>
-            <dd className="tabular text-lg font-bold">{doc.page_count ?? "–"}</dd>
+            <dd className="tabular text-4xl leading-tight font-bold">{doc.page_count ?? "–"}</dd>
           </div>
           <div>
             <dt className="text-xs text-ink-muted">Chunks</dt>
-            <dd className="tabular text-lg font-bold">{doc.chunk_count}</dd>
+            <dd className="tabular text-4xl leading-tight font-bold">{doc.chunk_count}</dd>
           </div>
           <div>
             <dt className="text-xs text-ink-muted">Size</dt>
-            <dd className="tabular text-lg font-bold">{formatBytes(doc.size_bytes)}</dd>
+            <dd className="tabular text-4xl leading-tight font-bold">{formatBytes(doc.size_bytes)}</dd>
           </div>
           <div>
             <dt className="text-xs text-ink-muted">Added</dt>
-            <dd className="text-lg font-bold">{formatDate(doc.created_at)}</dd>
+            <dd className="leading-tight font-semibold">{formatDate(doc.created_at)}</dd>
           </div>
         </dl>
         {doc.status === "FAILED" && doc.error_message && (
-          <p role="alert" className="border-l-2 border-prohibition pl-3 text-sm">
-            {doc.error_message}
+          <p role="alert" className="text-sm">
+            <Sign kind="failed" label={doc.error_message} />
           </p>
         )}
         <a
@@ -123,7 +123,7 @@ export default async function DocumentPage({
             {page ? `No chunks on page ${page}.` : "No chunks yet. They appear once ingestion finishes."}
           </p>
         ) : (
-          <ChunkList chunks={chunks} />
+          <ChunkList code={doc.code} chunks={chunks} />
         )}
       </section>
     </div>

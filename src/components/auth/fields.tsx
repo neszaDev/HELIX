@@ -1,3 +1,4 @@
+import { Sign } from "@/components/signs/Sign";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import type { ApiError } from "@/lib/api/problem";
@@ -38,10 +39,10 @@ export function Field({
 export function FormProblem({ problem }: { problem: ApiError | null }) {
   if (!problem) return null;
   return (
-    <div role="alert" className="border-l-2 border-prohibition bg-surface px-3 py-2 text-sm">
-      <p className="font-semibold">{problem.detail}</p>
+    <div role="alert" className="grid gap-0.5 border-y border-rule py-2 text-sm">
+      <Sign kind="failed" label={problem.detail} className="font-semibold" />
       {problem.requestId && (
-        <p className="mt-0.5 text-xs text-ink-muted">
+        <p className="pl-6 text-xs text-ink-muted">
           Request ID <span className="font-mono">{problem.requestId}</span>
         </p>
       )}

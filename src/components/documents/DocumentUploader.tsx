@@ -111,8 +111,8 @@ export function DocumentUploader() {
           />
         </label>
       </div>
-      {rows.length > 0 && (
-        <ul aria-live="polite" className="divide-y divide-rule border-y border-rule text-sm">
+      {/* Always mounted so the first status change is announced. */}
+      <ul aria-live="polite" className="divide-y divide-rule border-y border-rule text-sm empty:hidden">
           {rows.map((row) => (
             <li key={row.key} className="grid gap-x-4 gap-y-0.5 py-2 sm:grid-cols-[1fr_auto]">
               <span className="truncate font-mono text-xs leading-6">{row.name}</span>
@@ -122,8 +122,7 @@ export function DocumentUploader() {
               {row.state === "failed" && <span className="text-prohibition sm:col-span-2">{row.note}</span>}
             </li>
           ))}
-        </ul>
-      )}
+      </ul>
     </section>
   );
 }
