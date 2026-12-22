@@ -99,14 +99,24 @@ def _problem(code: str, detail: str) -> dict[str, Any]:
     }
 
 
+async def _forget(settings: Settings, thread_ids: list[str]) -> None:
+    """Drop ended runs' checkpoints: they hold the prompt, history and retrieved document text."""
+    if thread_ids:
+        async with checkpointer(settings) as saver:
+            for thread_id in thread_ids:
+                await saver.adelete_thread(thread_id)
+
+
 async def _fail(deps: AgentDeps, code: str) -> None:
     async with deps.sessionmaker() as db:
-        await db.execute(
+        thread_ids = await db.scalars(
             update(AgentRun)
             .where(AgentRun.id == deps.run_id)
             .values(status="FAILED", error_code=code, completed_at=datetime.now(UTC))
+            .returning(AgentRun.thread_id)
         )
         await db.commit()
+    await _forget(deps.settings, list(thread_ids))
 
 
 async def _pause(deps: AgentDeps, state: AgentState) -> list[Event]:
@@ -122,7 +132,14 @@ async def _pause(deps: AgentDeps, state: AgentState) -> list[Event]:
         run.reasoning_summary = summarise(state["steps"], "awaiting_approval")
         run.latency_ms = (run.latency_ms or 0) + round((time.perf_counter() - deps.started) * 1000)
         await db.commit()
+    pending = state["pending"]
+    assert pending is not None
     return [
+        Event(
+            "approval_required",
+            {k: pending[k] for k in ("tool_call_id", "step", "arguments", "summary")}
+            | {"tool": pending["name"]},
+        ),
         Event("usage", usage(state, deps.settings)),
         Event(
             "done",
@@ -223,22 +240,26 @@ async def reap_stale_runs(db: AsyncSession, settings: Settings) -> int:
     died: FAILED. Approvals left waiting over 7 days: CANCELLED."""
     # The DB clock, like started_at's server default: host and DB clocks can drift apart.
     cutoff = func.now() - timedelta(seconds=settings.run_timeout_s + 60)
-    dead = await db.execute(
+    dead = await db.scalars(
         update(AgentRun)
         .where(
             AgentRun.status == "RUNNING",
             func.coalesce(AgentRun.resumed_at, AgentRun.started_at) < cutoff,
         )
         .values(status="FAILED", error_code="interrupted", completed_at=datetime.now(UTC))
+        .returning(AgentRun.thread_id)
     )
-    # shortcut: the cancelled run's checkpoint rows stay; prune them if the table grows.
-    expired = await db.execute(
+    dead_ids = list(dead)
+    expired = await db.scalars(
         update(AgentRun)
         .where(
             AgentRun.status == "AWAITING_APPROVAL",
             AgentRun.started_at < func.now() - timedelta(days=7),
         )
         .values(status="CANCELLED", completed_at=datetime.now(UTC))
+        .returning(AgentRun.thread_id)
     )
+    ended = dead_ids + list(expired)
     await db.commit()
-    return int(dead.rowcount) + int(expired.rowcount)  # type: ignore[attr-defined]
+    await _forget(settings, ended)
+    return len(ended)

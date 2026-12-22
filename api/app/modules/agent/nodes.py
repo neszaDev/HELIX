@@ -130,22 +130,16 @@ def _ticket_summary(args: dict[str, Any]) -> str:
     return f'{args["priority"]} {args["category"]} ticket "{args["title"]}"{order}'
 
 
-async def _ask_approval(db: Any, row: ToolCall, args: dict[str, Any], raw: dict[str, Any]) -> None:
-    """Store the proposal; nothing is written until a person approves it."""
+async def _ask_approval(db: Any, row: ToolCall, args: dict[str, Any]) -> str:
+    """Store the proposal; nothing is written until a person approves it.
+
+    approval_required is emitted by the service once the run is AWAITING_APPROVAL, so a client
+    that approves the moment it sees the event is never refused."""
     row.status, row.requires_approval = "AWAITING_APPROVAL", True
     row.idempotency_key = idempotency_key(row.agent_run_id, args)
     db.add(row)
     await db.commit()
-    emit(
-        "approval_required",
-        {
-            "tool_call_id": str(row.id),
-            "step": row.step,
-            "tool": row.tool_name,
-            "arguments": raw,
-            "summary": _ticket_summary(args),
-        },
-    )
+    return _ticket_summary(args)
 
 
 async def _run_tool(
@@ -187,8 +181,8 @@ async def _run_tool(
             if tool.cls == "write":
                 error = await tool.preflight(ctx, args) if tool.preflight else None
                 if error is None:
-                    await _ask_approval(db, row, args.model_dump(), raw)
-                    return "AWAITING_APPROVAL", {}, None, [], row.id
+                    summary = await _ask_approval(db, row, args.model_dump())
+                    return "AWAITING_APPROVAL", {"summary": summary}, None, [], row.id
                 status = "FAILED"
             else:
                 status, result, retrieved, error = await _invoke(deps, tool, ctx, args)
@@ -263,6 +257,7 @@ async def tools(state: AgentState, runtime: Ctx) -> dict[str, Any]:
                 "name": name,
                 "arguments": raw,
                 "step": step,
+                "summary": payload["summary"],
             }
             steps.append({"tool": name, "status": status, "arguments": raw, "result": None})
             continue

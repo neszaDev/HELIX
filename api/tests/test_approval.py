@@ -264,3 +264,71 @@ async def test_reaper_cancels_week_old_approvals(
     await db.refresh(old)
     await db.refresh(fresh)
     assert (old.status, fresh.status) == ("CANCELLED", "AWAITING_APPROVAL")
+
+
+async def test_failed_run_deletes_its_checkpoint(
+    db: AsyncSession, maker: async_sessionmaker[AsyncSession], org_a: User, app_settings: Settings
+) -> None:
+    from tests.test_agent import Hangs
+
+    s = app_settings.model_copy(update={"run_timeout_s": 1})
+    _, agent_run = await run(db, maker, org_a, s, Hangs(), "anything")
+    assert agent_run.status == "FAILED"
+    assert await checkpoints(db, agent_run) == 0  # it held the prompt and any document text
+
+
+async def test_reaper_deletes_checkpoints_of_reaped_runs(
+    db: AsyncSession, maker: async_sessionmaker[AsyncSession], org_a: User, app_settings: Settings
+) -> None:
+    _, waiting = await propose(db, maker, org_a, app_settings)
+    _, dead = await run(
+        db,
+        maker,
+        org_a,
+        app_settings,
+        FakeChatModel(script=[call("create_support_ticket", TICKET)]),
+        "x",
+    )
+    await db.execute(
+        text("update agent_runs set started_at = now() - interval '8 days' where id = :id"),
+        {"id": waiting.id},
+    )
+    await db.execute(
+        text(
+            "update agent_runs set status = 'RUNNING', started_at = now() - interval '1 hour' "
+            "where id = :id"
+        ),
+        {"id": dead.id},
+    )
+    await db.commit()
+    assert await checkpoints(db, waiting) > 0 and await checkpoints(db, dead) > 0
+    assert await reap_stale_runs(db, app_settings) == 2
+    assert await checkpoints(db, waiting) == 0 and await checkpoints(db, dead) == 0
+
+
+async def test_approval_required_only_once_run_is_awaiting(
+    db: AsyncSession, maker: async_sessionmaker[AsyncSession], org_a: User, app_settings: Settings
+) -> None:
+    """A client may approve the moment it sees approval_required: the run must already accept it."""
+    from app.modules.agent.service import run_agent
+
+    await seed_business_data(db, org_a.organization_id)
+    auth = AuthContext(org_a.id, org_a.organization_id, "EMPLOYEE", False, uuid.uuid4())
+    conv = Conversation(organization_id=org_a.organization_id, user_id=org_a.id, title="t")
+    db.add(conv)
+    await db.commit()
+    agent_run = await create_run(db, auth, conv.id, "ticket")
+    chat = FakeChatModel(script=[call("create_support_ticket", TICKET)])
+    guarded = GuardedModel(
+        [ModelSlot("fake", "fake", chat)], maker, org_a.organization_id, agent_run.id, app_settings
+    )
+    deps = AgentDeps(auth, maker, app_settings, agent_run.id, guarded, time.perf_counter())
+    seen = None
+    async for event in run_agent(deps, conv.id, [], "ticket"):
+        if event.name == "approval_required":
+            async with maker() as check:
+                seen = await check.scalar(
+                    select(AgentRun.status).where(AgentRun.id == agent_run.id)
+                )
+            assert event.data["summary"].startswith("HIGH DAMAGED ticket")
+    assert seen == "AWAITING_APPROVAL"
