@@ -215,15 +215,44 @@ Plan: `docs/superpowers/plans/2026-12-21-m0-bootstrap.md` (executed inline, TDD 
   - A new check has the demo employee ask a policy question through `:3000`. The SSE runs `run … done` COMPLETED with a validated citation and arrives uncompressed: it was gzip-buffered by the Next.js proxy before the review fix, verified with `curl --compressed`.
 - The seed adds 100 business rows. A restart adds none.
 
-**Real-model run: not yet done.**
-- Ollama `qwen3:4b` in Docker on this Mac is CPU-only (no Metal):
-  - 40–120 s per call.
-  - It narrated its reasoning as plain text.
-  - It never called a tool: "Check ORD-1042" was answered without `get_order_status`.
-  - One call hit the 1024-token output cap.
-- That output is not evidence of anything working, so no transcript is recorded.
-- Early attempts were also stalled by the host's idle sleep pausing Docker.
-- The DoD's real-model SSE transcript is pending the author's choice: a free Groq key, native Ollama with Metal, or closing M4 without it.
+**Real-model run (2026-12-22): Groq free tier, `openai/gpt-oss-20b`, through `:3000`, demo employee.**
+- Config came from a scratch Compose override (`LLM_PROVIDER=groq`, `LLM_MODEL=openai/gpt-oss-20b`, `LLM_FALLBACK_MODELS=openai/gpt-oss-120b`). The key is in the git-ignored `env/.env`.
+- Token events below are joined into one line. Everything else is verbatim, IDs shortened.
+
+Q1 "What is the return window for opened tiles?" (RUN-0002, 1432 ms, 2 LLM calls, both OK)
+```
+run          {"code": "RUN-0002", "status": "RUNNING"}
+status       {"phase": "thinking"}
+status       {"phase": "retrieving"}
+step         {"step": 1, "tool": "search_knowledge", "arguments": {"query": "return window for opened tiles"}, "status": "PENDING"}
+step_result  {"step": 1, "status": "SUCCEEDED", "result_preview": "4 sources", "latency_ms": 62}
+status       {"phase": "generating"}
+token ×40    Opened floor or wall tiles can be returned within **30 days** of delivery, provided at least 80 % of the tiles are present and undamaged. [DOC-01 p.1]
+citation     {"code": "DOC-01 p.1", "page": 1, "filename": "01-returns-and-refunds.pdf", "score": 0.635}
+usage        {"input_tokens": 2139, "output_tokens": 181, "iterations": 2, "budget": {"max_tokens": 12000, "max_iterations": 6}}
+done         {"status": "COMPLETED"}
+```
+- Checked against the source chunk: "Opened boxes of floor and wall tiles can be returned within 30 days if at least 80 percent of the tiles in the box are present and undamaged."
+- The answer leaves out the 15 percent restocking fee in the next sentence of the same chunk. It is incomplete, not wrong.
+- Reasoning summary: "Searched knowledge (4 sources) → answered".
+
+Q2 "Check ORD-1042" (RUN-0003, 1511 ms, 2 LLM calls, both OK)
+```
+run          {"code": "RUN-0003", "status": "RUNNING"}
+status       {"phase": "thinking"}
+status       {"phase": "calling_tool"}
+step         {"step": 1, "tool": "get_order_status", "arguments": {"order_number": "ORD-1042"}, "status": "PENDING"}
+step_result  {"step": 1, "status": "SUCCEEDED", "result_preview": "ORD-1042: PARTIALLY_DELIVERED", "latency_ms": 7}
+status       {"phase": "generating"}
+token ×116   ORD-1042 is **PARTIALLY_DELIVERED**. Adhesive (ADH-101): 10 of 10 delivered. Grout (ADH-106): 2 of 4 delivered. Tile (TIL-101): 8 of 17 delivered. Outstanding lines: 2. Promised delivery date: 2026-12-13. Customer: Cedar & Stone Ltd, delivery site: 45 Station Road, Westerly. [get_order_status]
+usage        {"input_tokens": 1218, "output_tokens": 483, "iterations": 2, "budget": {"max_tokens": 12000, "max_iterations": 6}}
+done         {"status": "COMPLETED"}
+```
+- Checked against the `orders` and `order_lines` rows: status, customer, site, promised date and all three lines match.
+- The model wrote a pseudo-citation `[get_order_status]`. Citation validation correctly kept it out of the stored citations (`[]`), but the text stays in the stored message (minor, deferred).
+- Reasoning summary: "Looked up ORD-1042 → answered".
+
+Earlier attempt, not used as evidence: Ollama `qwen3:4b` in Docker on this Mac runs CPU-only. It took 40–120 s per call and never called a tool.
 
 **Final review:** a fresh reviewer (opus) returned 0 Critical, 5 Important and 10 Minor findings. All 5 Important findings were fixed, each RED→GREEN:
 - A tool timeout inside a DB query broke the run.
@@ -242,9 +271,10 @@ Plan: `docs/superpowers/plans/2026-12-21-m0-bootstrap.md` (executed inline, TDD 
 - Order and product fields reach the model unfenced (matters at M5).
 - 10 history messages can exceed the budget in long chats.
 - The ORD/SKU patterns reject lowercase.
+- A real model may write tool names as pseudo-citations (`[get_order_status]`); they are kept out of the citations but stay in the answer text.
 - A missing `GROQ_API_KEY` fails on the first chat, not at startup.
 
-**M4 acceptance status:** awaiting the author's decision on the real-model transcript, then acceptance. CI not run (no remote).
+**M4 acceptance status:** complete on local evidence, including the real-model run; awaiting the author's acceptance. CI not run (no remote).
 
 ## Definition of Done (master prompt §11)
 
@@ -260,7 +290,7 @@ Plan: `docs/superpowers/plans/2026-12-21-m0-bootstrap.md` (executed inline, TDD 
 - [x] Ingestion pipeline works (M2: tests + clean Compose seed + live uploads)
 - [x] Vector retrieval works (M3: org/READY-filtered pgvector retrieval tests, eval pinned to the DB path; HNSW plan not exercised at test sizes)
 - [ ] RAG chat works with real citations
-- [ ] Agent executes authorized tools (M4: allowlist, validation, org scoping and timeouts verified with the deterministic model; real-model run pending)
+- [x] Agent executes authorized tools (M4: allowlist, validation, org scoping and timeouts in tests; real Groq `openai/gpt-oss-20b` run called `search_knowledge` and `get_order_status` correctly)
 - [ ] Human approval works
 - [x] Agent traces are persisted (M4: agent_runs, tool_calls, llm_calls, messages; tests + Compose smoke)
 - [ ] Evaluation dataset runs successfully (M3: retrieval suite runs via API, CLI and Compose smoke; answer and tool evals come with the LLM/agent)
