@@ -139,7 +139,7 @@ HELIX AI is set like the paperwork and signage of a building-materials yard: a c
 
 Density is operational. Tables run 40px-class rows, headings are bold and close to their content, and colour is held back so the few signal colours mean something. Depth comes only from tone (ground, surface, wash) and 1px rules; nothing floats, nothing glows. State changes snap in two hard steps over 90ms instead of easing, and the running sign blinks rather than fades. Users who ask for reduced motion get instant changes and no blink.
 
-The light theme is the only theme. The shipped surfaces are sign-in, register, the Knowledge list, the document detail, Chat with its live permit, approval gate and replay banner, the Agent runs list and the run permit page, the Dashboard, Evaluations with the scoreboard and run detail, Settings, the quota meter in the top bar, and the rail expanding to 220px. A not-found page is planned in `docs/DESIGN_BRIEF.md` but not built; this file records it as planned, never as shipped.
+The light theme is the only theme. The shipped surfaces are sign-in, register, the Knowledge list, the document detail, Chat with its live permit, approval gate and replay banner, the Agent runs list and the run permit page, the Dashboard, Evaluations with the scoreboard and run detail, Settings, the quota meter in the top bar, the rail expanding to 220px, and the not-found page. No surface is planned and unbuilt.
 
 **Key Characteristics:**
 - Cool galvanised ground with white form surfaces and 1px hairlines; no shadows anywhere.
@@ -213,9 +213,11 @@ Sign-in and register use a two-column grid from 768px (product statement left, a
 
 Spacing follows a 4px step (`--spacing: 4px`, pinned in px because the root is 15px); the reused steps are 1, 2, 3, 4, 6, 8, 10 and 12. Sections stack with 24 to 32px gaps; ruled lists use 8 to 12px vertical row padding. Headings sit close to what they label.
 
-Measured in the browser: the rail and top bar are 56px, controls and rail items are 44 × 44px, and the touch-target floor holds.
+Measured in the browser: the rail and top bar are 56px, controls and rail items are 44 × 44px, and the touch-target floor holds. axe reports zero WCAG 2.1 A/AA violations on every route at 1440 and 390 (`tests/e2e/a11y.spec.ts`).
 
-`/chat` fills the viewport under the top bar: the conversation column (thread, then the composer pinned to the bottom) and, from 1200px, a 380px white permit panel on the right behind a hairline. Below 1200px a "View permit · n work items" row opens the permit as a bottom sheet (70dvh from 768px, full screen below), and the sheet opens itself when a write starts waiting for approval. `/agent-runs/[id]` is the permit as a form: the mono run code as the H1, then numbered sections 1 Request, 2 Work items, 3 Sign-off, 4 Result, 5 Usage, capped at `max-w-4xl`. The rail expands to 220px with labels and remembers the choice.
+Every authenticated page opens with a "Skip to content" link to `main#main`: visually hidden until focused, then fixed top-left as an ink block with white 14px semibold text.
+
+`/chat` fills the viewport under the top bar: the conversation column (thread, then the composer pinned to the bottom) and, from 1200px, a 380px white permit panel on the right behind a hairline. Below 1200px a "View permit · n work items" row opens the permit as a bottom sheet (70dvh from 768px, full screen below), and the sheet opens itself when a write starts waiting for approval. `/agent-runs/[id]` is the permit as a form: the mono run code as the H1, then numbered sections 1 Request, 2 Work items, 3 Sign-off, 4 Result, 5 Usage, capped at `max-w-4xl`. Its model-calls table stacks into wrapped rows below 768px, the same pattern as the runs table: the mono call code on its own line, then the counts in muted tabular figures. The rail expands to 220px with labels and remembers the choice.
 
 ## Elevation & Depth
 
@@ -238,7 +240,7 @@ Every radius token resolves to 2px, so corners read square at a glance while avo
 ### Signs (signature component)
 The ISO 7010 sign set, always shape plus a written label, never colour alone.
 - **Ready / Read:** filled safe-green square.
-- **Needs approval:** safety-yellow triangle with an ink stroke (defined, not yet shown on a shipped screen).
+- **Needs approval:** safety-yellow triangle with an ink stroke. Shown on the waiting work item, the permit header, the gate heading, the runs table and the thread's "Waiting for sign-off · RUN-xxxx" line.
 - **Approved:** filled mandatory-blue circle.
 - **Failed / Rejected:** prohibition-red circle with a diagonal slash.
 - **Running / Processing / Queued:** hollow muted-ink square that blinks in two hard steps (1.2s, `steps(1)`), static under reduced motion.
@@ -250,7 +252,7 @@ The ISO 7010 sign set, always shape plus a written label, never colour alone.
 - **Destructive:** prohibition red fill, white text; used only inside a confirm dialog.
 - **Outline:** white fill with a hairline border; hover fills wash. Used for the demo sign-in pair.
 - **Ghost:** no fill; hover fills wash. Row actions (Retry, Delete in red text) and the user-menu trigger.
-- **Hover / Focus:** colour changes snap over 90ms in two steps; focus is a 2px mandatory outline offset 2px. Disabled is 50% opacity.
+- **Hover / Focus:** colour changes that keep foreground and background in place snap over 90ms in two steps; focus is a 2px mandatory outline offset 2px. Disabled is 50% opacity.
 
 ### Inputs / Fields
 - **Style:** white fill, 1px edge border, 2px corners, 2.75rem tall, 0.75rem side padding; label above in 14px medium.
@@ -258,7 +260,7 @@ The ISO 7010 sign set, always shape plus a written label, never colour alone.
 - **Error / Hint:** a 13px semibold prohibition-red line beneath, linked by `aria-describedby`; hints are 13px muted. Form-level failures render as a ruled block with the failed sign and a mono request ID.
 
 ### Navigation
-- **Rail:** 2.75rem square icon items with tooltips to the right; inactive icons muted ink, hover fills wash; the active item fills wash with a 2px mandatory bar on its left edge. Unbuilt routes stay visible at half-opacity muted ink, disabled, with a "Not built yet" tooltip. An ink HX monogram block tops the rail. A toggle at the foot expands it to 220px with labels. Agent runs carries a small safety-yellow count of pending approvals, with a screen-reader status.
+- **Rail:** 2.75rem square icon items with tooltips to the right; inactive icons muted ink, hover fills wash; the active item fills wash with a 2px mandatory bar on its left edge. An ink HX monogram block tops the rail. A toggle at the foot expands it to 220px with labels. Agent runs carries a small safety-yellow count of pending approvals, with a screen-reader status.
 - **Mobile tab bar:** icon over a 12px label; the active tab gets a 2px mandatory top border and semibold label.
 - **Page filter tabs:** mono `All`, `p.1`, `p.2` tabs at least 2.75rem square; the current one inverts to an ink fill with white bold text.
 
@@ -269,7 +271,7 @@ The ISO 7010 sign set, always shape plus a written label, never colour alone.
 
 ### DEMO plate and avatar
 - **DEMO plate:** mono 12px bold, slight tracking, 1px ink border, no fill. Marks the shared demo workspace in the top bar.
-- **Avatar:** 2rem square ink-framed box with two mono bold initials.
+- **Avatar:** 2rem square ink-framed box with two mono bold initials. The account button's accessible name starts with the visible initials: "<initials>, Account: <name>".
 
 ### Dialogs, menus, tooltips
 - **Confirm dialog:** white panel, hairline border, 24px padding, ink scrim at 40%. Cancel reads as what you keep ("Keep it"); the destructive action names the object ("Delete document").
@@ -280,17 +282,19 @@ The ISO 7010 sign set, always shape plus a written label, never colour alone.
 - **Loading:** skeleton blocks shaped like the final layout, wash-filled and blinking in steps; after 1.5s a Running sign says "Waking the database…".
 - **Empty:** one plain sentence with the next action, inside a ruled band.
 - **Error:** in place, near the cause: a failed sign with the problem detail, a mono reference ID, and a primary "Try again". A 401 adds a "Sign in" link.
+- **Not found:** a ruled band on the ground, centred at `max-w-xl`: "Page not found" at title size, one muted sentence, and a mandatory underlined "Back to Chat" link. No shell, no illustration.
+- **Disclosure:** `<details>` rows open with a lucide ChevronRight in muted ink that rotates 90° when open; the native marker is hidden. Used by the evaluation case list and the work-item inspector.
 
 ### Chat
-- **Thread:** a `role=log` list capped at 72ch. The question is a log entry, not a bubble: a hairline above, semibold text, left-aligned. The answer is plain body text with mono citation codes inline, then an "Open permit" link to the run that wrote it. While a run works, a running sign names the phase ("Searching the knowledge base…").
-- **Citation code:** mono 12px in a 1px mandatory frame; hover inverts to a mandatory fill. It opens the citation viewer, a right sheet up to 480px that marks the cited passage with mandatory rules above and below on a wash fill, links to its anchor in Knowledge, and returns focus to the code on close.
+- **Thread:** a `role=log` container around an ordered list, capped at 72ch. The question is a log entry, not a bubble: a hairline above, semibold text, left-aligned. The answer is plain body text with mono citation codes inline, then an "Open permit" link to the run that wrote it. While a run works, a running sign names the phase ("Searching the knowledge base…"). While a write waits at the gate, the thread shows the Needs approval sign with "Waiting for sign-off · RUN-xxxx".
+- **Citation code:** mono 12px in a 1px mandatory frame; hover inverts to a mandatory fill with white text in one step, never the two-step snap, so no frame shows mismatched ink and fill. It opens the citation viewer, a right sheet up to 480px that marks the cited passage with mandatory rules above and below on a wash fill, links to its anchor in Knowledge, and returns focus to the code on close.
 - **Composer:** a labelled textarea with a square send button; Enter sends, Shift+Enter breaks a line. A counter appears from 3600 of 4000 characters. While disabled it says why ("Waiting for the agent", "Decide the pending approval first").
 - **Notices:** ruled lines with a sign: connection lost (running), failures (failed), "Already decided: Approved" after a decision made elsewhere.
 
 ### Permit
 - **Panel:** header "Permit" plus the mono run code and the run's sign, then numbered sections: 1 Budget, 2 Work items, 3 Sign-off (only while a gate is open).
 - **Budget strip:** two fixed-length bars, Iterations and Tokens. The used figure is 24px semibold tabular, the limit small and muted after a slash; the fill turns prohibition red at the cap and never overflows. A stored run shows "Iterations n · Tokens n" and says limits are shown on live runs.
-- **Work item:** mono "RUN-0034 #1", the tool name in mono semibold, its sign (Read, Needs approval, Approved, Failed), the result preview, the latency in tabular figures, and a closed "Arguments / Result" inspector with mono JSON.
+- **Work item:** mono "RUN-0034 #1", the tool name in mono semibold, its sign (Read, Needs approval, Approved, Failed), the result preview, the latency in tabular figures, and a closed "Arguments / Result" inspector (chevron disclosure, 12px muted summary) with mono JSON.
 - **Approval gate:** a 2px ink frame between two yellow-black barrier bands. The heading "Approval needed · step n" takes focus. The ticket fields read as a labelled list (Title, Description, Category, Priority, Order in mono), enums in sentence case; JSON stays in the inspector. An optional note (500 characters), then "Approve ticket" (primary) and "Reject ticket" (outline).
 - **Runs table:** code, status, request, tools, tokens, latency, started; status tabs (All, Running, Needs approval, Completed, Failed, Rejected) and, for admins, Everyone / Mine.
 
@@ -300,7 +304,7 @@ The ISO 7010 sign set, always shape plus a written label, never colour alone.
 - **Range tabs:** 24h / 7d / 30d as links in a 1px rule frame; the current one is an ink fill with surface text.
 - **Evaluation scoreboard:** a table, one row per measured metric (retrieval, then answer, then agent): this run in 18px bold tabular, the baseline, and the change as "+0.05 up" or "−0.02 down" (down in prohibition red). Without a baseline it says "No baseline yet" and drops both columns.
 - **Delta chart:** a dumbbell per metric on one shared 0–1 axis: hollow ring for the baseline, solid ink dot for this run, an ink bar between them that turns prohibition red when the run is worse. Decorative; the scoreboard is its table.
-- **Case list:** a ruled list of `<details>` rows (case id in mono, category, key metric, Passed/Failed sign) that open to expected against retrieved or cited sources, the tools chosen, the answer and the judge's rationale; a "Failed only" toggle (aria-pressed).
+- **Case list:** a ruled list of chevron `<details>` rows (case id in mono, category, key metric, Passed/Failed sign) that open to expected against retrieved or cited sources, the tools chosen, the answer and the judge's rationale; a "Failed only" toggle (aria-pressed).
 - **Forbidden:** a ruled alert with a 20px Rejected sign "Admins only.", one muted sentence, and a "Back to Chat" link.
 
 ### Settings and quota
@@ -308,9 +312,6 @@ The ISO 7010 sign set, always shape plus a written label, never colour alone.
 - **Quota meter:** top bar, from 768px: "Runs today n/limit" in 12px tabular with a 64px fixed-length bar, ink fill; at the cap, or when every model is down, the Failed sign "Live quota used up" and a prohibition fill.
 - **Replay banner:** in the chat under the thread when the live quota is spent: the Failed sign with "The free model quota is used up for today. Replay a recorded run to see how the agent works.", then each recorded run as a full-width ruled button (mono code, then the question).
 - **Recorded run plate:** a 1px ink frame around "RECORDED RUN" in 11px mono bold caps. It sits in the permit header and above the replayed question in the thread, everywhere replayed content shows.
-
-### Planned components (not built)
-A not-found page. Build it from the tokens and rules above.
 
 ## Do's and Don'ts
 
@@ -320,9 +321,8 @@ A not-found page. Build it from the tokens and rules above.
 - **Do** set reference codes, page markers and request IDs in Overpass Mono, and make codes link to what they name.
 - **Do** separate content with 1px rules and the ground / surface / wash tone steps.
 - **Do** keep every control at least 44px in both dimensions.
-- **Do** snap state changes with the 90ms `steps(2, end)` transition and remove it under `prefers-reduced-motion`.
+- **Do** snap state changes with the 90ms `steps(2, end)` transition and remove it under `prefers-reduced-motion`; swap foreground and background in one step when a control inverts.
 - **Do** set important counts large, bold and tabular with a small muted label above.
-- **Do** show unbuilt routes as visibly disabled and say "Not built yet", rather than hiding them or linking to a blank page.
 
 ### Don't:
 - **Don't** use drop shadows, glows, gradients, or blur on any surface.
