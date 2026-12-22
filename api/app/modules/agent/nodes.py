@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING, Any
 from langchain_core.messages import AIMessage, BaseMessage, ToolMessage
 from langgraph.config import get_stream_writer
 from langgraph.runtime import Runtime
+from langgraph.types import interrupt
 from pydantic import ValidationError
 from sqlalchemy import update
 
@@ -21,6 +22,7 @@ from app.modules.agent.summary import summarise
 from app.modules.conversations.models import Conversation, Message
 from app.modules.rag.citations import validate_citations
 from app.modules.tools.base import Tool, ToolContext
+from app.modules.tools.create_support_ticket import idempotency_key
 from app.modules.tools.registry import REGISTRY
 
 if TYPE_CHECKING:  # avoids an import cycle with service
@@ -94,12 +96,56 @@ def _preview(tool: str, status: str, result: dict[str, Any], error: str | None) 
         return f"{n} source{'s' if n != 1 else ''}" if n else "no match (insufficient context)"
     if tool == "get_order_status":
         return f"{result['order_number']}: {result.get('status', result.get('error'))}"
+    if tool == "create_support_ticket":
+        return (
+            f"{result['ticket']['code']} {'already exists' if result['duplicate'] else 'created'}"
+        )
     return f"{len(result['products'])} product(s)"
 
 
 def _validation_error(exc: ValidationError) -> str:
     parts = [f"{'.'.join(map(str, e['loc'])) or 'arguments'}: {e['msg']}" for e in exc.errors()]
     return "invalid arguments: " + "; ".join(parts)
+
+
+async def _invoke(
+    deps: "AgentDeps", tool: Tool, ctx: ToolContext, args: Any
+) -> tuple[str, dict[str, Any], list[Any], str | None]:
+    """Run one validated call under TOOL_TIMEOUT_S: (status, result, retrieved, error)."""
+    try:
+        async with asyncio.timeout(deps.settings.tool_timeout_s):
+            outcome = await tool.run(ctx, args)
+        return "SUCCEEDED", outcome.result, outcome.retrieved, None
+    except TimeoutError:
+        await ctx.db.rollback()  # a query cancelled mid-flight leaves the session unusable
+        return "TIMED_OUT", {}, [], f"timed out after {deps.settings.tool_timeout_s}s"
+    except Exception as exc:
+        log.warning("tool failed tool=%s error=%s", tool.name, type(exc).__name__)
+        await ctx.db.rollback()
+        return "FAILED", {}, [], "the tool failed; try again later"
+
+
+def _ticket_summary(args: dict[str, Any]) -> str:
+    order = f" for {args['order_number']}" if args.get("order_number") else ""
+    return f'{args["priority"]} {args["category"]} ticket "{args["title"]}"{order}'
+
+
+async def _ask_approval(db: Any, row: ToolCall, args: dict[str, Any], raw: dict[str, Any]) -> None:
+    """Store the proposal; nothing is written until a person approves it."""
+    row.status, row.requires_approval = "AWAITING_APPROVAL", True
+    row.idempotency_key = idempotency_key(row.agent_run_id, args)
+    db.add(row)
+    await db.commit()
+    emit(
+        "approval_required",
+        {
+            "tool_call_id": str(row.id),
+            "step": row.step,
+            "tool": row.tool_name,
+            "arguments": raw,
+            "summary": _ticket_summary(args),
+        },
+    )
 
 
 async def _run_tool(
@@ -138,17 +184,14 @@ async def _run_tool(
             status, error = "FAILED", _validation_error(exc)
         else:
             ctx = ToolContext(deps.auth, db, deps.settings, deps.run_id, step)
-            try:
-                async with asyncio.timeout(deps.settings.tool_timeout_s):
-                    outcome = await tool.run(ctx, args)
-                status, result, retrieved = "SUCCEEDED", outcome.result, outcome.retrieved
-            except TimeoutError:
-                await db.rollback()  # a query cancelled mid-flight leaves the session unusable
-                status, error = "TIMED_OUT", f"timed out after {deps.settings.tool_timeout_s}s"
-            except Exception as exc:
-                log.warning("tool failed tool=%s error=%s", name, type(exc).__name__)
-                await db.rollback()
-                status, error = "FAILED", "the tool failed; try again later"
+            if tool.cls == "write":
+                error = await tool.preflight(ctx, args) if tool.preflight else None
+                if error is None:
+                    await _ask_approval(db, row, args.model_dump(), raw)
+                    return "AWAITING_APPROVAL", {}, None, [], row.id
+                status = "FAILED"
+            else:
+                status, result, retrieved, error = await _invoke(deps, tool, ctx, args)
         row.status, row.error_message = status, error
         # Sources only: the chunk text stays in document_chunks, not duplicated in the trace.
         row.result = {k: v for k, v in result.items() if k != "context"} if result else None
@@ -176,6 +219,7 @@ async def tools(state: AgentState, runtime: Ctx) -> dict[str, Any]:
     replies: list[ToolMessage] = []
     steps = list(state["steps"])
     retrieved = list(state["retrieved"])
+    pending: dict[str, Any] | None = None
     for call in last.tool_calls:
         step, name, raw = len(steps) + 1, call["name"], call["args"]
         call_id = call.get("id") or f"call_{step}"
@@ -206,21 +250,105 @@ async def tools(state: AgentState, runtime: Ctx) -> dict[str, Any]:
             payload: dict[str, Any] = {"error": "unknown_tool", "allowed": sorted(REGISTRY)}
             replies.append(ToolMessage(json.dumps(payload), tool_call_id=call_id, name=name))
             continue
+        if REGISTRY[name].cls == "write" and pending is not None:
+            refused = {"error": "refused", "detail": "one write per turn; propose one ticket"}
+            replies.append(ToolMessage(json.dumps(refused), tool_call_id=call_id, name=name))
+            continue
         emit("status", {"phase": "retrieving" if name == "search_knowledge" else "calling_tool"})
-        status, payload, _, found, _ = await _run_tool(deps, name, raw, step)
+        status, payload, _, found, row_id = await _run_tool(deps, name, raw, step)
+        if status == "AWAITING_APPROVAL":  # its ToolMessage is added after the decision
+            pending = {
+                "tool_call_id": str(row_id),
+                "call_id": call_id,
+                "name": name,
+                "arguments": raw,
+                "step": step,
+            }
+            steps.append({"tool": name, "status": status, "arguments": raw, "result": None})
+            continue
         retrieved += found
         steps.append({"tool": name, "status": status, "arguments": raw, "result": payload})
         replies.append(
             ToolMessage(json.dumps(payload, default=str), tool_call_id=call_id, name=name)
         )
-    return {"messages": replies, "steps": steps, "retrieved": retrieved}
+    return {"messages": replies, "steps": steps, "retrieved": retrieved, "pending": pending}
+
+
+def after_tools(state: AgentState) -> str:
+    return "approval" if state["pending"] else "agent"
+
+
+async def approval(state: AgentState, runtime: Ctx) -> dict[str, Any]:
+    """Pause for a person. interrupt() comes first, so a resume re-runs nothing before it."""
+    pending = state["pending"]
+    assert pending is not None
+    decision = interrupt({"tool_call_id": pending["tool_call_id"]})
+    deps, tool = runtime.context, REGISTRY[pending["name"]]
+    result: dict[str, Any] = {}
+    error: str | None
+    async with deps.sessionmaker() as db:
+        row = await db.get(ToolCall, uuid.UUID(pending["tool_call_id"]))
+        assert row is not None
+        started = time.perf_counter()
+        if decision == "reject":
+            status, error = "REJECTED", "rejected by user"
+        elif row.status != "APPROVED":  # only the decision endpoint records an approval
+            status, error = "FAILED", "not approved"
+            row.status, row.error_message = status, error
+        else:
+            ctx = ToolContext(deps.auth, db, deps.settings, deps.run_id, pending["step"])
+            args = tool.args_model.model_validate(pending["arguments"])
+            status, result, _, error = await _invoke(deps, tool, ctx, args)
+            row.status, row.error_message, row.result = status, error, result or None
+            row.latency_ms = round((time.perf_counter() - started) * 1000)
+        db.add(row)
+        await db.commit()
+        latency = row.latency_ms or 0
+    emit(
+        "step_result",
+        {
+            "tool_call_id": pending["tool_call_id"],
+            "step": pending["step"],
+            "status": status,
+            "result_preview": _preview(tool.name, status, result, error),
+            "latency_ms": latency,
+        },
+    )
+    payload = result if status == "SUCCEEDED" else {"error": status.lower(), "detail": error}
+    steps = list(state["steps"])
+    steps[pending["step"] - 1] = {**steps[pending["step"] - 1], "status": status, "result": payload}
+    reply = ToolMessage(
+        json.dumps(payload, default=str), tool_call_id=pending["call_id"], name=tool.name
+    )
+    return {
+        "messages": [reply],
+        "steps": steps,
+        "pending": None,
+        "stop": "rejected" if decision == "reject" else None,
+    }
+
+
+def after_approval(state: AgentState) -> str:
+    return "finalize" if state["stop"] else "agent"
+
+
+def usage(state: AgentState, s: Any) -> dict[str, Any]:
+    return {
+        "input_tokens": state["input_tokens"],
+        "output_tokens": state["output_tokens"],
+        "iterations": state["iterations"],
+        "budget": {
+            "max_tokens": s.agent_max_tokens_per_run,
+            "max_iterations": s.agent_max_iterations,
+        },
+    }
 
 
 async def finalize(state: AgentState, runtime: Ctx) -> dict[str, Any]:
     deps, stop = runtime.context, state["stop"]
     citations: list[dict[str, Any]] = []
     if stop:
-        content, status = STOPPED[stop], "FAILED"
+        content, status = STOPPED[stop], "REJECTED" if stop == "rejected" else "FAILED"
     else:
         answer, found, _ = validate_citations(_text(state["messages"][-1]), state["retrieved"])
         content, status = answer.strip(), "COMPLETED"
@@ -250,12 +378,13 @@ async def finalize(state: AgentState, runtime: Ctx) -> dict[str, Any]:
             agent_run_id=run.id,
         )
         db.add(message)
-        run.status, run.error_code = status, stop
+        run.status, run.error_code = status, stop if status == "FAILED" else None
         run.iterations = state["iterations"]
         run.input_tokens, run.output_tokens = state["input_tokens"], state["output_tokens"]
         run.provider, run.model = provider or None, model or None
         run.reasoning_summary = summarise(state["steps"], stop)
-        run.latency_ms = round((time.perf_counter() - deps.started) * 1000)
+        # Active time: a run paused for approval adds each segment.
+        run.latency_ms = (run.latency_ms or 0) + round((time.perf_counter() - deps.started) * 1000)
         run.completed_at = datetime.now(UTC)
         await db.execute(
             update(Conversation)
@@ -263,18 +392,6 @@ async def finalize(state: AgentState, runtime: Ctx) -> dict[str, Any]:
             .values(updated_at=datetime.now(UTC))
         )
         await db.commit()
-    s = deps.settings
-    emit(
-        "usage",
-        {
-            "input_tokens": state["input_tokens"],
-            "output_tokens": state["output_tokens"],
-            "iterations": state["iterations"],
-            "budget": {
-                "max_tokens": s.agent_max_tokens_per_run,
-                "max_iterations": s.agent_max_iterations,
-            },
-        },
-    )
+    emit("usage", usage(state, deps.settings))
     emit("done", {"run_id": str(deps.run_id), "status": status, "message_id": str(message.id)})
     return {}

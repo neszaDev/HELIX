@@ -12,4 +12,6 @@ class AgentState(TypedDict):
     retrieved: list[Any]  # rag.retrieve.Retrieved, collected for citation validation
     steps: list[dict[str, Any]]  # {tool, status, arguments, result} per tool call, in order
     model: str  # "provider/model" of the last call
-    stop: str | None  # iteration_limit | token_budget | quota_exceeded
+    stop: str | None  # iteration_limit | token_budget | quota_exceeded | rejected
+    # The write call waiting for a person: {tool_call_id, call_id, name, arguments, step}
+    pending: dict[str, Any] | None

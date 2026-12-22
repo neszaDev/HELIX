@@ -1,14 +1,17 @@
 import asyncio
 import logging
+import time
 import uuid
 from collections.abc import AsyncIterator
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
-from functools import cache
-from typing import Any
+from typing import Any, Literal
 
 from langchain_core.messages import BaseMessage, HumanMessage, SystemMessage
+from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
+from langgraph.types import Command
 from sqlalchemy import func, update
+from sqlalchemy.engine import make_url
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core.config import Settings
@@ -16,8 +19,10 @@ from app.core.deps import AuthContext
 from app.infrastructure.llm.guarded import GuardedModel
 from app.modules.agent.events import Event
 from app.modules.agent.models import AgentRun
+from app.modules.agent.nodes import usage
 from app.modules.agent.prompts import SYSTEM
 from app.modules.agent.state import AgentState
+from app.modules.agent.summary import summarise
 from app.modules.auth.models import Organization
 
 log = logging.getLogger("helix.agent")
@@ -66,11 +71,8 @@ async def create_run(
     return run
 
 
-@cache
-def _graph() -> Any:
-    from app.modules.agent.graph import build_graph
-
-    return build_graph()
+def _dsn(settings: Settings) -> str:
+    return make_url(settings.database_url).set(drivername="postgresql").render_as_string(False)
 
 
 def _problem(code: str, detail: str) -> dict[str, Any]:
@@ -93,35 +95,55 @@ async def _fail(deps: AgentDeps, code: str) -> None:
         await db.commit()
 
 
-async def run_agent(
-    deps: AgentDeps, conversation_id: uuid.UUID, history: list[BaseMessage], text: str
-) -> AsyncIterator[Event]:
-    """Run the graph for one user message; yields the SSE events in order.
+async def _pause(deps: AgentDeps, state: AgentState) -> list[Event]:
+    """The graph stopped at the approval interrupt: store the run so far as AWAITING_APPROVAL."""
+    provider, _, model = state["model"].partition("/")
+    async with deps.sessionmaker() as db:
+        run = await db.get(AgentRun, deps.run_id)
+        assert run is not None
+        run.status = "AWAITING_APPROVAL"
+        run.iterations = state["iterations"]
+        run.input_tokens, run.output_tokens = state["input_tokens"], state["output_tokens"]
+        run.provider, run.model = provider or None, model or None
+        run.reasoning_summary = summarise(state["steps"], "awaiting_approval")
+        run.latency_ms = (run.latency_ms or 0) + round((time.perf_counter() - deps.started) * 1000)
+        await db.commit()
+    return [
+        Event("usage", usage(state, deps.settings)),
+        Event(
+            "done",
+            {"run_id": str(deps.run_id), "status": "AWAITING_APPROVAL", "message_id": None},
+        ),
+    ]
 
-    Every exit marks the run: a timeout, an error or a cancellation (shutdown) ends it FAILED,
-    so no run is left RUNNING.
-    """
-    try:
-        async with deps.sessionmaker() as db:
-            run = await db.get(AgentRun, deps.run_id)
-            org = await db.get(Organization, deps.auth.org_id)
-            assert run is not None and org is not None
-        yield Event(
-            "run", {"run_id": str(run.id), "code": run_code(run.run_number), "status": "RUNNING"}
-        )
-        state: AgentState = {
-            "messages": [SystemMessage(SYSTEM.format(org=org.name)), *history, HumanMessage(text)],
-            "iterations": 0,
-            "input_tokens": 0,
-            "output_tokens": 0,
-            "retrieved": [],
-            "steps": [],
-            "model": "",
-            "stop": None,
-        }
+
+async def _segment(deps: AgentDeps, thread_id: str, graph_input: Any) -> AsyncIterator[Event]:
+    """Stream the graph until it ends or pauses; the checkpoint lives in Postgres meanwhile."""
+    from app.modules.agent.graph import build_graph
+
+    config: Any = {"configurable": {"thread_id": thread_id}}
+    async with AsyncPostgresSaver.from_conn_string(_dsn(deps.settings)) as saver:
+        graph = build_graph(saver)
         async with asyncio.timeout(deps.settings.run_timeout_s):
-            async for chunk in _graph().astream(state, context=deps, stream_mode="custom"):
+            async for chunk in graph.astream(
+                graph_input, config, context=deps, stream_mode="custom"
+            ):
                 yield Event(chunk["event"], chunk["data"])
+        snapshot = await graph.aget_state(config)
+        if snapshot.next:
+            values: AgentState = snapshot.values  # type: ignore[assignment]
+            for event in await _pause(deps, values):
+                yield event
+        else:
+            await saver.adelete_thread(thread_id)  # finished: the checkpoint is no longer needed
+
+
+async def _guarded(deps: AgentDeps, events: AsyncIterator[Event]) -> AsyncIterator[Event]:
+    """Every exit marks the run: a timeout, an error or a cancellation (shutdown) ends it FAILED,
+    so no run is left RUNNING."""
+    try:
+        async for event in events:
+            yield event
     except TimeoutError:
         await _fail(deps, "run_timeout")
         yield Event("error", _problem("run_timeout", "The run took too long and was stopped."))
@@ -134,14 +156,75 @@ async def run_agent(
         yield Event("error", _problem("internal_error", "The run failed. Try again."))
 
 
+async def _run_event(deps: AgentDeps) -> tuple[AgentRun, Event]:
+    async with deps.sessionmaker() as db:
+        run = await db.get(AgentRun, deps.run_id)
+        assert run is not None
+    code = run_code(run.run_number)
+    return run, Event("run", {"run_id": str(run.id), "code": code, "status": "RUNNING"})
+
+
+async def _start(deps: AgentDeps, history: list[BaseMessage], text: str) -> AsyncIterator[Event]:
+    run, first = await _run_event(deps)
+    yield first
+    async with deps.sessionmaker() as db:
+        org = await db.get(Organization, deps.auth.org_id)
+        assert org is not None
+    state: AgentState = {
+        "messages": [SystemMessage(SYSTEM.format(org=org.name)), *history, HumanMessage(text)],
+        "iterations": 0,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "retrieved": [],
+        "steps": [],
+        "model": "",
+        "stop": None,
+        "pending": None,
+    }
+    async for event in _segment(deps, run.thread_id, state):
+        yield event
+
+
+async def _resume(deps: AgentDeps, decision: str) -> AsyncIterator[Event]:
+    run, first = await _run_event(deps)
+    yield first
+    async for event in _segment(deps, run.thread_id, Command(resume=decision)):
+        yield event
+
+
+def run_agent(
+    deps: AgentDeps, conversation_id: uuid.UUID, history: list[BaseMessage], text: str
+) -> AsyncIterator[Event]:
+    """Run the graph for one user message; yields the SSE events in order."""
+    return _guarded(deps, _start(deps, history, text))
+
+
+def resume_agent(deps: AgentDeps, decision: Literal["approve", "reject"]) -> AsyncIterator[Event]:
+    """Continue a run paused for approval, after the decision was recorded on its tool call."""
+    return _guarded(deps, _resume(deps, decision))
+
+
 async def reap_stale_runs(db: AsyncSession, settings: Settings) -> int:
-    """RUNNING past RUN_TIMEOUT_S (+60 s margin) means its process died: mark it FAILED."""
+    """RUNNING past RUN_TIMEOUT_S (+60 s margin) since it started or resumed means its process
+    died: FAILED. Approvals left waiting over 7 days: CANCELLED."""
     # The DB clock, like started_at's server default: host and DB clocks can drift apart.
     cutoff = func.now() - timedelta(seconds=settings.run_timeout_s + 60)
-    result = await db.execute(
+    dead = await db.execute(
         update(AgentRun)
-        .where(AgentRun.status == "RUNNING", AgentRun.started_at < cutoff)
+        .where(
+            AgentRun.status == "RUNNING",
+            func.coalesce(AgentRun.resumed_at, AgentRun.started_at) < cutoff,
+        )
         .values(status="FAILED", error_code="interrupted", completed_at=datetime.now(UTC))
     )
+    # shortcut: the cancelled run's checkpoint rows stay; prune them if the table grows.
+    expired = await db.execute(
+        update(AgentRun)
+        .where(
+            AgentRun.status == "AWAITING_APPROVAL",
+            AgentRun.started_at < func.now() - timedelta(days=7),
+        )
+        .values(status="CANCELLED", completed_at=datetime.now(UTC))
+    )
     await db.commit()
-    return int(result.rowcount)  # type: ignore[attr-defined]
+    return int(dead.rowcount) + int(expired.rowcount)  # type: ignore[attr-defined]

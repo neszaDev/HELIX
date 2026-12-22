@@ -26,9 +26,14 @@ async def call(name: str, c: ToolContext, **args: object) -> dict[str, object]:
     return (await tool.run(c, tool.args_model(**args))).result
 
 
-async def test_registry_is_the_read_allowlist() -> None:
-    assert sorted(REGISTRY) == ["get_order_status", "lookup_product", "search_knowledge"]
-    assert {t.cls for t in REGISTRY.values()} == {"read"}
+async def test_registry_is_the_allowlist_with_one_write_tool() -> None:
+    assert {name: t.cls for name, t in REGISTRY.items()} == {
+        "search_knowledge": "read",
+        "lookup_product": "read",
+        "get_order_status": "read",
+        "create_support_ticket": "write",
+    }
+    assert REGISTRY["create_support_ticket"].preflight is not None
 
 
 async def test_business_seed_is_idempotent(db: AsyncSession, org_a: User) -> None:

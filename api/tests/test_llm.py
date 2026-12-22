@@ -188,3 +188,17 @@ def test_factory_groq_requires_key_and_never_builds_paid_provider(app_settings: 
     for paid in ("openai", "anthropic", ""):
         with pytest.raises(ValueError):
             build_slots(app_settings.model_copy(update={"llm_provider": paid}))
+
+
+async def test_fake_rule_proposes_ticket() -> None:
+    model = FakeChatModel()
+    reply = await model.ainvoke([HumanMessage("Raise an urgent ticket: ORD-1042 arrived damaged")])
+    [proposal] = reply.tool_calls
+    assert proposal["name"] == "create_support_ticket"
+    assert proposal["args"] == {
+        "title": "Customer issue on ORD-1042",
+        "description": "Raise an urgent ticket: ORD-1042 arrived damaged",
+        "category": "DAMAGED",
+        "priority": "URGENT",
+        "order_number": "ORD-1042",
+    }

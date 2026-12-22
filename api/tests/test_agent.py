@@ -154,7 +154,7 @@ async def test_token_budget_stops_run(
 ) -> None:
     loop = FakeChatModel(script=[call("lookup_product", {"query": "tile"})])
     s = app_settings.model_copy(
-        update={"agent_max_tokens_per_run": 1300, "llm_max_output_tokens": 50}
+        update={"agent_max_tokens_per_run": 1500, "llm_max_output_tokens": 50}
     )
     _, agent_run = await run(db, maker, org_a, s, loop, "find tiles")
     assert (agent_run.status, agent_run.error_code) == ("FAILED", "token_budget")

@@ -1,8 +1,9 @@
 """Deterministic offline chat model for tests, CI and `LLM_PROVIDER=fake`.
 
 Scripted mode replays the given messages in order. Rule mode (no script) imitates a careful
-support agent: order numbers go to get_order_status, everything else to search_knowledge, and
-the answer cites the first source or says the knowledge base has no answer.
+support agent: "ticket" proposes create_support_ticket, order numbers go to get_order_status,
+everything else to search_knowledge, and the answer cites the first source or says the
+knowledge base has no answer.
 """
 
 import json
@@ -24,6 +25,30 @@ from langchain_core.runnables import Runnable
 from pydantic import PrivateAttr
 
 ORDER = re.compile(r"\bORD-\d{4}\b", re.IGNORECASE)
+TICKET = re.compile(r"\bticket\b", re.IGNORECASE)
+CATEGORIES = (
+    ("damag", "DAMAGED"),
+    ("broken", "DAMAGED"),
+    ("late", "DELAYED"),
+    ("delay", "DELAYED"),
+    ("wrong", "WRONG_ITEM"),
+    ("return", "RETURN"),
+    ("refund", "RETURN"),
+    ("invoice", "BILLING"),
+    ("bill", "BILLING"),
+)
+
+
+def _ticket_args(question: str, order: str | None) -> dict[str, Any]:
+    lowered = question.lower()
+    category = next((c for word, c in CATEGORIES if word in lowered), "OTHER")
+    return {
+        "title": f"Customer issue{' on ' + order if order else ''}",
+        "description": question[:2000],
+        "category": category,
+        "priority": "URGENT" if "urgent" in lowered else "MEDIUM",
+        "order_number": order,
+    }
 
 
 def _words(text: str) -> int:
@@ -35,6 +60,8 @@ def _answer_from_tool(content: str) -> str:
         data = json.loads(content)
     except ValueError:
         return "I could not read the tool result, so I can't answer that reliably."
+    if "ticket" in data:
+        return f"Created ticket {data['ticket']['code']}: {data['ticket']['title']}."
     if "order_number" in data and "status" in data:
         lines = ", ".join(
             f"{ln['name']}: {ln['delivered']} of {ln['ordered']} delivered" for ln in data["lines"]
@@ -93,12 +120,14 @@ class FakeChatModel(BaseChatModel):
         results = [m for m in messages[last_human:] if isinstance(m, ToolMessage)]
         if results:
             return AIMessage(_answer_from_tool(str(results[-1].content)))
-        order = ORDER.search(question)
-        name, args = (
-            ("get_order_status", {"order_number": order.group(0).upper()})
-            if order
-            else ("search_knowledge", {"query": question[:500]})
-        )
+        found = ORDER.search(question)
+        order = found.group(0).upper() if found else None
+        if TICKET.search(question):
+            name, args = "create_support_ticket", _ticket_args(question, order)
+        elif order:
+            name, args = "get_order_status", {"order_number": order}
+        else:
+            name, args = "search_knowledge", {"query": question[:500]}
         call_id = f"call_{self._calls}"
         return AIMessage("", tool_calls=[{"name": name, "args": args, "id": call_id}])
 
