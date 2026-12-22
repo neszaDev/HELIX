@@ -10,7 +10,14 @@ import { CitedText } from "./citations";
 export type Message = components["schemas"]["MessageOut"];
 export type Note = { kind: "no-source" } | { kind: "failed"; runId: string };
 export type Notes = Record<string, Note>;
-export type Live = { question: string | null; answer: string; phase: string | null; recorded?: boolean };
+export type Live = {
+  question: string | null;
+  answer: string;
+  phase: string | null;
+  recorded?: boolean;
+  /** A finished replay's citations: its answer is never reloaded, so codes render from these. */
+  citations?: Citation[];
+};
 
 export const PHASE: Record<string, string> = {
   thinking: "Thinking…",
@@ -88,7 +95,11 @@ export function ChatThread({
       {live?.question ? <Question text={live.question} /> : null}
       {live && (live.answer || live.phase) ? (
         <li className="max-w-[72ch]" aria-busy={live.phase ? true : undefined}>
-          {live.answer ? <p className="whitespace-pre-wrap">{live.answer}</p> : null}
+          {live.answer && live.citations?.length && !live.phase ? (
+            <CitedText text={live.answer} citations={live.citations} onOpen={onOpen} />
+          ) : live.answer ? (
+            <p className="whitespace-pre-wrap">{live.answer}</p>
+          ) : null}
           {live.phase ? (
             <p className="mt-2 text-sm text-ink-muted">
               <Sign kind="running" label={PHASE[live.phase] ?? "Working…"} />

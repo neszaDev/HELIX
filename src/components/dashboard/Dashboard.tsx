@@ -1,5 +1,6 @@
 import Link from "next/link";
 
+import { present } from "@/components/eval/EvalScoreboard";
 import { Sign } from "@/components/signs/Sign";
 
 import { MetricFigure } from "./MetricFigure";
@@ -23,12 +24,6 @@ export type Overview = {
 export type Approval = { tool_call_id: string; run_id: string; run_code: string; tool: string; created_at: string };
 export type Quota = { runs_used: number; runs_limit: number; live: boolean };
 
-const EVAL_FIGURES: [string, string][] = [
-  ["faithfulness", "Faithfulness"],
-  ["citation_correctness", "Citation correctness"],
-  ["tool_selection_accuracy", "Tool selection"],
-  ["recall_at_k", "Recall@k"],
-];
 
 const seconds = (ms: number | null) => (ms === null ? null : (ms / 1000).toFixed(1));
 const count = (n: number) => n.toLocaleString("en-GB");
@@ -105,10 +100,11 @@ export function Dashboard({
             </Link>
           </div>
           <div className="grid grid-cols-2 gap-6 sm:grid-cols-4">
-            {EVAL_FIGURES.map(([key, label]) => {
-              const v = latest.summary[key];
-              return <MetricFigure key={key} label={label} value={typeof v === "number" ? v.toFixed(2) : null} />;
-            })}
+            {present(latest.summary)
+              .slice(0, 4)
+              .map(([key, label]) => (
+                <MetricFigure key={key} label={label} value={(latest.summary[key] as number).toFixed(2)} />
+              ))}
           </div>
         </section>
       )}

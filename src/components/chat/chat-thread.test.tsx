@@ -26,6 +26,20 @@ const msg = (over: Partial<Message>): Message => ({
 });
 
 describe("ChatThread", () => {
+  it("a finished replay renders its citation codes as buttons", () => {
+    const citation = { code: "DOC-01 p.1", chunk_id: "c1", document_id: "d1", page: 1, filename: "f.txt", score: 0.8 };
+    render(
+      <ChatThread
+        messages={[]}
+        notes={{}}
+        live={{ question: "q", answer: "Within 30 days [DOC-01 p.1]", phase: null, recorded: true, citations: [citation] }}
+        onOpen={() => {}}
+      />,
+    );
+    expect(screen.getByText("Recorded run")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /DOC-01 p\.1/ })).toBeInTheDocument();
+  });
+
   it("links each answer to the permit of the run that wrote it", () => {
     render(<ChatThread messages={[msg({ id: "u", role: "user", content: "Q" }), msg({})]} notes={{}} live={null} onOpen={() => {}} />);
     const links = screen.getAllByRole("link", { name: "Open permit" });

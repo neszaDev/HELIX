@@ -106,6 +106,7 @@ export function ChatWorkspace({
         answer: run.answer && !stored("assistant") ? run.answer : "",
         phase: busy ? (run.phase ?? "thinking") : null,
         recorded: !!run.recordedAt && !!question,
+        citations: run.recordedAt ? run.citations : undefined,
       }
     : null;
 

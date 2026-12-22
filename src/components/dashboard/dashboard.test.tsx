@@ -73,6 +73,14 @@ describe("Dashboard", () => {
     expect(screen.getByRole("link", { name: "All evaluations" })).toHaveAttribute("href", "/evaluations");
   });
 
+  it("the latest eval shows only the metrics its suite measured", () => {
+    const retrieval = { ...overview, latest_eval: { ...overview.latest_eval!, summary: { recall_at_k: 1, mrr: 0.93 } } };
+    render(<Dashboard data={retrieval} approvals={[]} quota={null} admin />);
+    expect(screen.getByText("Recall@k")).toBeInTheDocument();
+    expect(screen.getByText("MRR")).toBeInTheDocument();
+    expect(screen.queryByText("Faithfulness")).toBeNull();
+  });
+
   it("has no latest-eval block for an employee", () => {
     render(<Dashboard data={overview} approvals={[]} quota={null} admin={false} />);
     expect(screen.queryByRole("heading", { name: "Latest evaluation" })).toBeNull();

@@ -24,7 +24,7 @@ function announcement(items: Item[]): string {
 /** Marks replayed content everywhere it shows: this is a stored run, not a live one. */
 export function RecordedPlate() {
   return (
-    <span className="border border-ink px-1.5 py-0.5 font-mono text-2xs font-bold tracking-wide uppercase">
+    <span className="border border-ink px-1.5 py-0.5 font-mono text-2xs font-bold tracking-wide whitespace-nowrap uppercase">
       Recorded run
     </span>
   );
@@ -43,9 +43,9 @@ export function Permit({
   return (
     <div className={cn("grid content-start gap-4", variant === "panel" && "p-4")}>
       {variant === "panel" ? (
-        <header className="flex items-baseline justify-between gap-3">
+        <header className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
           <h2 className="flex items-baseline gap-3 text-lg font-semibold">
-            Permit {run.code ? <span className="font-mono text-sm font-normal">{run.code}</span> : null}
+            Permit {run.code ? <span className="font-mono text-sm font-normal whitespace-nowrap">{run.code}</span> : null}
           </h2>
           {run.recordedAt ? <RecordedPlate /> : null}
           {run.status !== "IDLE" ? <RunSign status={run.status} className="text-sm" /> : null}
