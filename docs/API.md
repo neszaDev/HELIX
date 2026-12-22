@@ -123,10 +123,12 @@ Notes (M4): `token` events stream the model's raw text. Citations are validated 
 |---|---|---|
 | GET | `/agent/runs` | `?status=&mine=true&cursor=` → `[{id, code, status, input, tool_count, input_tokens, output_tokens, latency_ms, started_at, requires_approval}]`. Employees see their own; admins see the org |
 | GET | `/agent/runs/{id}` | The run plus its full trace: `tool_calls[]` (args, result, status, timings, approval fields), `llm_calls[]` (provider, model, tokens, latency), `reasoning_summary`, `messages[]` |
-| POST | `/agent/runs/{id}/approve` | `{tool_call_id, note?}`. Allowed for the run's requester or an admin. Resumes the graph → **SSE** (same events). 409 `already_decided` on a repeat, which returns the existing ticket in `detail` |
-| POST | `/agent/runs/{id}/reject` | `{tool_call_id, note?}` → resumes with a rejection; the run ends REJECTED → SSE |
-| POST | `/agent/runs/{id}/cancel` | Only when AWAITING_APPROVAL → 200 |
-| GET | `/approvals` | `?status=pending` → pending approvals visible to the caller (dashboard and badge) |
+| POST | `/agent/runs/{id}/approve` | `{tool_call_id, note? ≤ 500}` (unknown keys → 422). Allowed for the run's requester or an admin in its org; anyone else gets 404. Records the decision under row locks, then resumes the graph → **SSE** (first `run`, then the same events). 409 `already_decided` on a repeat or a concurrent second click, with `{"decision": <tool call status>, "ticket": <ticket or null>}` (`ticket` is null after a rejection, or while the first approval is still creating it) |
+| POST | `/agent/runs/{id}/reject` | `{tool_call_id, note?}` → resumes with a rejection; no LLM call; the run ends REJECTED with the message "Ticket not created: the request was rejected." → SSE |
+| POST | `/agent/runs/{id}/cancel` | Only when AWAITING_APPROVAL → 200 `{id, status:"CANCELLED"}`; the pending call becomes REJECTED (note "cancelled"). Otherwise 409 `not_awaiting_approval` |
+| GET | `/approvals` | `?status=pending` (the only value) → `{items:[{tool_call_id, run_id, run_code, tool, arguments, created_at}]}`: pending approvals in runs visible to the caller, newest first, at most 100 |
+
+Notes (M5): a `create_support_ticket` call is validated and preflighted (a named order must exist in the org) and stored AWAITING_APPROVAL with `idempotency_key = sha256(run_id:args)`. The stream then emits `step` (PENDING), `approval_required{…, summary:'HIGH DAMAGED ticket "…" for ORD-1042'}`, `usage` and `done{status:"AWAITING_APPROVAL", message_id:null}`. The paused graph is checkpointed in Postgres, so any process can resume it. After approval the ticket is inserted `ON CONFLICT (organization_id, idempotency_key) DO NOTHING`, and `step_result` reports `TCK-0001 created`. The graph executes the write only if the stored row says APPROVED. A model that asks for two writes in one turn gets "one write per turn" for the second. Approvals left waiting over 7 days become CANCELLED.
 
 Deviation from HelixAI.md: `POST /agent/run` is folded into the messages endpoint, and `/agent/runs/{id}/trace` into the run detail (ADR-0006).
 
@@ -144,7 +146,7 @@ When the live quota is exhausted, `POST /conversations/{id}/messages` returns 42
 | GET | `/tickets` | `?status=&cursor=` → `[{id, code, title, category, priority, status, order_number, created_at, agent_run_id}]` |
 | GET | `/tickets/{id}` | Full ticket |
 
-Tickets are created **only** by an approved `create_support_ticket` tool call. There is no direct POST.
+Tickets are created **only** by an approved `create_support_ticket` tool call. There is no direct POST. Items: `{id, code:"TCK-0001", title, description, category, priority, status, order_number, agent_run_id, created_at}`; `{items, next_cursor}`, newest first. Org members read the org's tickets; demo visitors see only tickets from their own session's runs. A foreign-org ID → 404.
 
 ### Evaluations — admin
 | Method | Path | Notes |

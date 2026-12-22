@@ -92,6 +92,31 @@ if grep -qi '^content-encoding' "$hdrs"; then fail "SSE was compressed by the pr
 rm -f "$hdrs"
 check "agent chat streams run..done COMPLETED with a citation through :3000, uncompressed"
 
+# Approval gate: a ticket request pauses; approval creates the ticket once; a repeat gets 409.
+gate=$(curl -fsS -N -b "$chat_jar" -H "X-CSRF-Token: $csrf" -H 'Content-Type: application/json' \
+  -d '{"content":"Raise a ticket: ORD-1042 arrived with damaged tiles"}' \
+  "http://localhost:3000/api/v1/conversations/$conv_id/messages") || fail "ticket request failed"
+read -r run_id call_id paused < <(python3 -c '
+import json, sys
+events = [b for b in sys.stdin.read().strip().split("\n\n") if b and not b.startswith(":")]
+parsed = [dict(l.split(": ", 1) for l in b.splitlines()) for b in events]
+data = {p["event"]: json.loads(p["data"]) for p in parsed}
+print(data["run"]["run_id"], data["approval_required"]["tool_call_id"], data["done"]["status"])
+' <<<"$gate")
+[[ "$paused" == "AWAITING_APPROVAL" ]] || fail "ticket request did not pause: $paused"
+decision=$(printf '{"tool_call_id":"%s"}' "$call_id")
+approved=$(curl -fsS -N -b "$chat_jar" -H "X-CSRF-Token: $csrf" -H 'Content-Type: application/json' \
+  -d "$decision" "http://localhost:3000/api/v1/agent/runs/$run_id/approve") || fail "approve failed"
+grep -q '"status": "COMPLETED"' <<<"$approved" || fail "approved run did not complete: $approved"
+tickets=$(curl -fsS -b "$chat_jar" http://localhost:3000/api/v1/tickets \
+  | python3 -c 'import json,sys; print(len(json.load(sys.stdin)["items"]))')
+[[ "$tickets" == 1 ]] || fail "expected 1 ticket, got $tickets"
+code=$(curl -sS -o /dev/null -w '%{http_code}' -b "$chat_jar" -H "X-CSRF-Token: $csrf" \
+  -H 'Content-Type: application/json' -d "$decision" \
+  "http://localhost:3000/api/v1/agent/runs/$run_id/approve")
+[[ "$code" == 409 ]] || fail "repeat approve returned $code"
+check "approval gate: ask → AWAITING_APPROVAL → approve → TCK created once, repeat 409"
+
 # Demo admin runs the retrieval eval (proves evals/ and the model ship in the image).
 admin_jar=$(mktemp)
 trap 'rm -f "$probe" "$jar" "$admin_jar"' EXIT

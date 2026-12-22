@@ -38,6 +38,7 @@ Every tenant-owned table carries `organization_id`. The column is repeated on ch
 | is_demo | BOOLEAN | NOT NULL DEFAULT false |
 | last_doc_number | INTEGER | NOT NULL DEFAULT 0 (last `DOC-nn` handed out; never decreases, so codes are not reused after deletes) |
 | last_run_number | INTEGER | NOT NULL DEFAULT 0 (last `RUN-nnnn` handed out; `UPDATE … RETURNING` serialises concurrent runs) |
+| last_ticket_number | INTEGER | NOT NULL DEFAULT 0 (last `TCK-nnnn`, same pattern; migration 0006) |
 | created_at | TIMESTAMPTZ | NOT NULL DEFAULT now() |
 
 ### users
@@ -150,6 +151,7 @@ Unique: `(document_id, chunk_index)`.
 | latency_ms | INTEGER | |
 | error_code / error_message | VARCHAR(50) / TEXT | |
 | thread_id | VARCHAR(100) | NOT NULL, LangGraph checkpoint thread |
+| resumed_at | TIMESTAMPTZ | NULL; set when an approval decision resumes the run. The stale-run reaper measures RUN_TIMEOUT_S from `coalesce(resumed_at, started_at)` (migration 0006) |
 | is_showcase | BOOLEAN | NOT NULL DEFAULT false; a recorded real run that can be replayed when the quota runs out (ADR-0009) |
 | started_at / completed_at | TIMESTAMPTZ | |
 
@@ -253,7 +255,7 @@ Incremented with `INSERT … ON CONFLICT DO UPDATE SET count = count + 1 RETURNI
 | id UUID PK, evaluation_run_id FK CASCADE, case_id VARCHAR(60), category VARCHAR(30) ('retrieval','answer','agent','negative'), metrics JSONB (name → score 0..1), passed BOOLEAN, details JSONB (retrieved ids, expected ids, answer, tool chosen, judge rationale), latency_ms INTEGER | UNIQUE(evaluation_run_id, case_id) |
 
 ### LangGraph checkpoint tables
-Created by `langgraph-checkpoint-postgres` (`PostgresSaver.setup()`), run from an Alembic migration so that all DDL goes through one path. Rows are keyed by `thread_id = agent_runs.thread_id`. They are pruned when a run reaches a terminal status (§6).
+Created by `langgraph-checkpoint-postgres` (`PostgresSaver.setup()`), run from Alembic migration `0006_approvals` on its own autocommit connection, so all DDL goes through one path. `migrations/env.py` excludes the `checkpoint*` tables from autogenerate. Rows are keyed by `thread_id = agent_runs.thread_id`. They are pruned when a run reaches a terminal status (§6).
 
 ## 3. Indexes
 
