@@ -1,0 +1,65 @@
+import { cn } from "@/lib/utils";
+
+import { BudgetStrip } from "./BudgetStrip";
+import { RunSign } from "./RunSign";
+import type { RunState, WorkItem as Item } from "./run-state";
+import { WorkItem } from "./WorkItem";
+
+const OUTCOME: Record<string, string> = {
+  SUCCEEDED: "succeeded",
+  APPROVED: "succeeded",
+  FAILED: "failed",
+  TIMED_OUT: "timed out",
+  REJECTED: "was rejected",
+  AWAITING_APPROVAL: "is waiting for approval",
+};
+
+function announcement(items: Item[]): string {
+  const settled = items.filter((i) => OUTCOME[i.status]).at(-1);
+  return settled ? `Step ${settled.step}: ${settled.tool} ${OUTCOME[settled.status]}` : "";
+}
+
+/** The live trace as a permit form: header, budget, numbered work items, then the gate slot. */
+export function Permit({
+  run,
+  variant,
+  children,
+}: {
+  run: RunState;
+  variant: "panel" | "page";
+  children?: React.ReactNode;
+}) {
+  return (
+    <div className={cn("grid content-start gap-4", variant === "panel" && "p-4")}>
+      {variant === "panel" ? (
+        <header className="flex items-baseline justify-between gap-3">
+          <h2 className="flex items-baseline gap-3 text-lg font-semibold">
+            Permit {run.code ? <span className="font-mono text-sm font-normal">{run.code}</span> : null}
+          </h2>
+          {run.status !== "IDLE" ? <RunSign status={run.status} className="text-sm" /> : null}
+        </header>
+      ) : null}
+      <BudgetStrip usage={run.usage} />
+      <section className="grid gap-1">
+        <h3 className="text-sm font-semibold">
+          Work items
+        </h3>
+        {run.items.length === 0 ? (
+          <p className="text-sm text-ink-muted">
+            {run.status === "IDLE" ? "No run yet. Ask something and each step appears here." : "No tools used."}
+          </p>
+        ) : (
+          <ol aria-label="Work items">
+            {run.items.map((item) => (
+              <WorkItem key={item.toolCallId} item={item} runCode={run.code} />
+            ))}
+          </ol>
+        )}
+      </section>
+      <p role="status" className="sr-only">
+        {announcement(run.items)}
+      </p>
+      {children}
+    </div>
+  );
+}
