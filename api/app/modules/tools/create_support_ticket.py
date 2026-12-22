@@ -9,7 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select, update
 from sqlalchemy.dialects.postgresql import insert
 
-from app.modules.agent.models import AgentRun
+from app.modules.agent.models import AgentRun, ToolCall
 from app.modules.auth.models import Organization
 from app.modules.tools.base import Tool, ToolContext, ToolOutcome
 from app.modules.tools.models import Order, SupportTicket
@@ -90,6 +90,11 @@ async def _run(ctx: ToolContext, args: CreateSupportTicketArgs) -> ToolOutcome:
                 ticket_number=number,
                 created_by=requester,
                 approved_by=ctx.auth.user_id,
+                tool_call_id=await ctx.db.scalar(
+                    select(ToolCall.id).where(
+                        ToolCall.agent_run_id == ctx.run_id, ToolCall.step == ctx.step
+                    )
+                ),
                 order_id=await _order_id(ctx, args.order_number),
                 title=args.title,
                 description=args.description,

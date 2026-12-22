@@ -10,7 +10,7 @@ from typing import Any, Literal
 from langchain_core.messages import BaseMessage, HumanMessage, SystemMessage
 from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
 from langgraph.types import Command
-from sqlalchemy import func, update
+from sqlalchemy import ColumnElement, func, select, update
 from sqlalchemy.engine import make_url
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
@@ -24,6 +24,7 @@ from app.modules.agent.prompts import SYSTEM
 from app.modules.agent.state import AgentState
 from app.modules.agent.summary import summarise
 from app.modules.auth.models import Organization
+from app.modules.conversations.models import Conversation
 
 log = logging.getLogger("helix.agent")
 
@@ -71,8 +72,21 @@ async def create_run(
     return run
 
 
-def _dsn(settings: Settings) -> str:
-    return make_url(settings.database_url).set(drivername="postgresql").render_as_string(False)
+def checkpointer(settings: Settings) -> Any:
+    """One connection per stream segment: nothing held open between requests (serverless)."""
+    dsn = make_url(settings.database_url).set(drivername="postgresql")
+    return AsyncPostgresSaver.from_conn_string(dsn.render_as_string(hide_password=False))
+
+
+def visible_runs(ctx: AuthContext) -> list[ColumnElement[bool]]:
+    """Admins see the org's runs; employees only their own; a demo visitor only their session's."""
+    where = [AgentRun.organization_id == ctx.org_id]
+    if ctx.is_demo:  # the shared demo user: only this visitor's session, whatever the role
+        mine = select(Conversation.id).where(Conversation.session_id == ctx.session_id)
+        where.append(AgentRun.conversation_id.in_(mine))
+    elif ctx.role != "ADMIN":
+        where.append(AgentRun.user_id == ctx.user_id)
+    return where
 
 
 def _problem(code: str, detail: str) -> dict[str, Any]:
@@ -122,7 +136,7 @@ async def _segment(deps: AgentDeps, thread_id: str, graph_input: Any) -> AsyncIt
     from app.modules.agent.graph import build_graph
 
     config: Any = {"configurable": {"thread_id": thread_id}}
-    async with AsyncPostgresSaver.from_conn_string(_dsn(deps.settings)) as saver:
+    async with checkpointer(deps.settings) as saver:
         graph = build_graph(saver)
         async with asyncio.timeout(deps.settings.run_timeout_s):
             async for chunk in graph.astream(

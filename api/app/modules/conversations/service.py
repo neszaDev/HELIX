@@ -1,6 +1,7 @@
 import asyncio
 import time
 import uuid
+from collections.abc import AsyncIterator
 from datetime import timedelta
 from typing import Any
 
@@ -78,18 +79,23 @@ async def _history(db: AsyncSession, conv_id: uuid.UUID) -> list[BaseMessage]:
     return [HumanMessage(m.content) if m.role == "user" else AIMessage(m.content) for m in rows]
 
 
-async def _drive(
-    deps: AgentDeps,
-    conv_id: uuid.UUID,
-    history: list[BaseMessage],
-    text: str,
-    queue: "asyncio.Queue[Event | None]",
-) -> None:
+async def _drive(events: AsyncIterator[Event], queue: "asyncio.Queue[Event | None]") -> None:
     try:
-        async for event in run_agent(deps, conv_id, history, text):
+        async for event in events:
             queue.put_nowait(event)
     finally:
         queue.put_nowait(None)
+
+
+def spawn(
+    events: AsyncIterator[Event],
+) -> tuple["asyncio.Task[None]", "asyncio.Queue[Event | None]"]:
+    """Run an agent stream in its own task: it outlives the SSE response that reads the queue."""
+    queue: asyncio.Queue[Event | None] = asyncio.Queue()
+    task = asyncio.create_task(_drive(events, queue))
+    _RUNS.add(task)
+    task.add_done_callback(_RUNS.discard)
+    return task, queue
 
 
 async def post_message(
@@ -129,11 +135,7 @@ async def post_message(
     await db.commit()
     guarded = GuardedModel(slots, app_state.sessionmaker, auth.org_id, run.id, settings, request_id)
     deps = AgentDeps(auth, app_state.sessionmaker, settings, run.id, guarded, time.perf_counter())
-    queue: asyncio.Queue[Event | None] = asyncio.Queue()
-    task = asyncio.create_task(_drive(deps, conv.id, history, text, queue))
-    _RUNS.add(task)
-    task.add_done_callback(_RUNS.discard)
-    return task, queue
+    return spawn(run_agent(deps, conv.id, history, text))
 
 
 async def shutdown_runs(grace_s: float) -> None:

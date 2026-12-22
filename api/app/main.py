@@ -9,6 +9,7 @@ from app.core.logging import RequestContextMiddleware, configure_logging
 from app.core.schema_check import check_embedding_dim
 from app.infrastructure.db import make_engine, make_sessionmaker
 from app.modules import health
+from app.modules.agent.router import approvals_router
 from app.modules.agent.router import router as agent_router
 from app.modules.agent.service import reap_stale_runs
 from app.modules.auth.router import router as auth_router
@@ -16,6 +17,7 @@ from app.modules.conversations.router import router as conversations_router
 from app.modules.conversations.service import shutdown_runs
 from app.modules.documents.router import router as documents_router
 from app.modules.evaluations.router import router as evaluations_router
+from app.modules.tickets.router import router as tickets_router
 
 API_PREFIX = "/api/v1"
 
@@ -54,6 +56,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(evaluations_router, prefix=API_PREFIX)
     app.include_router(conversations_router, prefix=API_PREFIX)
     app.include_router(agent_router, prefix=API_PREFIX)
+    app.include_router(approvals_router, prefix=API_PREFIX)
+    app.include_router(tickets_router, prefix=API_PREFIX)
     return app
 
 

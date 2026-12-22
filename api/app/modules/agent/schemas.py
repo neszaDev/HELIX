@@ -2,7 +2,31 @@ import uuid
 from datetime import datetime
 from typing import Any
 
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict, Field
+
+
+class DecisionIn(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    tool_call_id: uuid.UUID
+    note: str | None = Field(default=None, max_length=500)
+
+
+class CancelOut(BaseModel):
+    id: uuid.UUID
+    status: str
+
+
+class ApprovalItem(BaseModel):
+    tool_call_id: uuid.UUID
+    run_id: uuid.UUID
+    run_code: str
+    tool: str
+    arguments: dict[str, Any]
+    created_at: datetime
+
+
+class ApprovalPage(BaseModel):
+    items: list[ApprovalItem]
 
 
 class RunItem(BaseModel):
