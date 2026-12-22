@@ -1,7 +1,7 @@
 import math
 from datetime import UTC, datetime, timedelta
 
-from sqlalchemy import DateTime, Integer, String
+from sqlalchemy import DateTime, Integer, String, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Mapped, mapped_column
@@ -19,6 +19,22 @@ class UsageCounter(Base):
     count: Mapped[int] = mapped_column(Integer, server_default="0")
 
 
+def _window_start(now: datetime, window: timedelta) -> datetime:
+    step = window.total_seconds()
+    return datetime.fromtimestamp(now.timestamp() // step * step, UTC)
+
+
+async def peek(db: AsyncSession, scope: str, window: timedelta) -> int:
+    """The current window's count, without counting an attempt."""
+    start = _window_start(datetime.now(UTC), window)
+    count = await db.scalar(
+        select(UsageCounter.count).where(
+            UsageCounter.scope == scope, UsageCounter.window_start == start
+        )
+    )
+    return count or 0
+
+
 async def hit(
     db: AsyncSession,
     scope: str,
@@ -32,8 +48,7 @@ async def hit(
     Commits on its own so an attempt still counts when the caller's work fails.
     """
     now = now or datetime.now(UTC)
-    step = window.total_seconds()
-    start = datetime.fromtimestamp(now.timestamp() // step * step, UTC)
+    start = _window_start(now, window)
     stmt = (
         insert(UsageCounter)
         .values(scope=scope, window_start=start, count=1)

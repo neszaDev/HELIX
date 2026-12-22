@@ -162,8 +162,9 @@ Tickets are created **only** by an approved `create_support_ticket` tool call. T
 | GET | `/metrics/overview` | `?range=24h\|7d\|30d` → `{runs, success_rate, p50_latency_ms, p95_latency_ms, tokens_in, tokens_out, pending_approvals, documents_ready, latest_eval, series:[{bucket, runs, errors, tokens}]}`. Employees see their own; admins see the org |
 | PATCH | `/me` | `{full_name}` (demo users: 403) |
 | POST | `/me/password` | `{current_password, new_password}` → revokes the user's other sessions |
+| GET | `/quota` | `{runs_used, runs_limit, live, replay_available}`: the caller's runs today against their daily cap (demo visitors per session), `live` false when the cap is spent or every model's circuit is open (M8; powers the quota meter and the replay banner) |
 | GET | `/settings/ai` | **admin**. `{active_provider, providers:[{name, configured, healthy, circuit:"closed"\|"open", quota_state}], embedding_model, embedding_dim, retrieval:{top_k, threshold, chunk_size, overlap}, limits}`. Never returns keys |
-| PATCH | `/settings/ai` | **admin**. `{active_provider?, top_k?, threshold?}`; only configured free providers are accepted |
+| PATCH | `/settings/ai` | **admin**. `{active_provider?, top_k?, threshold?}`; only configured free providers are accepted . Not built in M8: settings stay in environment variables |
 
 ## 3. Security headers
 The backend sends `X-Content-Type-Options: nosniff`, `Referrer-Policy: same-origin` and `Cache-Control: no-store` on authenticated JSON. The frontend sets the CSP (`default-src 'self'`; `connect-src 'self'`), `frame-ancestors 'none'` and HSTS (in production). CORS: same-origin through the rewrite, so the API allows only `ALLOWED_ORIGINS` (empty by default). Credentials are never allowed with a wildcard.
