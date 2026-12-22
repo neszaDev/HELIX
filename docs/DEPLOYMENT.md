@@ -59,8 +59,8 @@ GitHub Actions secrets: `NEON_DATABASE_URL_DIRECT`, `BACKUP_PASSPHRASE`, `GROQ_A
    - Import the repo as one project. Turn on Services (Beta) and confirm `vercel.json` routes `/api/(.*)` to the `api/` FastAPI service. The exact config schema is checked against Vercel's Services docs at deploy time.
    - Set the env vars from §2.
    - Leave function regions near Neon.
-5. **Migrate and seed:** the GitHub Actions `deploy` workflow runs `alembic upgrade head` with `DATABASE_URL_DIRECT`, then `python scripts/seed.py --demo`, before promoting the deployment.
-6. **Showcase runs:** run `scripts/record_showcase.py` locally against Groq. It records 5–8 real runs into the demo org with `is_showcase=true`.
+5. **Migrate and seed:** after CI passes on `main`, the GitHub Actions `deploy` workflow runs `alembic upgrade head` and `python -m app.cli.seed` against the Neon direct URL (secret `NEON_DATABASE_URL_DIRECT` on the `production` environment), then polls `${PRODUCTION_URL}/api/v1/health/ready` (repository variable `PRODUCTION_URL`) up to 10 times, 30 s apart.
+6. **Showcase runs:** run `python -m app.cli.record_showcase` against Groq with the production database URL. It records the 3 chat suggestions as real runs in the demo org and flags them `is_showcase=true` only if all 3 complete.
 7. **Verify:** work through the checklist in §6 on the `*.vercel.app` URL.
 
 ### Fallback setup (Render)
@@ -86,10 +86,10 @@ Placeholders only: `FRONTEND_DOMAIN=your-domain.com`. `API_DOMAIN` is **not need
 
 | Workflow | Trigger | Does |
 |---|---|---|
-| `ci.yml` | push / PR | lint, types, unit + integration tests (Postgres service), `next build`, Playwright with the `fake` LLM, gitleaks, OpenAPI type-drift check, then the single `ci-gate` job |
-| `deploy.yml` | push to `main` after `ci-gate` | migrate Neon (direct URL), seed if empty; Vercel's Git integration builds; smoke test `/api/v1/health/ready` |
-| `eval.yml` | manual | the answer and agent suites against Groq; results uploaded as an artifact and committed via PR |
-| `maintenance.yml` | cron daily 03:00 UTC | demo reset, session and counter purge, encrypted `pg_dump` artifact (7-day retention) |
+| `ci.yml` | push / PR | lint, types, unit + integration tests (Postgres service), `next build`, Compose smoke, Playwright (`pnpm e2e`) against Compose with the `fake` LLM, gitleaks, then the single `ci-gate` job |
+| `deploy.yml` | `CI` completed successfully on `main` | migrate Neon (direct URL), idempotent seed; Vercel's Git integration builds; bounded smoke test of `/api/v1/health/ready` |
+| `eval.yml` | manual | `run_eval --suite full\|retrieval --pace-s N` against Groq (secret `GROQ_API_KEY`); results uploaded as an artifact, committed only through a reviewed PR |
+| `maintenance.yml` | cron daily 03:00 UTC | `python -m app.cli.maintenance`: purge expired or idle sessions and counters older than 2 days, delete demo-org conversations idle over 24 h (and the tickets their runs created; showcase runs kept), re-seed; then an AES-256 `gpg`-encrypted `pg_dump` artifact (7-day retention, secret `BACKUP_PASSPHRASE`) |
 
 Keep-alive is not needed: Neon resumes in under a second, and Vercel functions don't sleep.
 

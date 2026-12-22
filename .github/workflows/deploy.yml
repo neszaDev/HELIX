@@ -1,0 +1,61 @@
+# Production database steps after CI passes on main. Vercel's Git integration builds and deploys
+# the app itself. Inert until the author provisions Neon and Vercel (docs/DEPLOYMENT.md §3) and sets
+# the NEON_DATABASE_URL_DIRECT secret and the PRODUCTION_URL variable on the `production` environment.
+name: Deploy
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+jobs:
+  migrate:
+    if: github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: api
+    env:
+      DATABASE_URL: ${{ secrets.NEON_DATABASE_URL_DIRECT }}
+      DEMO_MODE: "true"
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+      - uses: astral-sh/setup-uv@v10
+      - run: uv sync --frozen
+      - uses: actions/cache@v6
+        with:
+          path: api/models
+          key: models-${{ hashFiles('api/app/core/config.py') }}
+      - run: uv run python -m app.cli.fetch_models
+      - run: uv run alembic upgrade head
+      # Idempotent: creates only what is missing from the demo org.
+      - run: uv run python -m app.cli.seed
+
+  smoke:
+    needs: migrate
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 10
+    env:
+      PRODUCTION_URL: ${{ vars.PRODUCTION_URL }}
+    steps:
+      # Bounded: 10 tries, 30 s apart, while Vercel finishes the deployment.
+      - run: |
+          for i in $(seq 1 10); do
+            code=$(curl -s -o /dev/null -w '%{http_code}' "$PRODUCTION_URL/api/v1/health/ready") || true
+            [ "$code" = 200 ] && { echo "ready after $i tries"; exit 0; }
+            echo "try $i: HTTP $code"; sleep 30
+          done
+          exit 1

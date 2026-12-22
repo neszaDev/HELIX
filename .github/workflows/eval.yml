@@ -1,0 +1,70 @@
+# Manual evaluation against the free Groq tier. Results come back as an artifact; they reach the
+# repository only through a reviewed pull request, never by a commit from this workflow.
+name: Eval
+
+on:
+  workflow_dispatch:
+    inputs:
+      suite:
+        description: retrieval (no model calls) or full (answer + agent suites)
+        type: choice
+        options: [full, retrieval]
+        default: full
+      pace_s:
+        description: seconds between agent cases, to stay under the free tokens-per-minute limit
+        default: "3"
+      model:
+        description: Groq model id
+        default: openai/gpt-oss-20b
+
+permissions:
+  contents: read
+
+concurrency:
+  group: eval
+  cancel-in-progress: false
+
+jobs:
+  eval:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    services:
+      db:
+        image: pgvector/pgvector:pg17
+        env:
+          POSTGRES_USER: helix
+          POSTGRES_PASSWORD: helix
+          POSTGRES_DB: helix
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U helix -d helix"
+          --health-interval 2s --health-timeout 3s --health-retries 30
+    defaults:
+      run:
+        working-directory: api
+    env:
+      DATABASE_URL: postgresql+psycopg://helix:helix@localhost:5432/helix
+      DEMO_MODE: "true"
+      LLM_PROVIDER: groq
+      LLM_MODEL: ${{ inputs.model }}
+      GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+      SUITE: ${{ inputs.suite }}
+      PACE_S: ${{ inputs.pace_s }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10
+      - run: uv sync --frozen
+      - uses: actions/cache@v6
+        with:
+          path: api/models
+          key: models-${{ hashFiles('api/app/core/config.py') }}
+      - run: uv run python -m app.cli.fetch_models
+      - run: uv run alembic upgrade head
+      - run: uv run python -m app.cli.seed
+      - run: uv run python -m app.cli.run_eval --suite "$SUITE" --pace-s "$PACE_S"
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with:
+          name: eval-results
+          path: api/evals/results/*.json
+          if-no-files-found: warn

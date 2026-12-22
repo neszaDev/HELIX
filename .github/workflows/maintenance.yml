@@ -1,0 +1,54 @@
+# Nightly upkeep of the production database: purge sessions and counters, reset the demo org's
+# visitor data, re-seed, and keep an encrypted dump for 7 days. Inert until the author provisions
+# Neon and sets NEON_DATABASE_URL_DIRECT and BACKUP_PASSPHRASE (docs/DEPLOYMENT.md §3).
+name: Maintenance
+
+on:
+  schedule:
+    - cron: "0 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: maintenance
+  cancel-in-progress: false
+
+jobs:
+  maintain:
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 30
+    env:
+      DATABASE_URL: ${{ secrets.NEON_DATABASE_URL_DIRECT }}
+      DEMO_MODE: "true"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10
+      - run: uv sync --frozen
+        working-directory: api
+      - uses: actions/cache@v6
+        with:
+          path: api/models
+          key: models-${{ hashFiles('api/app/core/config.py') }}
+      - run: uv run python -m app.cli.fetch_models
+        working-directory: api
+      - run: uv run python -m app.cli.maintenance
+        working-directory: api
+      - name: Encrypted dump
+        env:
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: |
+          set -o pipefail
+          # pg_dump wants a libpq URL, not SQLAlchemy's driver-qualified one.
+          PGURL="${DATABASE_URL/postgresql+psycopg:/postgresql:}"
+          docker run --rm -e PGURL="$PGURL" postgres:17 sh -c 'pg_dump --no-owner --format=custom "$PGURL"' \
+            | gpg --batch --yes --symmetric --cipher-algo AES256 --passphrase-fd 3 3<<<"$BACKUP_PASSPHRASE" \
+                  -o "helix-$(date -u +%F).dump.gpg"
+      - uses: actions/upload-artifact@v5
+        with:
+          name: db-dump
+          path: helix-*.dump.gpg
+          retention-days: 7
+          if-no-files-found: error
