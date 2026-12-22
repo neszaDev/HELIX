@@ -27,7 +27,7 @@ export function TopBar({ org, user }: Props) {
     <Bar>
       <p className="text-lg font-bold">{title}</p>
       <div className="ml-auto flex min-w-0 items-center gap-3">
-        <span className="truncate text-sm text-ink-muted">{org.name}</span>
+        <span className="truncate text-sm text-ink-muted max-sm:hidden">{org.name}</span>
         {org.is_demo && <DemoPlate />}
         <UserMenu name={user.full_name} email={user.email} role={user.role} />
       </div>

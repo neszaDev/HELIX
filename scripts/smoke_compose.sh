@@ -60,6 +60,9 @@ docs=$(curl -fsS -b "$jar" 'http://localhost:3000/api/v1/documents?limit=100') |
 ready=$(python3 -c 'import json,sys; d=json.load(sys.stdin)["items"]; print(sum(x["status"]=="READY" for x in d), len(d))' <<<"$docs")
 [[ "$ready" == "8 8" ]] || fail "demo documents READY/total: $ready"
 check "8 seeded demo documents READY"
+knowledge=$(curl -fsS -b "$jar" http://localhost:3000/knowledge) || fail "/knowledge page failed"
+[[ "$knowledge" == *"DOC-01"* && "$knowledge" == *"Ready"* ]] || fail "/knowledge does not list DOC-01 as Ready"
+check "/knowledge renders the demo documents"
 csrf=$(awk '$6 == "helix_csrf" {print $7}' "$jar")
 code=$(curl -sS -o /dev/null -w '%{http_code}' -b "$jar" -X POST -H "X-CSRF-Token: $csrf" \
   http://localhost:3000/api/v1/auth/logout)

@@ -28,7 +28,7 @@ export function DocumentTable({ docs, canManage }: { docs: Doc[]; canManage: boo
             <th scope="col" className={TH}>File</th>
             <th scope="col" className={TH}>Status</th>
             <th scope="col" className={`${TH} text-right max-md:hidden`}>Pages</th>
-            <th scope="col" className={`${TH} text-right`}>Chunks</th>
+            <th scope="col" className={`${TH} text-right max-sm:hidden`}>Chunks</th>
             <th scope="col" className={`${TH} text-right max-md:hidden`}>Size</th>
             <th scope="col" className={`${TH} max-lg:hidden`}>Added</th>
             {canManage && (
@@ -48,7 +48,7 @@ export function DocumentTable({ docs, canManage }: { docs: Doc[]; canManage: boo
                     {d.code}
                   </Link>
                 </td>
-                <td className={`${TD} max-w-[28ch] truncate`} title={d.filename}>
+                <td className={`${TD} w-full max-w-0 truncate`} title={d.filename}>
                   {d.filename}
                 </td>
                 <td className={TD}>
@@ -58,7 +58,7 @@ export function DocumentTable({ docs, canManage }: { docs: Doc[]; canManage: boo
                   )}
                 </td>
                 <td className={`${TD} tabular text-right max-md:hidden`}>{d.page_count ?? "–"}</td>
-                <td className={`${TD} tabular text-right`}>{d.chunk_count}</td>
+                <td className={`${TD} tabular text-right max-sm:hidden`}>{d.chunk_count}</td>
                 <td className={`${TD} tabular text-right whitespace-nowrap max-md:hidden`}>{formatBytes(d.size_bytes)}</td>
                 <td className={`${TD} whitespace-nowrap text-ink-muted max-lg:hidden`}>{formatDate(d.created_at)}</td>
                 {canManage && (
