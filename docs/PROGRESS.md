@@ -391,6 +391,8 @@ Plan: `docs/superpowers/plans/2026-12-22-m6-frontend.md`. Executed inline; one f
 
 **Not checked**: the register page has no screenshot; PDF upload through the UI was not run (TXT only; PDFs are covered by the M2 API tests); no screen-reader pass.
 
+**M6 acceptance status:** ACCEPTED on 2026-12-22 by the author on local evidence (57/57 web tests, clean Compose SMOKE PASSED). CI not run (no remote).
+
 **Next**: M7, the chat UI with streaming, citations, the live permit trace and the approval gate.
 
 ## Definition of Done (master prompt §11)
