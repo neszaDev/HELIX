@@ -534,6 +534,40 @@ Plan: `docs/superpowers/plans/2026-12-22-m8-eval-dashboard.md`. Executed inline.
 
 **Next**: M9, deployment readiness and README.
 
+## 2026-12-22 · M9 QA, design finish, deployment prep and portfolio (branch `m9-deploy-readiness`, commits 8c1f36d..HEAD)
+
+Plan: `docs/superpowers/plans/2026-12-22-m9-deploy-readiness.md`. Executed inline; two Impeccable finish-review rounds; a fresh whole-branch review follows this entry.
+
+**Built**
+- Playwright suite in `tests/e2e/` (29 tests) replaces the M7/M8 probe scripts, against Compose with the fake model:
+  - `chat-agent-approval.spec.ts`: the master-prompt journey as one registered admin (login, upload, ingest, ask, citation, agent tool, approval, ticket, history, run eval), plus keyboard checks on the citation viewer and the gate.
+  - `auth`, `knowledge`, `runs` (with a reject path and stacked tables at 390), `evaluations` (dashboard, scoreboard, settings, 403 page, replay).
+  - `sse-reconnect.spec.ts` (RF3): the real stream is cut after its first token; the UI recovers the finished answer by polling, and after a reload.
+  - `a11y.spec.ts`: axe (WCAG 2.1 A/AA) on every route at 1440 and 390, and a skip-link check.
+- Accessibility fixes found by axe: a skip link, an h1 on /chat, the conversation log keeps its list semantics, the account button name contains its visible initials (WCAG 2.5.3), keyboard-scrollable tables. A designed not-found page.
+- Finish review round 1 (disposition `fix`): the run's model-calls table stacks below md, drawn chevrons replace a text glyph and native markers, citation chips invert in one step, the thread says "Waiting for sign-off · RUN-xxxx". Round 2: disposition **ship**. DESIGN.md and design.json re-recorded from the build.
+- `app.cli.maintenance` (purge sessions and counters, reset demo visitors' conversations and their tickets while keeping seed and showcase data, re-seed), with 3 tests. Workflows: `deploy.yml`, `eval.yml`, `maintenance.yml`, and an `e2e` job in `ci.yml` behind the gate.
+- `vercel.json` (Services: `web` and `api`), validated against the published schema; `scripts/check_bundle_secrets.sh`.
+- `README.md`, `docs/EVAL_REPORT.md`, `docs/screenshots/` (11 images).
+- Fix found by the real eval: the eval CLI could not rewrite a results file shipped in the image (`chown -R`; RED PermissionError, GREEN rewrote the file).
+
+**Evidence (2026-12-22)**
+- Final clean Compose (`down -v`, `build --no-cache`, `up --wait`): SMOKE PASSED (16 checks), `pnpm e2e` 29 passed. Each spec file also passes alone.
+- API: pytest 249 passed; ruff, ruff format and mypy clean (100 source files). Web: Vitest 180 passed; eslint, tsc and `next build` clean.
+- Security: auth, security, tools and approval tests 58 passed; gitleaks over 92 commits found no leaks; the production client bundle scan is clean (its self-check fails on a planted `gsk_` key); `env/.env.example` holds placeholders only.
+- actionlint on all workflows: exit 0 (its self-check fails on a broken workflow).
+- Impeccable detector `[]`; finish review round 2 `ship`.
+- Real model: one more full-suite attempt (`ae158af8`, Groq `openai/gpt-oss-20b`) stopped on `quota_exceeded` after 4 answer cases (faithfulness 1.0 and citation correctness 1.0 over those 4; no agent cases). Not committed: smaller than the committed `dcff7c0e`. A retrieval rerun reproduced the committed 400/60 summary exactly.
+
+**Not done, and why**
+- No complete real-model run of all suites: the free daily quota stopped every attempt.
+- Portfolio screenshots show the offline fake model (the README says so); recapture against Groq when quota allows.
+- Not deployed: provisioning waits for the author's approval. The DEPLOYMENT.md §6 checklist is unticked. Unverified before deploying: the `./` root for the web service, Python dependencies from `uv.lock`, the 500 MB Python function size, "Services are private by default", and that Services request pricing never bills a Hobby account.
+- CI has not run (no remote).
+- Deferred minors: login and 404 pages use none of the world's devices; tight middle-dot spacing; plus the M8 list (raw model markdown in the thread, eval detail widths, number grouping).
+
+**M9 acceptance status:** awaiting the author.
+
 ## Definition of Done (master prompt §11)
 
 - [x] Product documentation exists (`PRODUCT.md`, `docs/PRD.md`)
@@ -547,15 +581,15 @@ Plan: `docs/superpowers/plans/2026-12-22-m8-eval-dashboard.md`. Executed inline.
 - [x] Document upload works (API M2; M6 UI upload in a browser reached Ready and listed the document)
 - [x] Ingestion pipeline works (M2: tests + clean Compose seed + live uploads)
 - [x] Vector retrieval works (M3: org/READY-filtered pgvector retrieval tests, eval pinned to the DB path; HNSW plan not exercised at test sizes)
-- [ ] RAG chat works with real citations
+- [x] RAG chat works with real citations (M7/M8: citations validated against retrieved passages in tests; Groq showcase runs streamed cited answers (M8); M9 e2e journey: upload, ask, citation opens the passage)
 - [x] Agent executes authorized tools (M4: allowlist, validation, org scoping and timeouts in tests; real Groq `openai/gpt-oss-20b` run called `search_knowledge` and `get_order_status` correctly)
 - [x] Human approval works (M5: interrupt + Postgres checkpoints, approve/reject/cancel, idempotent tickets; tests, Compose smoke and a Groq transcript)
 - [x] Agent traces are persisted (M4: agent_runs, tool_calls, llm_calls, messages; tests + Compose smoke)
-- [ ] Evaluation dataset runs successfully (M3: retrieval suite via API, CLI and Compose smoke. M8: answer and agent suites run in tests and against Groq; the real full suite has not completed in one run within the free daily quota)
-- [ ] Frontend is fully integrated
-- [ ] Tests pass
-- [ ] Production builds succeed
-- [ ] Docker Compose works locally
+- [ ] Evaluation dataset runs successfully (M3: retrieval suite via API, CLI and Compose smoke. M8/M9: answer and agent suites run in tests and against Groq; the real full suite has not completed in one run within the free daily quota, three attempts)
+- [x] Frontend is fully integrated (M9: 29 Playwright tests over every route against Compose, including the master-prompt journey; axe clean on every route)
+- [x] Tests pass (M9 final: API 249, Vitest 180, Playwright 29, Compose smoke 16)
+- [x] Production builds succeed (M9: `next build` and `docker compose build --no-cache`; a Vercel build has not run, not deployed)
+- [x] Docker Compose works locally (M9 final clean `down -v` → `build --no-cache` → smoke + e2e)
 - [x] Deployment instructions are complete (runbook written; not executed)
 - [x] Custom domain configuration is documented
-- [ ] README is recruiter-ready
+- [x] README is recruiter-ready (M9: pitch, screenshots, architecture, security model, measured quality, run and test commands; screenshots from the fake model, labelled as such)
