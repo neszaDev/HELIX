@@ -64,9 +64,10 @@ class GuardedModel:
         run_id: uuid.UUID | None,
         settings: Settings,
         request_id: str = "",
+        purpose: str = "agent",
     ) -> None:
         self.slots, self.maker, self.org_id, self.run_id = slots, sessionmaker, org_id, run_id
-        self.settings, self.request_id = settings, request_id
+        self.settings, self.request_id, self.purpose = settings, request_id, purpose
 
     async def _record(self, slot: ModelSlot, started: float, status: str, **extra: Any) -> None:
         async with self.maker() as db:
@@ -75,7 +76,7 @@ class GuardedModel:
                     organization_id=self.org_id,
                     agent_run_id=self.run_id,
                     request_id=self.request_id[:40],
-                    purpose="agent",
+                    purpose=self.purpose,
                     provider=slot.provider,
                     model=slot.model,
                     latency_ms=round((time.perf_counter() - started) * 1000),
@@ -107,7 +108,8 @@ class GuardedModel:
             started = time.perf_counter()
             acc: AIMessageChunk | None = None
             try:
-                async for chunk in slot.chat.bind_tools(schemas).astream(messages):
+                model = slot.chat.bind_tools(schemas) if schemas else slot.chat
+                async for chunk in model.astream(messages):
                     assert isinstance(chunk, AIMessageChunk)
                     if isinstance(chunk.content, str) and chunk.content:
                         await on_token(chunk.content)

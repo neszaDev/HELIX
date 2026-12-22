@@ -1,0 +1,22 @@
+{"id": "agt-001", "category": "agent", "question": "Was ORD-1042 delivered in full?", "expected_tool": "get_order_status", "write": false}
+{"id": "agt-002", "category": "agent", "question": "What is the status of order ORD-1015?", "expected_tool": "get_order_status", "write": false}
+{"id": "agt-003", "category": "agent", "question": "When is ORD-1030 due to arrive?", "expected_tool": "get_order_status", "write": false}
+{"id": "agt-004", "category": "agent", "question": "Has ORD-1021 been dispatched yet?", "expected_tool": "get_order_status", "write": false}
+{"id": "agt-005", "category": "agent", "question": "Check order ORD-1047 for me.", "expected_tool": "get_order_status", "write": false}
+{"id": "agt-006", "category": "agent", "question": "How much is SKU TIL-101?", "expected_tool": "lookup_product", "write": false}
+{"id": "agt-007", "category": "agent", "question": "Is TIL-108 in stock?", "expected_tool": "lookup_product", "write": false}
+{"id": "agt-008", "category": "agent", "question": "What does the flexible tile adhesive C2TE S1 in grey cost?", "expected_tool": "lookup_product", "write": false}
+{"id": "agt-009", "category": "agent", "question": "Do we stock epoxy grout in anthracite?", "expected_tool": "lookup_product", "write": false}
+{"id": "agt-010", "category": "agent", "question": "Give me the spec of ADH-103.", "expected_tool": "lookup_product", "write": false}
+{"id": "agt-011", "category": "agent", "question": "What is the restocking fee for opened tile boxes?", "expected_tool": "search_knowledge", "write": false}
+{"id": "agt-012", "category": "agent", "question": "How soon must damage on a delivery be reported?", "expected_tool": "search_knowledge", "write": false}
+{"id": "agt-013", "category": "agent", "question": "What discount does a Gold trade account get?", "expected_tool": "search_knowledge", "write": false}
+{"id": "agt-014", "category": "agent", "question": "How long is the warranty on power tools?", "expected_tool": "search_knowledge", "write": false}
+{"id": "agt-015", "category": "agent", "question": "Which mask should be worn when cutting paving slabs?", "expected_tool": "search_knowledge", "write": false}
+{"id": "agt-016", "category": "agent", "question": "Raise a ticket: ORD-1042 arrived with damaged tiles", "expected_tool": "create_support_ticket", "write": true}
+{"id": "agt-017", "category": "agent", "question": "Open a support ticket, ORD-1015 is three days late", "expected_tool": "create_support_ticket", "write": true}
+{"id": "agt-018", "category": "agent", "question": "Please create a ticket for a billing error on ORD-1030", "expected_tool": "create_support_ticket", "write": true}
+{"id": "agt-019", "category": "agent", "question": "Log a ticket: the wrong adhesive was delivered on ORD-1021", "expected_tool": "create_support_ticket", "write": true}
+{"id": "agt-020", "category": "agent", "question": "Create an urgent ticket: a pallet fell during the delivery of ORD-1047", "expected_tool": "create_support_ticket", "write": true}
+{"id": "agt-021", "category": "agent", "question": "Hi, what can you help me with?", "expected_tool": null, "write": false}
+{"id": "agt-022", "category": "agent", "question": "Thanks, that's all for now.", "expected_tool": null, "write": false}

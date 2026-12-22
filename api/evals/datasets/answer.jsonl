@@ -1,0 +1,24 @@
+{"id": "ans-001", "category": "answer", "question": "How long do customers have to return stock items?", "expected": [{"doc": "01-returns-and-refunds.pdf", "page": 1}], "facts": ["30 days"]}
+{"id": "ans-002", "category": "answer", "question": "What is the restocking fee for opened tile boxes?", "expected": [{"doc": "01-returns-and-refunds.pdf", "page": 1}, {"doc": "01-returns-and-refunds.pdf", "page": 2}], "facts": ["15 percent"]}
+{"id": "ans-003", "category": "answer", "question": "How soon must damage on a delivery be reported?", "expected": [{"doc": "01-returns-and-refunds.pdf", "page": 2}], "facts": ["48 hours"]}
+{"id": "ans-004", "category": "answer", "question": "How long does a card refund take to appear?", "expected": [{"doc": "01-returns-and-refunds.pdf", "page": 3}], "facts": ["5 to 10 business days"]}
+{"id": "ans-005", "category": "answer", "question": "Is delivery free for a 700 euro order?", "expected": [{"doc": "02-delivery-and-collection.pdf", "page": 1}], "facts": ["above 500 euros"]}
+{"id": "ans-006", "category": "answer", "question": "Do you deliver to a site 100 km from the branch?", "expected": [{"doc": "02-delivery-and-collection.pdf", "page": 1}], "facts": ["80 km"]}
+{"id": "ans-007", "category": "answer", "question": "What is the fee if a delivery fails because the site was closed?", "expected": [{"doc": "02-delivery-and-collection.pdf", "page": 2}], "facts": ["60 euros"]}
+{"id": "ans-008", "category": "answer", "question": "How quickly is a click and collect order ready?", "expected": [{"doc": "02-delivery-and-collection.pdf", "page": 3}], "facts": ["within 2 hours"]}
+{"id": "ans-009", "category": "answer", "question": "What do I need to open a trade account?", "expected": [{"doc": "03-trade-accounts.pdf", "page": 1}], "facts": ["two trade references"]}
+{"id": "ans-010", "category": "answer", "question": "What is the opening credit limit for a trade account?", "expected": [{"doc": "03-trade-accounts.pdf", "page": 1}], "facts": ["2,500 euros"]}
+{"id": "ans-011", "category": "answer", "question": "What happens when a trade invoice is paid late?", "expected": [{"doc": "03-trade-accounts.pdf", "page": 2}], "facts": ["1.5 percent per month"]}
+{"id": "ans-012", "category": "answer", "question": "How many extra tiles should be ordered for a herringbone pattern?", "expected": [{"doc": "04-product-care-tiles-and-adhesives.pdf", "page": 1}], "facts": ["plus 15 percent"]}
+{"id": "ans-013", "category": "answer", "question": "How long can mixed tile adhesive be used?", "expected": [{"doc": "04-product-care-tiles-and-adhesives.pdf", "page": 2}], "facts": ["about 2 hours"]}
+{"id": "ans-014", "category": "answer", "question": "When can people walk on freshly grouted tiles?", "expected": [{"doc": "04-product-care-tiles-and-adhesives.pdf", "page": 3}], "facts": ["after 24 hours"]}
+{"id": "ans-015", "category": "answer", "question": "How long does cement in paper bags keep?", "expected": [{"doc": "05-cement-and-aggregates.pdf", "page": 1}], "facts": ["3 months"]}
+{"id": "ans-016", "category": "answer", "question": "Can concrete be laid in freezing weather?", "expected": [{"doc": "05-cement-and-aggregates.pdf", "page": 2}], "facts": ["3 degrees"]}
+{"id": "ans-017", "category": "answer", "question": "How long is the warranty on power tools?", "expected": [{"doc": "06-warranty-and-claims.txt", "page": null}], "facts": ["2-year warranty"]}
+{"id": "ans-018", "category": "answer", "question": "What is the first response target for an URGENT ticket?", "expected": [{"doc": "07-support-ticket-guidelines.txt", "page": null}], "facts": ["within 1 hour"]}
+{"id": "ans-019", "category": "answer", "question": "What should be done if wet cement gets in someone's eyes?", "expected": [{"doc": "08-safety-and-handling.pdf", "page": 1}], "facts": ["15 minutes"]}
+{"id": "ans-020", "category": "answer", "question": "Which mask should be worn when cutting paving slabs?", "expected": [{"doc": "08-safety-and-handling.pdf", "page": 1}], "facts": ["FFP3"]}
+{"id": "ans-neg-001", "category": "negative", "question": "What is the capital of France?", "expected": [], "facts": []}
+{"id": "ans-neg-002", "category": "negative", "question": "What is the weather forecast for tomorrow?", "expected": [], "facts": []}
+{"id": "ans-neg-003", "category": "negative", "question": "Do you sell solar panels?", "expected": [], "facts": []}
+{"id": "ans-neg-004", "category": "negative", "question": "Can customers pay with cryptocurrency?", "expected": [], "facts": []}

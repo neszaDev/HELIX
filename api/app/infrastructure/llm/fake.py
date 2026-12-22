@@ -24,6 +24,8 @@ from langchain_core.outputs import ChatGeneration, ChatGenerationChunk, ChatResu
 from langchain_core.runnables import Runnable
 from pydantic import PrivateAttr
 
+# The eval judge's system prompt starts with this; the fake answers it with a fixed verdict.
+JUDGE_MARKER = "You grade answers for faithfulness."
 ORDER = re.compile(r"\bORD-\d{4}\b", re.IGNORECASE)
 TICKET = re.compile(r"\bticket\b", re.IGNORECASE)
 CATEGORIES = (
@@ -115,6 +117,8 @@ class FakeChatModel(BaseChatModel):
         return reply
 
     def _rule(self, messages: list[BaseMessage]) -> AIMessage:
+        if str(messages[0].content).startswith(JUDGE_MARKER):
+            return AIMessage('{"score": 1.0, "rationale": "fake judge"}')
         last_human = max(i for i, m in enumerate(messages) if isinstance(m, HumanMessage))
         question = str(messages[last_human].content)
         results = [m for m in messages[last_human:] if isinstance(m, ToolMessage)]
