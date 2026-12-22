@@ -157,4 +157,32 @@ python3 -c 'import json,sys; assert json.load(sys.stdin)["baseline_delta"]["reca
   || fail "no seeded baseline delta: $detail"
 check "retrieval eval COMPLETED over 60 cases, delta vs seeded baseline is 0"
 
+# M8 pages for the demo admin; /settings/ai names models but never a key.
+for path in /dashboard /evaluations /settings; do
+  page=$(curl -fsS -b "$admin_jar" "http://localhost:3000$path") || fail "$path failed for the demo admin"
+  case $path in
+    /dashboard) [[ "$page" == *"Success rate"* && "$page" == *"p95 latency"* ]] || fail "/dashboard lacks its figures" ;;
+    /evaluations) [[ "$page" == *"helix-core"* && "$page" == *"Run retrieval suite"* ]] || fail "/evaluations lacks the runs" ;;
+    /settings) [[ "$page" == *"1 Profile"* && "$page" == *"3 AI"* && "$page" == *"demo account can"* ]] || fail "/settings lacks its sections" ;;
+  esac
+done
+ai=$(curl -fsS -b "$admin_jar" http://localhost:3000/api/v1/settings/ai) || fail "/settings/ai failed"
+if grep -qiE 'GROQ_API|gsk_' <<<"$ai"; then fail "/settings/ai leaks a key: $ai"; fi
+quota=$(curl -fsS -b "$admin_jar" http://localhost:3000/api/v1/quota) || fail "/quota failed"
+[[ "$quota" == *'"live":'* ]] || fail "/quota returned: $quota"
+page=$(curl -fsS -b "$chat_jar" http://localhost:3000/evaluations) || fail "/evaluations failed for the employee"
+[[ "$page" == *"Admins only"* && "$page" != *"helix-core"* ]] || fail "employee /evaluations is not the 403 page"
+check "/dashboard, /evaluations, /settings render; /settings/ai keyless; /quota live; employee gets Admins only"
+
+# Showcase replay: record with the configured model (fake here), then replay without a model call.
+docker compose exec -T api python -m app.cli.record_showcase >/dev/null || fail "record_showcase failed"
+showcase=$(curl -fsS http://localhost:3000/api/v1/showcase/runs) || fail "/showcase/runs failed"
+sc_id=$(python3 -c 'import json,sys; i=json.load(sys.stdin)["items"]; assert len(i) == 3, i; print(i[0]["id"])' <<<"$showcase") \
+  || fail "expected 3 showcase runs: $showcase"
+replayed=$(curl -fsS -N "http://localhost:3000/api/v1/showcase/runs/$sc_id/stream") || fail "replay stream failed"
+first=$(grep -m1 '^event:' <<<"$replayed")
+[[ "$replayed" != *"approval_required"* ]] || fail "a replay asked for approval"
+[[ "$first" == "event: replay" ]] || fail "replay starts with: $first"
+check "record_showcase records 3 runs; the public replay starts with event: replay"
+
 echo "SMOKE PASSED"

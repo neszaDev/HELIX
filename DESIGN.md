@@ -139,7 +139,7 @@ HELIX AI is set like the paperwork and signage of a building-materials yard: a c
 
 Density is operational. Tables run 40px-class rows, headings are bold and close to their content, and colour is held back so the few signal colours mean something. Depth comes only from tone (ground, surface, wash) and 1px rules; nothing floats, nothing glows. State changes snap in two hard steps over 90ms instead of easing, and the running sign blinks rather than fades. Users who ask for reduced motion get instant changes and no blink.
 
-The light theme is the only theme. The shipped surfaces are sign-in, register, the Knowledge list, the document detail, Chat with its live permit and approval gate, the Agent runs list and the run permit page, and the rail expanding to 220px. Evaluations, the dashboard, the quota meter, the replay banner and a not-found page are planned in `docs/DESIGN_BRIEF.md` but not built; this file records them as planned, never as shipped.
+The light theme is the only theme. The shipped surfaces are sign-in, register, the Knowledge list, the document detail, Chat with its live permit, approval gate and replay banner, the Agent runs list and the run permit page, the Dashboard, Evaluations with the scoreboard and run detail, Settings, the quota meter in the top bar, and the rail expanding to 220px. A not-found page is planned in `docs/DESIGN_BRIEF.md` but not built; this file records it as planned, never as shipped.
 
 **Key Characteristics:**
 - Cool galvanised ground with white form surfaces and 1px hairlines; no shadows anywhere.
@@ -189,7 +189,7 @@ The root font size is 15px. Every type step is pinned in px in `@theme` (12, 13,
 
 ### Hierarchy
 - **Display** (700, 48px, line-height 1, tracking -0.025em): the HELIX AI wordmark on the sign-in and register pages only.
-- **Metric** (700, 36px / 40px, tabular figures): counts on the document header (pages, chunks, size). The planned dashboard and evaluation figures use the same role.
+- **Metric** (700, 36px / 40px, tabular figures): counts on the document header (pages, chunks, size) and the dashboard and evaluation figures.
 - **Headline** (700, 22px / 28px): page H1 ("Documents", the document filename, "Sign in").
 - **Title** (700, 18px / 28px): top bar page title, section H2s ("Chunks"), error headings.
 - **Body** (400, 15px / 24px): default text; chunk passages capped at 75ch.
@@ -294,8 +294,23 @@ The ISO 7010 sign set, always shape plus a written label, never colour alone.
 - **Approval gate:** a 2px ink frame between two yellow-black barrier bands. The heading "Approval needed · step n" takes focus. The ticket fields read as a labelled list (Title, Description, Category, Priority, Order in mono), enums in sentence case; JSON stays in the inspector. An optional note (500 characters), then "Approve ticket" (primary) and "Reject ticket" (outline).
 - **Runs table:** code, status, request, tools, tokens, latency, started; status tabs (All, Running, Needs approval, Completed, Failed, Rejected) and, for admins, Everyone / Mine.
 
+### Dashboard and evaluations
+- **Metric figure:** a small muted label above a 36px bold tabular value, no tile or border; "—" when there is no value. A delta reads "+0.04 better" in ink or "−0.03 worse" in prohibition red: the word carries the direction, never colour alone.
+- **Runs chart:** ink bars per hour or day on a hairline ink baseline, the failed share at the base of each bar in prohibition red, a legend (Runs, Failed), max and zero tick labels in tabular 11px, and an SVG title on each full-height slot for hover. A table twin is in the DOM (screen-reader only) and a "Show table" button swaps it in.
+- **Range tabs:** 24h / 7d / 30d as links in a 1px rule frame; the current one is an ink fill with surface text.
+- **Evaluation scoreboard:** a table, one row per measured metric (retrieval, then answer, then agent): this run in 18px bold tabular, the baseline, and the change as "+0.05 up" or "−0.02 down" (down in prohibition red). Without a baseline it says "No baseline yet" and drops both columns.
+- **Delta chart:** a dumbbell per metric on one shared 0–1 axis: hollow ring for the baseline, solid ink dot for this run, an ink bar between them that turns prohibition red when the run is worse. Decorative; the scoreboard is its table.
+- **Case list:** a ruled list of `<details>` rows (case id in mono, category, key metric, Passed/Failed sign) that open to expected against retrieved or cited sources, the tools chosen, the answer and the judge's rationale; a "Failed only" toggle (aria-pressed).
+- **Forbidden:** a ruled alert with a 20px Rejected sign "Admins only.", one muted sentence, and a "Back to Chat" link.
+
+### Settings and quota
+- **Settings:** numbered sections 1 Profile, 2 Password, 3 AI (admins) on hairlines. Email and role are a labelled list; the name is the only field. "Saved" and "Password changed. Other sessions were signed out." confirm with the Approved sign. Demo accounts see "The demo account can't be changed." in place of each form. The AI section is a providers table (model in mono, circuit as Closed (Ready sign) or Open (Failed sign), quota) and labelled mono lists for retrieval and limits; it never shows a key.
+- **Quota meter:** top bar, from 768px: "Runs today n/limit" in 12px tabular with a 64px fixed-length bar, ink fill; at the cap, or when every model is down, the Failed sign "Live quota used up" and a prohibition fill.
+- **Replay banner:** in the chat under the thread when the live quota is spent: the Failed sign with "The free model quota is used up for today. Replay a recorded run to see how the agent works.", then each recorded run as a full-width ruled button (mono code, then the question).
+- **Recorded run plate:** a 1px ink frame around "RECORDED RUN" in 11px mono bold caps. It sits in the permit header and above the replayed question in the thread, everywhere replayed content shows.
+
 ### Planned components (not built)
-The replay banner, the quota meter, metric figure with delta, evaluation scoreboard and delta chart, the dashboard, and a not-found page. Build them from the tokens and rules above.
+A not-found page. Build it from the tokens and rules above.
 
 ## Do's and Don'ts
 

@@ -1,11 +1,15 @@
 // Screenshots of the built UI for design review: node scripts/capture_screens.mjs [outDir]
-// Needs the stack on :3000 (docker compose up). Signs in as the demo admin.
+// Needs the stack on :3000 (docker compose up) with a recorded showcase (smoke_compose.sh records one).
+// Signs in as the demo admin.
+import { execFileSync } from "node:child_process";
+
 import { chromium } from "@playwright/test";
 
 const BASE = process.env.WEB_URL ?? "http://localhost:3000";
 const out = process.argv[2] ?? ".impeccable/review";
 // Next keeps visited pages in a hidden <Activity>; act on the visible copy only.
 const v = (locator) => locator.filter({ visible: true });
+const sql = (q) => execFileSync("docker", ["compose", "exec", "-T", "db", "psql", "-U", "helix", "-d", "helix", "-Atc", q]);
 const browser = await chromium.launch();
 for (const [w, h] of [
   [1440, 900],
@@ -46,6 +50,28 @@ for (const [w, h] of [
   await page.locator("tbody a").first().click();
   await page.getByText("1 Request").waitFor();
   await shot("run");
+  // M8: dashboard, evaluations, one evaluation, settings; then the replay banner and a replay.
+  await page.goto(`${BASE}/dashboard`, { waitUntil: "networkidle" });
+  await shot("dashboard");
+  await page.goto(`${BASE}/evaluations`, { waitUntil: "networkidle" });
+  await shot("evaluations");
+  await page.locator("tbody a").first().click();
+  await v(page.getByRole("heading", { name: "Scoreboard" })).waitFor();
+  await shot("evaluation");
+  await page.goto(`${BASE}/settings`, { waitUntil: "networkidle" });
+  await shot("settings");
+  sql("insert into llm_breakers (provider, model, open_until, reason) values ('fake','fake', now() + interval '1 hour','screens') on conflict (provider, model) do update set open_until = excluded.open_until");
+  try {
+    await page.goto(`${BASE}/chat`, { waitUntil: "networkidle" });
+    const banner = v(page.getByRole("region", { name: "Recorded runs" }));
+    await banner.waitFor();
+    await shot("chat-replay-offer");
+    await banner.getByRole("button", { name: /Can a customer/ }).click();
+    await page.waitForFunction(() => !document.querySelector("[aria-busy=true]"), null, { timeout: 30_000 });
+    await shot("chat-replayed");
+  } finally {
+    sql("delete from llm_breakers where reason = 'screens'");
+  }
   await ctx.close();
 }
 await browser.close();
