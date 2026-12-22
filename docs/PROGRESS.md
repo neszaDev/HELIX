@@ -596,7 +596,7 @@ Plan: `docs/superpowers/plans/2026-12-22-m9-deploy-readiness.md`. Executed inlin
 - [x] Agent executes authorized tools (M4: allowlist, validation, org scoping and timeouts in tests; real Groq `openai/gpt-oss-20b` run called `search_knowledge` and `get_order_status` correctly)
 - [x] Human approval works (M5: interrupt + Postgres checkpoints, approve/reject/cancel, idempotent tickets; tests, Compose smoke and a Groq transcript)
 - [x] Agent traces are persisted (M4: agent_runs, tool_calls, llm_calls, messages; tests + Compose smoke)
-- [ ] Evaluation dataset runs successfully (M3: retrieval suite via API, CLI and Compose smoke. M8/M9: answer and agent suites run in tests and against Groq; the real full suite has not completed in one run within the free daily quota, three attempts)
+- [ ] Evaluation dataset runs successfully (M3: retrieval suite via API, CLI and Compose smoke. M8/M9: answer and agent suites run in tests and against Groq; the real full suite has not completed in one run within the free daily quota: four attempts, the last `bcf00964` at 10:07 UTC on 2026-12-22 stopped after 3 answer cases)
 - [x] Frontend is fully integrated (M9: 29 Playwright tests over every route against Compose, including the master-prompt journey; axe clean on every route)
 - [x] Tests pass (M9 final: API 249, Vitest 180, Playwright 30, Compose smoke 16)
 - [x] Production builds succeed (M9: `next build` and `docker compose build --no-cache`; a Vercel build has not run, not deployed)
