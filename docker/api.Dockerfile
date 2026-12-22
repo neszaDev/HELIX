@@ -14,8 +14,8 @@ COPY alembic.ini ./
 COPY migrations ./migrations
 COPY evals ./evals
 COPY --chmod=755 docker-entrypoint.sh ./
-# The eval CLI writes its results file here when run in the container.
-RUN useradd --system --uid 10001 helix && chown helix /app/evals/results
+# The eval CLI writes (or rewrites a shipped) results file here when run in the container.
+RUN useradd --system --uid 10001 helix && chown -R helix /app/evals/results
 USER helix
 ENV PATH=/app/.venv/bin:$PATH
 EXPOSE 8000
