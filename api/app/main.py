@@ -12,6 +12,7 @@ from app.modules import health
 from app.modules.agent.router import approvals_router
 from app.modules.agent.router import router as agent_router
 from app.modules.agent.service import reap_stale_runs
+from app.modules.auth.me_router import router as me_router
 from app.modules.auth.router import router as auth_router
 from app.modules.conversations.router import router as conversations_router
 from app.modules.conversations.service import shutdown_runs
@@ -52,6 +53,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     install_error_handlers(app)
     app.include_router(health.router, prefix=API_PREFIX)
     app.include_router(auth_router, prefix=API_PREFIX)
+    app.include_router(me_router, prefix=API_PREFIX)
     app.include_router(documents_router, prefix=API_PREFIX)
     app.include_router(evaluations_router, prefix=API_PREFIX)
     app.include_router(conversations_router, prefix=API_PREFIX)

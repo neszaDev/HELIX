@@ -38,6 +38,17 @@ class RegisterIn(BaseModel):
     organization_name: Annotated[Name, Field(max_length=150)]
 
 
+class ProfileIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    full_name: Annotated[Name, Field(max_length=120)]
+
+
+class PasswordIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    current_password: Annotated[str, Field(min_length=1, max_length=256)]
+    new_password: Annotated[str, Field(max_length=256), AfterValidator(_new_password)]
+
+
 class DemoIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     role: Literal["EMPLOYEE", "ADMIN"]

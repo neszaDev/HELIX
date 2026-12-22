@@ -7,7 +7,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.cli.seed import DEMO_DOMAIN
-from app.core.deps import IDLE_TIMEOUT
+from app.core.deps import IDLE_TIMEOUT, AuthContext
 from app.core.errors import ApiError
 from app.core.ratelimit import hit
 from app.core.security import (
@@ -20,7 +20,15 @@ from app.core.security import (
     verify_password_async,
 )
 from app.modules.auth.models import AuthSession, Organization, User
-from app.modules.auth.schemas import LoginIn, MeOut, OrganizationOut, RegisterIn, UserOut
+from app.modules.auth.schemas import (
+    LoginIn,
+    MeOut,
+    OrganizationOut,
+    PasswordIn,
+    ProfileIn,
+    RegisterIn,
+    UserOut,
+)
 
 LOGIN_LIMIT = 5
 LOGIN_WINDOW = timedelta(minutes=15)
@@ -109,3 +117,33 @@ async def me(db: AsyncSession, user_id: uuid.UUID) -> MeOut:
         user=UserOut.model_validate(user, from_attributes=True),
         organization=OrganizationOut.model_validate(org, from_attributes=True),
     )
+
+
+def _not_demo(ctx: AuthContext) -> None:
+    if ctx.is_demo:
+        raise ApiError(403, "demo_restricted", "The demo account can't be changed.")
+
+
+async def update_profile(db: AsyncSession, ctx: AuthContext, data: ProfileIn) -> MeOut:
+    _not_demo(ctx)
+    user = await db.get(User, ctx.user_id)
+    assert user is not None
+    user.full_name = data.full_name
+    await db.commit()
+    return await me(db, ctx.user_id)
+
+
+async def change_password(db: AsyncSession, ctx: AuthContext, data: PasswordIn) -> None:
+    """Set a new password and end every other session of the user; this one stays signed in."""
+    _not_demo(ctx)
+    user = await db.get(User, ctx.user_id)
+    assert user is not None
+    if not await verify_password_async(user.password_hash, data.current_password):
+        raise ApiError(400, "invalid_password", "The current password is incorrect.")
+    user.password_hash = await hash_password_async(data.new_password)
+    await db.execute(
+        delete(AuthSession).where(
+            AuthSession.user_id == ctx.user_id, AuthSession.id != ctx.session_id
+        )
+    )
+    await db.commit()
