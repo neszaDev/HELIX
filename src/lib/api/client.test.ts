@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { api } from "./client";
+import { api, apiStream } from "./client";
 import { ApiError } from "./problem";
 
 function reply(status: number, body?: unknown, type = "application/problem+json") {
@@ -69,5 +69,27 @@ describe("api", () => {
   it("204 returns undefined", async () => {
     stub(() => reply(204));
     await expect(api("/auth/logout", { method: "POST" })).resolves.toBeUndefined();
+  });
+});
+
+describe("apiStream", () => {
+  it("sends CSRF and returns the body", async () => {
+    document.cookie = "helix_csrf=tok";
+    const fetch = stub(() => new Response("event: run\ndata: {}\n\n", { headers: { "content-type": "text/event-stream" } }));
+    const body = await apiStream("/conversations/c/messages", { content: "hi" });
+    const [[url, init]] = fetch.mock.calls as unknown as [string, RequestInit][];
+    expect(url).toBe("/api/v1/conversations/c/messages");
+    expect(init.method).toBe("POST");
+    expect(new Headers(init.headers).get("X-CSRF-Token")).toBe("tok");
+    expect(new Headers(init.headers).get("Accept")).toBe("text/event-stream");
+    expect(init.body).toBe('{"content":"hi"}');
+    expect(await new Response(body).text()).toBe("event: run\ndata: {}\n\n");
+  });
+
+  it("throws ApiError with code on 429", async () => {
+    stub(() => reply(429, { code: "quota_exceeded", detail: "All free models are cooling down." }));
+    const err = await apiStream("/conversations/c/messages", { content: "hi" }).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(ApiError);
+    expect((err as ApiError).code).toBe("quota_exceeded");
   });
 });
