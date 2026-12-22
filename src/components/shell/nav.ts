@@ -10,12 +10,12 @@ import {
 
 export type NavItem = { href: string; label: string; icon: LucideIcon; built: boolean };
 
-// shortcut: `built` marks routes that ship in later milestones (M7–M8); drop it once all exist.
+// shortcut: `built` marks routes that ship in later milestones (M8); drop it once all exist.
 export const NAV: NavItem[] = [
   { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard, built: false },
   { href: "/knowledge", label: "Knowledge", icon: BookOpenText, built: true },
-  { href: "/chat", label: "Chat", icon: MessageSquareText, built: false },
-  { href: "/agent-runs", label: "Agent runs", icon: ClipboardList, built: false },
+  { href: "/chat", label: "Chat", icon: MessageSquareText, built: true },
+  { href: "/agent-runs", label: "Agent runs", icon: ClipboardList, built: true },
   { href: "/evaluations", label: "Evaluations", icon: Gauge, built: false },
   { href: "/settings", label: "Settings", icon: Settings, built: false },
 ];

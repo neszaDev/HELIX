@@ -7,6 +7,7 @@ const out = process.argv[2] ?? ".impeccable/review";
 const browser = await chromium.launch();
 for (const [w, h] of [
   [1440, 900],
+  [1024, 768],
   [390, 844],
 ]) {
   const ctx = await browser.newContext({ viewport: { width: w, height: h } });
@@ -21,6 +22,28 @@ for (const [w, h] of [
   await page.locator("tbody a").first().click();
   await page.getByText("Download original").waitFor();
   await shot("document");
+  // Chat: one cited answer, the passage viewer, then a ticket request left pending at the gate.
+  await page.goto(`${BASE}/chat`, { waitUntil: "networkidle" });
+  await shot("chat-empty");
+  const ask = async (text) => {
+    await page.getByLabel("Message").fill(text);
+    await page.getByLabel("Message").press("Enter");
+  };
+  await ask("Can a customer return opened boxes of floor tiles?");
+  await page.getByRole("button", { name: /^Open source/ }).first().waitFor({ timeout: 30_000 });
+  await shot("chat-answer");
+  await page.getByRole("button", { name: /^Open source/ }).first().click();
+  await page.getByText("Cited passage").waitFor();
+  await shot("citation");
+  await page.keyboard.press("Escape");
+  await ask("Raise a ticket: ORD-1042 arrived with damaged tiles");
+  await page.getByText(/Approval needed · step/).first().waitFor({ timeout: 30_000 });
+  await shot("chat-approval");
+  await page.goto(`${BASE}/agent-runs`, { waitUntil: "networkidle" });
+  await shot("runs");
+  await page.locator("tbody a").first().click();
+  await page.getByText("1 Request").waitFor();
+  await shot("run");
   await ctx.close();
 }
 await browser.close();

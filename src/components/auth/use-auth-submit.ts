@@ -17,7 +17,7 @@ export function useAuthSubmit() {
     setProblem(null);
     try {
       await api(path, { method: "POST", json });
-      router.replace("/knowledge");
+      router.replace("/chat");
       router.refresh();
     } catch (err) {
       setProblem(err instanceof ApiError ? err : networkError());

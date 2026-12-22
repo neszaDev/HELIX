@@ -129,6 +129,17 @@ code=$(curl -sS -o /dev/null -w '%{http_code}' -b "$chat_jar" -H "X-CSRF-Token: 
 [[ "$code" == 409 ]] || fail "repeat approve returned $code"
 check "approval gate: ask → AWAITING_APPROVAL → approve → TCK created once, repeat 409"
 
+# M7 pages: the chat workspace, the conversation with its permit, the run list and the run permit.
+page=$(curl -fsS -b "$chat_jar" http://localhost:3000/chat) || fail "/chat page failed"
+[[ "$page" == *"Ask about a policy"* ]] || fail "/chat lacks the empty state"
+page=$(curl -fsS -b "$chat_jar" "http://localhost:3000/chat/$conv_id") || fail "/chat/{id} failed"
+[[ "$page" == *"Permit"* && "$page" == *"RUN-"* && "$page" == *"TCK-"* ]] || fail "/chat/{id} lacks the permit"
+page=$(curl -fsS -b "$chat_jar" http://localhost:3000/agent-runs) || fail "/agent-runs failed"
+[[ "$page" == *"RUN-"* ]] || fail "/agent-runs lists no run"
+page=$(curl -fsS -b "$chat_jar" "http://localhost:3000/agent-runs/$run_id") || fail "run page failed"
+[[ "$page" == *"Approved"* && "$page" == *"TCK-"* ]] || fail "run page lacks the approved sign-off"
+check "/chat, /chat/{id}, /agent-runs and the approved run permit render"
+
 # Demo admin runs the retrieval eval (proves evals/ and the model ship in the image).
 admin_jar=$(mktemp)
 trap 'rm -f "$probe" "$jar" "$admin_jar"' EXIT

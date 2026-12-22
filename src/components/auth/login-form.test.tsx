@@ -66,14 +66,14 @@ describe("LoginForm", () => {
     expect(replace).not.toHaveBeenCalled();
   });
 
-  it("goes to /knowledge on success", async () => {
+  it("goes to /chat on success", async () => {
     fetchMock.mockResolvedValueOnce(json(200, { user: {}, organization: {} }));
     const user = userEvent.setup();
     render(<LoginForm />);
     await user.type(screen.getByLabelText("Email"), "a@b.co");
     await user.type(screen.getByLabelText("Password"), "right-password");
     await user.click(screen.getByRole("button", { name: "Sign in" }));
-    await vi.waitFor(() => expect(replace).toHaveBeenCalledWith("/knowledge"));
+    await vi.waitFor(() => expect(replace).toHaveBeenCalledWith("/chat"));
     expect(refresh).toHaveBeenCalled();
     const [url, init] = fetchMock.mock.calls[0];
     expect(url).toBe("/api/v1/auth/login");

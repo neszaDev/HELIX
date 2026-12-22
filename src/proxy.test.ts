@@ -14,9 +14,9 @@ describe("proxy", () => {
     expect(getRedirectUrl(res)).toBe("http://localhost:3000/login");
   });
 
-  it("sends a signed-in visitor from / to /knowledge", () => {
+  it("sends a signed-in visitor from / to /chat", () => {
     const res = proxy(req("/", "helix_session=abc"));
-    expect(getRedirectUrl(res)).toBe("http://localhost:3000/knowledge");
+    expect(getRedirectUrl(res)).toBe("http://localhost:3000/chat");
   });
 
   it("lets a signed-in visitor through", () => {

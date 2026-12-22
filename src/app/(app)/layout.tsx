@@ -2,11 +2,21 @@ import { Suspense } from "react";
 
 import { NavRail } from "@/components/shell/NavRail";
 import { TopBar, TopBarSkeleton } from "@/components/shell/TopBar";
+import { serverApi } from "@/lib/api/server";
 import { getSession } from "@/lib/session";
 
 async function SessionBar() {
   const { user, organization } = await getSession();
   return <TopBar org={organization} user={user} />;
+}
+
+async function Rail() {
+  // The badge is a hint: if approvals can't be read, show none rather than fail the shell.
+  const pending = await serverApi<{ items: unknown[] }>("/approvals?status=pending").then(
+    (p) => p.items.length,
+    () => 0,
+  );
+  return <NavRail pending={pending} />;
 }
 
 function RailSkeleton() {
@@ -17,7 +27,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   return (
     <div className="flex min-h-dvh">
       <Suspense fallback={<RailSkeleton />}>
-        <NavRail />
+        <Rail />
       </Suspense>
       <div className="flex min-w-0 flex-1 flex-col pb-16 md:pb-0">
         <Suspense fallback={<TopBarSkeleton />}>
