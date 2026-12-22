@@ -359,6 +359,40 @@ The 10 minors are deferred:
 - Demo scoping is untested on the decision and ticket endpoints.
 - `_pause` overwrites the status without a guard. CI not run (no remote).
 
+## 2026-12-22 · M6 Frontend shell, auth and knowledge (branch `m6-frontend`, commits 755fe50..HEAD)
+
+Plan: `docs/superpowers/plans/2026-12-22-m6-frontend.md`. Executed inline; one fresh Opus whole-branch review plus the Impeccable finish review.
+
+**Built**
+- Typed API client (`src/lib/api/{client,server,problem}.ts`, types generated from the API's OpenAPI by `pnpm gen:api`): CSRF header on writes, problem details as `ApiError`, server reads forward the visitor's cookie and send a 401 to `/login`.
+- `src/proxy.ts`: optimistic cookie check; signed-out visitors go to `/login`, `/` goes to `/knowledge`; never runs on `/api/`, `/login`, `/register` or static assets.
+- `/login` (email/password, "Try the demo" as employee or admin, live system status), `/register` (12-character minimum, server field errors mapped onto fields).
+- App shell: 56 px nav rail with tooltips, bottom tab bar below 768 px (Settings in the user menu), top bar with org name, DEMO plate and user menu. Unbuilt routes (Dashboard, Chat, Agent runs, Evaluations, Settings) are shown disabled with "Not built yet" (author's decision).
+- `/knowledge`: document table (status as sign shape plus words, FAILED reason shown, Retry/Delete for non-demo admins, delete behind a dialog that names the file), uploader (client type/size check, one upload at a time, per-file Queued → Ingesting → Ready/Failed), empty/loading/error states, "Waking the database…" after 1.5 s. Rows stack below 768 px.
+- `/knowledge/[id]`: code, filename, status, large tabular figures, download link, chunks grouped by page with `DOC-xx p.n #i` anchors and a page filter; foreign or malformed IDs give 404.
+- Sign system (`Sign.tsx`): ISO 7010 shapes with visible labels; shadcn primitives restyled (2 px radius, no shadows, no eased motion, 44 px controls, 2 px mandatory focus ring).
+
+**Verified evidence**
+- Web gate: `pnpm test` 57 passed (11 files), `pnpm lint` clean, `pnpm typecheck` clean, `pnpm build` OK (`/knowledge`, `/knowledge/[id]`, `/login`, `/register` partial prerender; proxy registered).
+- Clean Compose (`down -v`, `build --no-cache`, `up --wait`) then `scripts/smoke_compose.sh`: SMOKE PASSED, including the new checks "/ redirects to /login, which renders live status", "/knowledge renders the demo documents" and, after the review fixes, "demo admin sees documents without upload or delete".
+- Browser run (Playwright against Compose): signed-out `/` → `/login`; "Demo admin" button → `/knowledge` with no uploader; register a new org → empty state with uploader → upload a TXT → row "Ready · 1 chunk" → table lists DOC-01 → Sign out → `/knowledge` redirects to `/login`.
+- API down (api container stopped, signed in): before the fix Next's bare "This page couldn't load"; after `src/app/error.tsx` the styled "Couldn't load the workspace" with Try again.
+- Screenshots at 1440 and 390 px of `/login`, `/knowledge` and `/knowledge/[id]` in `.impeccable/review/` (not committed). `impeccable detect` on `src/app src/components`: 0 findings.
+
+**Reviews**
+- Impeccable finish review: disposition "fix", 8 items. Fixed 1–6 and 8 (eased motion removed, no side-stripe alerts, large figures, stacked mobile rows, 44 px targets, always-mounted live region, slow-database notice, chunk reference codes). Item 7, the rail expandable to 220 px with labels, is deferred to M7, when the chat and permit layout exist.
+- Code review (fresh Opus): 0 Critical, 4 Important, all fixed test-first: a failed sign-out no longer pretends to succeed; a 401 during Delete/Retry/upload offers a "Sign in" link; a root error boundary catches a failing app layout; tests added for `canManageDocuments` and `serverApi`.
+- Deferred minors: no `not-found.tsx` (bare 404 for unknown documents); SystemStatus rendered twice on `/login` (two health fetches, duplicate id); Retry shows only a disabled button while ingestion runs; focus falls to the page after a delete; document detail loads every chunk; the 4 MB client cap is hardcoded; one dead branch in `client.ts`.
+- Backend items noted, out of M6 scope: logout needs a live session, so an expired cookie is never cleared; the document list never reaps stuck PROCESSING rows; sign-in does not return to the original deep link.
+
+- DESIGN.md pass (Impeccable documenter) found that the 15px root shrank Tailwind's rem spacing: controls measured 41.25px and the rail 52.5px in the browser. `--spacing: 4px` and a px type scale in `globals.css` fixed it; re-measured 44px controls, 56px rail and top bar, 22px H1. DESIGN.md and `.impeccable/design.json` record the shipped system; unbuilt surfaces are marked planned.
+
+**Decisions**: QuotaMeter and MetricFigure deferred to M8; no SessionProvider (`getSession()` is per-request cached); error boundaries show Next's digest, because server errors reach the client redacted.
+
+**Not checked**: the register page has no screenshot; PDF upload through the UI was not run (TXT only; PDFs are covered by the M2 API tests); no screen-reader pass.
+
+**Next**: M7, the chat UI with streaming, citations, the live permit trace and the approval gate.
+
 ## Definition of Done (master prompt §11)
 
 - [x] Product documentation exists (`PRODUCT.md`, `docs/PRD.md`)
@@ -368,8 +402,8 @@ The 10 minors are deferred:
 - [x] Architecture is documented
 - [x] Database schema and migrations work (M1: round-trip test, clean Compose migrate)
 - [x] API documentation exists (design; OpenAPI generated at M0+)
-- [ ] Authentication works (API verified in M1; sign-in UI not built yet)
-- [ ] Document upload works (API verified in M2; upload UI not built yet)
+- [x] Authentication works (API M1; M6 sign-in, register, demo and sign-out driven in a browser against Compose)
+- [x] Document upload works (API M2; M6 UI upload in a browser reached Ready and listed the document)
 - [x] Ingestion pipeline works (M2: tests + clean Compose seed + live uploads)
 - [x] Vector retrieval works (M3: org/READY-filtered pgvector retrieval tests, eval pinned to the DB path; HNSW plan not exercised at test sizes)
 - [ ] RAG chat works with real citations

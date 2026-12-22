@@ -1,0 +1,414 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-22T00:00:00Z",
+  "title": "Design System: HELIX AI",
+  "extensions": {
+    "colorMeta": {
+      "ground": {
+        "role": "neutral",
+        "displayName": "Galvanised Ground",
+        "canonical": "oklch(96.1% 0.003 130)",
+        "tonalRamp": [
+          "oklch(15% 0.003 130)",
+          "oklch(25% 0.003 130)",
+          "oklch(35% 0.003 130)",
+          "oklch(48% 0.003 130)",
+          "oklch(60% 0.003 130)",
+          "oklch(72% 0.003 130)",
+          "oklch(84% 0.003 130)",
+          "oklch(95% 0.003 130)"
+        ]
+      },
+      "surface": {
+        "role": "neutral",
+        "displayName": "Form White",
+        "canonical": "oklch(100% 0 0)",
+        "tonalRamp": [
+          "oklch(15% 0 0)",
+          "oklch(25% 0 0)",
+          "oklch(35% 0 0)",
+          "oklch(48% 0 0)",
+          "oklch(60% 0 0)",
+          "oklch(72% 0 0)",
+          "oklch(84% 0 0)",
+          "oklch(95% 0 0)"
+        ]
+      },
+      "wash": {
+        "role": "neutral",
+        "displayName": "Wash",
+        "canonical": "oklch(92.6% 0.004 135)",
+        "tonalRamp": [
+          "oklch(15% 0.004 135)",
+          "oklch(25% 0.004 135)",
+          "oklch(35% 0.004 135)",
+          "oklch(48% 0.004 135)",
+          "oklch(60% 0.004 135)",
+          "oklch(72% 0.004 135)",
+          "oklch(84% 0.004 135)",
+          "oklch(95% 0.004 135)"
+        ]
+      },
+      "rule": {
+        "role": "neutral",
+        "displayName": "Hairline",
+        "canonical": "oklch(87.5% 0.006 135)",
+        "tonalRamp": [
+          "oklch(15% 0.006 135)",
+          "oklch(25% 0.006 135)",
+          "oklch(35% 0.006 135)",
+          "oklch(48% 0.006 135)",
+          "oklch(60% 0.006 135)",
+          "oklch(72% 0.006 135)",
+          "oklch(84% 0.006 135)",
+          "oklch(95% 0.006 135)"
+        ]
+      },
+      "edge": {
+        "role": "neutral",
+        "displayName": "Control Edge",
+        "canonical": "oklch(57% 0.011 240)",
+        "tonalRamp": [
+          "oklch(15% 0.011 240)",
+          "oklch(25% 0.011 240)",
+          "oklch(35% 0.011 240)",
+          "oklch(48% 0.011 240)",
+          "oklch(60% 0.011 240)",
+          "oklch(72% 0.011 240)",
+          "oklch(84% 0.011 240)",
+          "oklch(95% 0.011 240)"
+        ]
+      },
+      "ink": {
+        "role": "neutral",
+        "displayName": "Ink",
+        "canonical": "oklch(20.5% 0.008 250)",
+        "tonalRamp": [
+          "oklch(15% 0.008 250)",
+          "oklch(25% 0.008 250)",
+          "oklch(35% 0.008 250)",
+          "oklch(48% 0.008 250)",
+          "oklch(60% 0.008 250)",
+          "oklch(72% 0.008 250)",
+          "oklch(84% 0.008 250)",
+          "oklch(95% 0.008 250)"
+        ]
+      },
+      "ink-muted": {
+        "role": "neutral",
+        "displayName": "Muted Ink",
+        "canonical": "oklch(48% 0.012 245)",
+        "tonalRamp": [
+          "oklch(15% 0.012 245)",
+          "oklch(25% 0.012 245)",
+          "oklch(35% 0.012 245)",
+          "oklch(48% 0.012 245)",
+          "oklch(60% 0.012 245)",
+          "oklch(72% 0.012 245)",
+          "oklch(84% 0.012 245)",
+          "oklch(95% 0.012 245)"
+        ]
+      },
+      "mandatory": {
+        "role": "primary",
+        "displayName": "ISO Mandatory Blue",
+        "canonical": "oklch(43% 0.13 254)",
+        "tonalRamp": [
+          "oklch(15% 0.11 254)",
+          "oklch(25% 0.11 254)",
+          "oklch(35% 0.11 254)",
+          "oklch(48% 0.11 254)",
+          "oklch(60% 0.11 254)",
+          "oklch(72% 0.11 254)",
+          "oklch(84% 0.11 254)",
+          "oklch(95% 0.11 254)"
+        ]
+      },
+      "safe": {
+        "role": "secondary",
+        "displayName": "Safe-Condition Green",
+        "canonical": "oklch(51.5% 0.115 153)",
+        "tonalRamp": [
+          "oklch(15% 0.1 153)",
+          "oklch(25% 0.1 153)",
+          "oklch(35% 0.1 153)",
+          "oklch(48% 0.1 153)",
+          "oklch(60% 0.1 153)",
+          "oklch(72% 0.1 153)",
+          "oklch(84% 0.1 153)",
+          "oklch(95% 0.1 153)"
+        ]
+      },
+      "prohibition": {
+        "role": "tertiary",
+        "displayName": "Prohibition Red",
+        "canonical": "oklch(52% 0.19 25)",
+        "tonalRamp": [
+          "oklch(15% 0.15 25)",
+          "oklch(25% 0.15 25)",
+          "oklch(35% 0.15 25)",
+          "oklch(48% 0.15 25)",
+          "oklch(60% 0.15 25)",
+          "oklch(72% 0.15 25)",
+          "oklch(84% 0.15 25)",
+          "oklch(95% 0.15 25)"
+        ]
+      },
+      "warning": {
+        "role": "tertiary",
+        "displayName": "Safety Yellow",
+        "canonical": "oklch(83% 0.17 90)",
+        "tonalRamp": [
+          "oklch(15% 0.15 90)",
+          "oklch(25% 0.15 90)",
+          "oklch(35% 0.15 90)",
+          "oklch(48% 0.15 90)",
+          "oklch(60% 0.15 90)",
+          "oklch(72% 0.15 90)",
+          "oklch(84% 0.15 90)",
+          "oklch(95% 0.15 90)"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "HELIX AI wordmark on sign-in and register only. 48px, pinned in px."
+      },
+      "metric": {
+        "displayName": "Metric",
+        "purpose": "Large tabular counts on the document header; planned for dashboard and evaluations."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Page H1."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Top bar title and section H2."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Default text; passages capped at 75ch."
+      },
+      "body-dense": {
+        "displayName": "Body dense",
+        "purpose": "Tables, labels, buttons, status lists."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Table headers, field meta labels, hints and errors."
+      },
+      "caption": {
+        "displayName": "Caption",
+        "purpose": "Tab labels, DEMO plate, role. Floor size."
+      },
+      "code": {
+        "displayName": "Code",
+        "purpose": "Reference codes, page markers, chunk indexes, request IDs."
+      }
+    },
+    "shadows": [
+      {
+        "name": "none",
+        "value": "0 0 #0000",
+        "purpose": "Every Tailwind shadow token (2xs to xl) is overridden to none; the system is flat."
+      },
+      {
+        "name": "scrim",
+        "value": "color-mix(in srgb, #16191c 40%, transparent)",
+        "purpose": "Dialog overlay; the only layering device."
+      }
+    ],
+    "motion": [
+      {
+        "name": "snap",
+        "value": "90ms steps(2, end)",
+        "purpose": "Background, text and border colour changes on interactive elements. Removed under prefers-reduced-motion."
+      },
+      {
+        "name": "sign-step",
+        "value": "1.2s steps(1, end) infinite (opacity 1 to 0.25)",
+        "purpose": "Running/processing sign and skeleton blink. Disabled under prefers-reduced-motion."
+      },
+      {
+        "name": "tooltip-delay",
+        "value": "300ms",
+        "purpose": "Tooltip open delay; no fade."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "sm",
+        "value": "640px"
+      },
+      {
+        "name": "md",
+        "value": "768px"
+      },
+      {
+        "name": "lg",
+        "value": "1024px"
+      }
+    ],
+    "rootFontSize": "15px",
+    "focusRing": "2px solid var(--mandatory), offset 2px",
+    "planned": [
+      "chat thread and composer",
+      "citation codes and viewer",
+      "live permit trace, work items, tool-call inspector",
+      "budget strip",
+      "approval gate with barrier band",
+      "replay banner",
+      "quota meter",
+      "metric figure with delta",
+      "evaluation scoreboard and delta chart",
+      "dashboard",
+      "rail expansion to 220px (M7)",
+      "not-found page"
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Main action on forms and error retries.",
+      "html": "<button class=\"ds-btn-primary\">Sign in</button>",
+      "css": ".ds-btn-primary { display:inline-flex; align-items:center; justify-content:center; height:44px; padding:0 16px; background:var(--mandatory); color:var(--surface); font-family:Overpass,system-ui,sans-serif; font-size:14px; font-weight:600; border:0; border-radius:2px; cursor:pointer; transition: background-color var(--snap), color var(--snap), border-color var(--snap); } .ds-btn-primary:hover { background:color-mix(in srgb, var(--mandatory) 90%, transparent); } .ds-btn-primary:focus-visible { outline: 2px solid var(--mandatory); outline-offset: 2px; } .ds-btn-primary:disabled { opacity:.5; }"
+    },
+    {
+      "name": "Outline Button",
+      "kind": "button",
+      "refersTo": "button-outline",
+      "description": "Secondary paired actions such as the demo sign-ins.",
+      "html": "<button class=\"ds-btn-outline\">Demo employee</button>",
+      "css": ".ds-btn-outline { display:inline-flex; align-items:center; justify-content:center; height:44px; padding:0 16px; background:var(--surface); color:var(--ink); font-family:Overpass,system-ui,sans-serif; font-size:14px; font-weight:600; border:1px solid var(--rule); border-radius:2px; cursor:pointer; transition: background-color var(--snap), color var(--snap), border-color var(--snap); } .ds-btn-outline:hover { background:var(--wash); } .ds-btn-outline:focus-visible { outline: 2px solid var(--mandatory); outline-offset: 2px; }"
+    },
+    {
+      "name": "Ghost Destructive Row Action",
+      "kind": "button",
+      "refersTo": "button-ghost",
+      "description": "Row-level Delete in the document table; opens a confirm dialog.",
+      "html": "<button class=\"ds-btn-ghost ds-btn-ghost--danger\">Delete</button>",
+      "css": ".ds-btn-ghost { display:inline-flex; align-items:center; height:44px; padding:0 16px; background:transparent; color:var(--ink); font-family:Overpass,system-ui,sans-serif; font-size:14px; font-weight:600; border:0; border-radius:2px; cursor:pointer; transition: background-color var(--snap), color var(--snap), border-color var(--snap); } .ds-btn-ghost--danger { color:var(--prohibition); } .ds-btn-ghost:hover { background:var(--wash); } .ds-btn-ghost:focus-visible { outline: 2px solid var(--mandatory); outline-offset: 2px; }"
+    },
+    {
+      "name": "Text Field",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "Labelled field with hint or error line below.",
+      "html": "<div class=\"ds-field\"><label class=\"ds-field-label\" for=\"ds-email\">Email</label><input class=\"ds-input\" id=\"ds-email\" type=\"email\" aria-invalid=\"true\"><p class=\"ds-field-error\">Enter a valid email address.</p></div>",
+      "css": ".ds-field { display:grid; gap:6px; font-family:Overpass,system-ui,sans-serif; } .ds-field-label { font-size:14px; font-weight:500; line-height:1; color:var(--ink); } .ds-input { height:44px; padding:4px 12px; background:var(--surface); color:var(--ink); border:1px solid var(--edge); border-radius:2px; font:inherit; font-size:14px; caret-color:var(--mandatory); transition: background-color var(--snap), color var(--snap), border-color var(--snap); } .ds-input:focus-visible { outline: 2px solid var(--mandatory); outline-offset: 2px; } .ds-input[aria-invalid=true] { border-color:var(--prohibition); } .ds-field-error { margin:0; font-size:13px; font-weight:600; color:var(--prohibition); }"
+    },
+    {
+      "name": "Nav Rail",
+      "kind": "nav",
+      "refersTo": "rail-item",
+      "description": "Icon rail with active marker; unbuilt routes shown disabled.",
+      "html": "<nav class=\"ds-rail\"><span class=\"ds-rail-mark\">HX</span><a class=\"ds-rail-item ds-rail-item--active\" href=\"#\" aria-current=\"page\" aria-label=\"Knowledge\"><svg width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\"><path d=\"M12 7v14M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z\"/></svg></a><button class=\"ds-rail-item ds-rail-item--off\" aria-disabled=\"true\" aria-label=\"Chat (not built yet)\"><svg width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\"><path d=\"M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z\"/></svg></button></nav>",
+      "css": ".ds-rail { display:flex; flex-direction:column; align-items:center; gap:4px; width:56px; padding:12px 0; background:var(--surface); border-right:1px solid var(--rule); } .ds-rail-mark { display:flex; align-items:center; justify-content:center; width:32px; height:32px; margin-bottom:12px; background:var(--ink); color:var(--surface); font-family:'Overpass Mono',monospace; font-size:13px; font-weight:700; } .ds-rail-item { position:relative; display:flex; align-items:center; justify-content:center; width:44px; height:44px; color:var(--ink-muted); background:transparent; border:0; transition: background-color var(--snap), color var(--snap), border-color var(--snap); } .ds-rail-item:hover { background:var(--wash); color:var(--ink); } .ds-rail-item:focus-visible { outline: 2px solid var(--mandatory); outline-offset: 2px; } .ds-rail-item--active { background:var(--wash); color:var(--ink); } .ds-rail-item--active::before { content:''; position:absolute; top:4px; bottom:4px; left:-6px; width:2px; background:var(--mandatory); } .ds-rail-item--off { color:color-mix(in srgb, var(--ink-muted) 50%, transparent); cursor:not-allowed; } .ds-rail-item--off:hover { background:transparent; color:color-mix(in srgb, var(--ink-muted) 50%, transparent); }"
+    },
+    {
+      "name": "Status Signs",
+      "kind": "custom",
+      "refersTo": null,
+      "description": "ISO 7010 shapes with a written label; never colour alone.",
+      "html": "<div class=\"ds-signs\"><span class=\"ds-sign\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 16 16\"><rect x=\"2\" y=\"2\" width=\"12\" height=\"12\" fill=\"#1e7b4a\"/></svg>Ready</span><span class=\"ds-sign\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 16 16\"><path d=\"M8 1.5 15 14.5H1Z\" fill=\"#f2c200\" stroke=\"#16191c\" stroke-width=\"1.25\" stroke-linejoin=\"round\"/></svg>Needs approval</span><span class=\"ds-sign\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 16 16\"><circle cx=\"8\" cy=\"8\" r=\"6.5\" fill=\"#0b5394\"/></svg>Approved</span><span class=\"ds-sign\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 16 16\"><g stroke=\"#c1272d\" stroke-width=\"2\" fill=\"none\"><circle cx=\"8\" cy=\"8\" r=\"6\"/><line x1=\"3.8\" y1=\"12.2\" x2=\"12.2\" y2=\"3.8\"/></g></svg>Failed</span><span class=\"ds-sign\"><svg class=\"ds-sign-run\" width=\"16\" height=\"16\" viewBox=\"0 0 16 16\"><rect x=\"2.75\" y=\"2.75\" width=\"10.5\" height=\"10.5\" fill=\"none\" stroke=\"#5b6166\" stroke-width=\"1.5\"/></svg>Running</span></div>",
+      "css": ".ds-signs { display:grid; gap:8px; font-family:Overpass,system-ui,sans-serif; font-size:14px; font-weight:600; color:var(--ink); } .ds-sign { display:inline-flex; align-items:center; gap:8px; } .ds-sign-run { animation: ds-step 1.2s steps(1,end) infinite; } @keyframes ds-step { 50% { opacity:.25; } } @media (prefers-reduced-motion: reduce) { .ds-sign-run { animation:none; } }"
+    },
+    {
+      "name": "Ruled Document Row",
+      "kind": "custom",
+      "refersTo": null,
+      "description": "Form-style table row: mono code link, filename, sign, tabular counts.",
+      "html": "<table class=\"ds-table\"><thead><tr><th>Code</th><th>File</th><th>Status</th><th class=\"ds-num\">Chunks</th></tr></thead><tbody><tr><td><a class=\"ds-code\" href=\"#\">DOC-08</a></td><td>08-safety-and-handling.pdf</td><td><span class=\"ds-sign\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 16 16\"><rect x=\"2\" y=\"2\" width=\"12\" height=\"12\" fill=\"#1e7b4a\"/></svg>Ready</span></td><td class=\"ds-num\">2</td></tr></tbody></table>",
+      "css": ".ds-table { width:100%; border-collapse:collapse; border-top:1px solid var(--rule); border-bottom:1px solid var(--rule); font-family:Overpass,system-ui,sans-serif; font-size:14px; color:var(--ink); } .ds-table th { height:40px; padding:0 12px; text-align:left; font-size:13px; font-weight:600; color:var(--ink-muted); border-bottom:1px solid var(--rule); } .ds-table td { padding:8px 12px; border-top:1px solid var(--rule); } .ds-table tbody tr { transition: background-color var(--snap), color var(--snap), border-color var(--snap); } .ds-table tbody tr:hover { background:var(--wash); } .ds-num { text-align:right; font-variant-numeric:tabular-nums; } .ds-code { font-family:'Overpass Mono',monospace; font-size:13px; font-weight:600; color:var(--mandatory); text-decoration:none; } .ds-code:hover { text-decoration:underline; text-underline-offset:4px; } .ds-code:focus-visible { outline: 2px solid var(--mandatory); outline-offset: 2px; } .ds-sign { display:inline-flex; align-items:center; gap:8px; }"
+    },
+    {
+      "name": "Page Filter Tabs",
+      "kind": "chip",
+      "refersTo": "page-tab",
+      "description": "Mono page filter; current page inverts to ink.",
+      "html": "<nav class=\"ds-tabs\"><a class=\"ds-tab ds-tab--on\" href=\"#\" aria-current=\"page\">All</a><a class=\"ds-tab\" href=\"#\">p.1</a><a class=\"ds-tab\" href=\"#\">p.2</a></nav>",
+      "css": ".ds-tabs { display:flex; gap:4px; } .ds-tab { display:inline-flex; align-items:center; justify-content:center; min-width:44px; height:44px; padding:0 12px; font-family:'Overpass Mono',monospace; font-size:13px; color:var(--ink); text-decoration:none; transition: background-color var(--snap), color var(--snap), border-color var(--snap); } .ds-tab:hover { background:var(--wash); } .ds-tab:focus-visible { outline: 2px solid var(--mandatory); outline-offset: 2px; } .ds-tab--on, .ds-tab--on:hover { background:var(--ink); color:var(--surface); font-weight:700; }"
+    },
+    {
+      "name": "DEMO Plate",
+      "kind": "custom",
+      "refersTo": "demo-plate",
+      "description": "Marks the shared demo workspace in the top bar.",
+      "html": "<span class=\"ds-plate\">DEMO</span>",
+      "css": ".ds-plate { display:inline-block; padding:2px 6px; border:1px solid var(--ink); font-family:'Overpass Mono',monospace; font-size:12px; font-weight:700; letter-spacing:.025em; color:var(--ink); }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Site Permit",
+    "overview": "HELIX AI is set like the paperwork and signage of a building-materials yard: a cool galvanised ground, black ink, hairline rules, and ISO 7010 safety shapes that say what state a thing is in. The interface reads as a form to be filled and signed, not a set of cards to browse. Information sits in ruled rows and labelled fields; numbers are set large and tabular so they scan like a sign; reference codes (`DOC-08 p.1 #0`) are mono and clickable.\n\nDensity is operational. Tables run 40px-class rows, headings are bold and close to their content, and colour is held back so the few signal colours mean something. Depth comes only from tone (ground, surface, wash) and 1px rules; nothing floats, nothing glows. State changes snap in two hard steps over 90ms instead of easing, and the running sign blinks rather than fades. Users who ask for reduced motion get instant changes and no blink.\n\nThe light theme is the only theme. The shipped surfaces are sign-in, register, the Knowledge list, and the document detail. Chat, the live permit trace, the approval gate, evaluations, the dashboard, the quota meter, the 220px expanded rail, and a not-found page are planned in `docs/DESIGN_BRIEF.md` but not built; this file records them as planned, never as shipped.",
+    "keyCharacteristics": [
+      "Cool galvanised ground with white form surfaces and 1px hairlines; no shadows anywhere.",
+      "One action colour (ISO mandatory blue) plus three safety signal colours, each bound to a meaning.",
+      "ISO 7010 sign shapes with a written label for every status.",
+      "Overpass for UI and big tabular figures; Overpass Mono for codes.",
+      "2px corners on every primitive.",
+      "90ms two-step snaps; no easing curves on state."
+    ],
+    "rules": [
+      {
+        "name": "The Yellow Means Decide Rule",
+        "body": "Safety yellow appears only where a human must approve a write, always with black ink. It is never a highlight, badge, or warning tint.",
+        "section": "colors"
+      },
+      {
+        "name": "The Blue Acts Rule",
+        "body": "Mandatory blue marks things you can act on and where you are. Do not use it for decoration, headings, or charts.",
+        "section": "colors"
+      },
+      {
+        "name": "The Codes Are Mono Rule",
+        "body": "Every reference code, page marker, chunk index and request ID is set in Overpass Mono. Prose never is.",
+        "section": "typography"
+      },
+      {
+        "name": "The Big Tabular Number Rule",
+        "body": "Counts that matter are set at the metric size in tabular figures with a small muted label above, without a tile or border around them.",
+        "section": "typography"
+      },
+      {
+        "name": "The Hairline Not Shadow Rule",
+        "body": "Separate things with a 1px rule or a tone step, never a shadow, glow, or blur.",
+        "section": "elevation"
+      },
+      {
+        "name": "The Form Not Card Rule",
+        "body": "Groups of content are ruled rows (`border-y` plus row dividers), not bordered or filled cards. Panels carry no border chrome.",
+        "section": "elevation"
+      },
+      {
+        "name": "The 2px Corner Rule",
+        "body": "Nothing is rounder than 2px: no pills, no rounded cards, no circular avatars. The avatar is a square ink-framed monogram.",
+        "section": "shapes"
+      }
+    ],
+    "dos": [
+      "**Do** pair every status with an ISO sign shape and a written label.",
+      "**Do** keep mandatory blue for actions, links, focus and the current location.",
+      "**Do** set reference codes, page markers and request IDs in Overpass Mono, and make codes link to what they name.",
+      "**Do** separate content with 1px rules and the ground / surface / wash tone steps.",
+      "**Do** keep every control at least 44px in both dimensions.",
+      "**Do** snap state changes with the 90ms `steps(2, end)` transition and remove it under `prefers-reduced-motion`.",
+      "**Do** set important counts large, bold and tabular with a small muted label above.",
+      "**Do** show unbuilt routes as visibly disabled and say \"Not built yet\", rather than hiding them or linking to a blank page."
+    ],
+    "donts": [
+      "**Don't** use drop shadows, glows, gradients, or blur on any surface.",
+      "**Don't** round anything past 2px.",
+      "**Don't** use safety yellow anywhere except an approval gate.",
+      "**Don't** wrap content in bordered or filled cards; use ruled rows.",
+      "**Don't** ease or fade state changes.",
+      "**Don't** convey status by colour alone.",
+      "**Don't** set text below 12px.",
+      "**Don't** present chat as bubbles with the trace hidden in a drawer, or use sparkle icons or \"AI\" gradient styling."
+    ]
+  }
+}
