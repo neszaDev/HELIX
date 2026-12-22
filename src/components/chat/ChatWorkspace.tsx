@@ -1,0 +1,173 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+
+import { ApprovalGate } from "@/components/agent/ApprovalGate";
+import { Permit } from "@/components/agent/Permit";
+import { RunSign } from "@/components/agent/RunSign";
+import type { RunState } from "@/components/agent/run-state";
+import { Sign } from "@/components/signs/Sign";
+import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
+import { api, type ApiError } from "@/lib/api/client";
+import type { components } from "@/lib/api/schema";
+import type { Citation } from "@/lib/events";
+
+import { ChatThread, type Message, type Notes } from "./ChatThread";
+import { CitationViewer } from "./CitationViewer";
+import { Composer } from "./Composer";
+import { useRun } from "./use-run";
+
+const SUGGESTIONS = [
+  "Can a customer return opened boxes of floor tiles?",
+  "Was ORD-1042 delivered in full?",
+  "Raise a ticket: ORD-1042 arrived with damaged tiles",
+];
+const WIDE = "(min-width: 1200px)";
+
+/** /chat: the conversation in the centre, the live permit on the right (a sheet below 1200 px). */
+export function ChatWorkspace({
+  convId: initialConvId,
+  messages,
+  notes,
+  seed,
+  children,
+}: {
+  convId: string | null;
+  messages: Message[];
+  notes: Notes;
+  seed: RunState;
+  /** Shown under the suggestions while the conversation is empty (recent conversations). */
+  children?: React.ReactNode;
+}) {
+  const { run, busy, notice, announce, decided, send, decide } = useRun(seed);
+  const [convId, setConvId] = useState(initialConvId);
+  const [question, setQuestion] = useState<{ text: string; after: string | null } | null>(null);
+  const [fill, setFill] = useState({ text: "", n: 0 });
+  const [open, setOpen] = useState(false);
+  const [citation, setCitation] = useState<Citation | null>(null);
+  const [createProblem, setCreateProblem] = useState<string | null>(null);
+
+  // Below 1200 px the permit is a sheet: open it when a write starts waiting for a decision.
+  const lastStatus = useRef(run.status);
+  useEffect(() => {
+    const was = lastStatus.current;
+    lastStatus.current = run.status;
+    if (run.status === "AWAITING_APPROVAL" && was !== run.status && !window.matchMedia?.(WIDE).matches) {
+      setOpen(true);
+    }
+  }, [run.status]);
+
+  const stored = (role: string) => messages.some((m) => m.role === role && m.agent_run_id === run.runId && run.runId);
+  const showQuestion = question && (run.runId === question.after || !stored("user"));
+  const live = {
+    question: showQuestion ? question.text : null,
+    answer: run.answer && !stored("assistant") ? run.answer : "",
+    phase: busy ? (run.phase ?? "thinking") : null,
+  };
+
+  async function onSend(text: string): Promise<boolean> {
+    setCreateProblem(null);
+    let id = convId;
+    if (!id) {
+      try {
+        const conv = await api<components["schemas"]["ConversationOut"]>("/conversations", {
+          method: "POST",
+          json: { title: text.slice(0, 80) },
+        });
+        id = conv.id;
+      } catch (err) {
+        setCreateProblem((err as ApiError).detail);
+        return false;
+      }
+      setConvId(id);
+      // Not router.replace: a navigation would remount this component and drop the live stream.
+      window.history.replaceState(null, "", `/chat/${id}`);
+    }
+    setQuestion({ text, after: run.runId });
+    const ok = await send(id, text);
+    if (!ok) setQuestion(null);
+    return ok;
+  }
+
+  const disabledReason = busy
+    ? "Waiting for the agent"
+    : run.status === "AWAITING_APPROVAL"
+      ? "Decide the pending approval first"
+      : null;
+  const gate = run.pending ? (
+    <ApprovalGate pending={run.pending} busy={busy} decided={decided} onDecide={(d, note) => void decide(d, note)} />
+  ) : null;
+  const steps = run.items.length;
+  const empty = messages.length === 0 && !live.question && !live.answer;
+
+  return (
+    <div className="-mx-4 -my-6 grid h-[calc(100dvh-56px-64px)] md:-mx-8 md:h-[calc(100dvh-56px)] min-[1200px]:grid-cols-[minmax(0,1fr)_380px]">
+      <section aria-label="Chat" className="grid min-h-0 grid-rows-[auto_minmax(0,1fr)_auto]">
+        <div className="border-b border-rule px-4 py-2 md:px-8 min-[1200px]:hidden">
+          <button
+            type="button"
+            onClick={() => setOpen(true)}
+            className="flex h-11 w-full items-center justify-between gap-3 text-sm font-semibold snap hover:bg-wash"
+          >
+            <span>
+              View permit · {steps} step{steps === 1 ? "" : "s"}
+            </span>
+            {run.status !== "IDLE" ? <RunSign status={run.status} /> : null}
+          </button>
+        </div>
+        <div className="overflow-y-auto px-4 py-6 md:px-8">
+          {empty ? (
+            <div className="grid max-w-[72ch] gap-4">
+              <p className="text-lg">Ask about a policy, an order or a product. Each step the agent takes appears in the permit.</p>
+              <ul className="grid gap-2">
+                {SUGGESTIONS.map((s) => (
+                  <li key={s}>
+                    <button
+                      type="button"
+                      onClick={() => setFill((f) => ({ text: s, n: f.n + 1 }))}
+                      className="min-h-11 w-full border border-rule bg-surface px-4 py-2 text-left snap hover:border-ink"
+                    >
+                      {s}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+              {children}
+            </div>
+          ) : (
+            <ChatThread messages={messages} notes={notes} live={live} onOpen={setCitation} />
+          )}
+          {notice || createProblem ? (
+            <p className="mt-4 flex max-w-[72ch] items-start gap-2 border-y border-rule py-2 text-sm">
+              <Sign kind={notice?.startsWith("Connection lost") ? "running" : "failed"} label={notice ?? createProblem ?? ""} />
+            </p>
+          ) : null}
+        </div>
+        <div className="border-t border-rule bg-ground px-4 pt-3 pb-2 md:px-8">
+          <Composer key={fill.n} initial={fill.text || undefined} disabledReason={disabledReason} onSend={onSend} draftKey={`draft:${convId ?? "new"}`} />
+        </div>
+      </section>
+      <aside aria-label="Permit" className="hidden min-h-0 overflow-y-auto border-l border-rule bg-surface min-[1200px]:block">
+        <Permit run={run} variant="panel">
+          {gate}
+        </Permit>
+      </aside>
+      <Sheet open={open} onOpenChange={setOpen}>
+        <SheetContent
+          side="bottom"
+          className="h-dvh overflow-y-auto md:h-[70dvh] min-[1200px]:hidden"
+          onOpenAutoFocus={(e) => run.pending && e.preventDefault()}
+        >
+          <SheetTitle className="sr-only">Permit</SheetTitle>
+          <Permit run={run} variant="panel">
+            {gate}
+          </Permit>
+        </SheetContent>
+      </Sheet>
+      <p role="status" aria-atomic="true" className="sr-only">
+        {announce}
+      </p>
+      <CitationViewer citation={citation} onClose={() => setCitation(null)} />
+    </div>
+  );
+}
