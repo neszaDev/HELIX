@@ -8,16 +8,15 @@ import {
   Settings,
 } from "lucide-react";
 
-export type NavItem = { href: string; label: string; icon: LucideIcon; built: boolean };
+export type NavItem = { href: string; label: string; icon: LucideIcon };
 
-// shortcut: `built` marks routes that ship in later milestones (M8); drop it once all exist.
 export const NAV: NavItem[] = [
-  { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard, built: true },
-  { href: "/knowledge", label: "Knowledge", icon: BookOpenText, built: true },
-  { href: "/chat", label: "Chat", icon: MessageSquareText, built: true },
-  { href: "/agent-runs", label: "Agent runs", icon: ClipboardList, built: true },
-  { href: "/evaluations", label: "Evaluations", icon: Gauge, built: false },
-  { href: "/settings", label: "Settings", icon: Settings, built: true },
+  { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
+  { href: "/knowledge", label: "Knowledge", icon: BookOpenText },
+  { href: "/chat", label: "Chat", icon: MessageSquareText },
+  { href: "/agent-runs", label: "Agent runs", icon: ClipboardList },
+  { href: "/evaluations", label: "Evaluations", icon: Gauge },
+  { href: "/settings", label: "Settings", icon: Settings },
 ];
 
 export function navTitle(pathname: string): string {

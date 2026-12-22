@@ -25,6 +25,12 @@ describe("NavRail", () => {
     expect(within(desktop()).getByRole("link", { name: /Agent runs/ })).toHaveAttribute("href", "/agent-runs");
   });
 
+  it("every destination is a link now that all pages exist", () => {
+    rail();
+    const links = within(desktop()).getAllByRole("link").map((l) => l.getAttribute("href"));
+    expect(links).toEqual(["/dashboard", "/knowledge", "/chat", "/agent-runs", "/evaluations", "/settings"]);
+  });
+
   it("shows the pending badge with a status label", () => {
     rail(2);
     const status = within(desktop()).getByRole("status");

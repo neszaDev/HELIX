@@ -10,7 +10,6 @@ import { cn } from "@/lib/utils";
 
 import { NAV, type NavItem } from "./nav";
 
-const SOON = "Not built yet";
 const KEY = "helix.rail";
 
 function Badge({ count }: { count: number }) {
@@ -42,7 +41,7 @@ function RailItem({ item, active, badge, expanded }: { item: NavItem; active: bo
       </span>
     </>
   );
-  const body = item.built ? (
+  const body = (
     <Link
       href={item.href}
       aria-label={item.label}
@@ -54,21 +53,12 @@ function RailItem({ item, active, badge, expanded }: { item: NavItem; active: bo
     >
       {inner}
     </Link>
-  ) : (
-    <button
-      type="button"
-      aria-disabled="true"
-      aria-label={`${item.label} (${SOON.toLowerCase()})`}
-      className={cn(base, "cursor-not-allowed text-ink-muted/50")}
-    >
-      {inner}
-    </button>
   );
-  if (expanded && item.built) return body;
+  if (expanded) return body;
   return (
     <Tooltip>
       <TooltipTrigger asChild>{body}</TooltipTrigger>
-      <TooltipContent side="right">{item.built ? item.label : `${item.label} · ${SOON}`}</TooltipContent>
+      <TooltipContent side="right">{item.label}</TooltipContent>
     </Tooltip>
   );
 }
@@ -87,7 +77,7 @@ function TabItem({ item, active, badge }: { item: NavItem; active: boolean; badg
     </>
   );
   const base = "flex min-h-14 flex-1 flex-col items-center justify-center gap-1 border-t-2";
-  return item.built ? (
+  return (
     <Link
       href={item.href}
       aria-current={active ? "page" : undefined}
@@ -95,11 +85,6 @@ function TabItem({ item, active, badge }: { item: NavItem; active: boolean; badg
     >
       {inner}
     </Link>
-  ) : (
-    <span aria-disabled="true" title={SOON} className={cn(base, "border-transparent text-ink-muted/50")}>
-      {inner}
-      <span className="sr-only">({SOON.toLowerCase()})</span>
-    </span>
   );
 }
 
