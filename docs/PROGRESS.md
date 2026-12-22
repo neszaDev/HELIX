@@ -274,7 +274,7 @@ Earlier attempt, not used as evidence: Ollama `qwen3:4b` in Docker on this Mac r
 - A real model may write tool names as pseudo-citations (`[get_order_status]`); they are kept out of the citations but stay in the answer text.
 - A missing `GROQ_API_KEY` fails on the first chat, not at startup.
 
-**M4 acceptance status:** complete on local evidence, including the real-model run; awaiting the author's acceptance. CI not run (no remote).
+**M4 acceptance status:** ACCEPTED on 2026-12-22 by the author on local evidence (including the Groq real-model run). CI not run (no remote).
 
 ## Definition of Done (master prompt §11)
 
