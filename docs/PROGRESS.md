@@ -588,6 +588,7 @@ Each fix test-first (RED seen, then GREEN):
 - Run page model calls: no tab stop or scroll container where nothing scrolls (768, 1024, 1440 checked); model name wraps; stacked rows at 390 carry screen-reader labels Model, Purpose, Status (e2e).
 - a11y spec: seeded IDs must be UUIDs before a scan; new axe scans of the open citation viewer and the approval gate (inside the auto-opened permit sheet at 390). The gate scan found a real issue: the rail's "Agent runs" link had `aria-label` without its visible pending badge (`label-content-name-mismatch`). The link is now named from its content: "Agent runs 1 pending approval" (Vitest + axe).
 - Chat answers show the model's `**bold**`, `` `code` `` and "- " list markers as type, not syntax; citation buttons unchanged; text stays React-escaped (Vitest).
+- Agent-runs list (RunTable): stacked rows below md now carry screen-reader labels for Request and Latency; code, status sign, tools and tokens already name themselves (Vitest 184; runs + a11y e2e 13/13).
 - CI: `timeout-minutes` on every job (api 15, web 15, compose 25, secrets 5, ci-gate 5); actionlint 0.
 
 Evidence: API pytest 251 pass, ruff and mypy clean (100 files); Vitest 183, lint, typecheck, build, bundle scan clean; Compose rebuilt, SMOKE PASSED; Playwright 33/33 (a first full run lost 2 tests to `net::ERR_NETWORK_IO_SUSPENDED` while the host slept; both passed on rerun, then the full suite passed clean); detector `[]`.

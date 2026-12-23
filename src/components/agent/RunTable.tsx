@@ -10,6 +10,8 @@ export type Run = components["schemas"]["RunItem"];
 const TH = "h-10 px-3 text-left text-xs font-semibold text-ink-muted whitespace-nowrap";
 const TD = "px-3 py-2 align-top max-md:p-0";
 const UNIT = "md:hidden";
+// Stacked rows below md lose the header row; these name the cells that do not name themselves.
+const LABEL = "sr-only md:hidden";
 
 /** Run history: code, status sign, request, tools, tokens, latency, start. Stacks below md. */
 export function RunTable({ runs }: { runs: Run[] }) {
@@ -53,6 +55,7 @@ export function RunTable({ runs }: { runs: Run[] }) {
                 <RunSign status={r.status} />
               </td>
               <td className={`${TD} max-md:basis-full md:w-full md:max-w-0 md:truncate`} title={r.input}>
+                <span className={LABEL}>Request: </span>
                 {r.input}
               </td>
               <td className={`${TD} tabular text-right max-md:text-ink-muted`}>
@@ -64,6 +67,7 @@ export function RunTable({ runs }: { runs: Run[] }) {
                 <span className={UNIT}> tokens&nbsp;·</span>
               </td>
               <td className={`${TD} tabular text-right whitespace-nowrap max-md:text-ink-muted`}>
+                <span className={LABEL}>Latency: </span>
                 {r.latency_ms === null ? "—" : `${r.latency_ms} ms`}
               </td>
               <td className={`${TD} whitespace-nowrap text-ink-muted max-lg:hidden`}>{formatDate(r.started_at)}</td>

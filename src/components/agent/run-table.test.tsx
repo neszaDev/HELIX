@@ -47,6 +47,13 @@ describe("RunTable", () => {
     expect(screen.getByRole("link", { name: "Ask something in Chat" })).toHaveAttribute("href", "/chat");
   });
 
+  it("stacked rows name the cells that do not name themselves, for screen readers only", () => {
+    render(<RunTable runs={[run({ latency_ms: null })]} />);
+    for (const label of ["Request:", "Latency:"]) {
+      expect(screen.getByText(label)).toHaveClass("sr-only", "md:hidden");
+    }
+  });
+
   it("missing latency shows a dash", () => {
     render(<RunTable runs={[run({ latency_ms: null })]} />);
     expect(screen.getByText("—")).toBeInTheDocument();
