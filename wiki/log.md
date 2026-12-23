@@ -17,3 +17,6 @@ Updated `devagent.md` (status, commands, `sandbox.py`, sandbox lessons) from `do
 
 ## [2026-12-24] ingest | devagent sandbox third verification
 Updated `devagent.md` (V1 symlinked HEAD and commondir, V3 inherited git variables) from commit `6ec8ed3`, `docs/agent/ARCHITECTURE.md` §15 and run `cc13136a`.
+
+## [2026-12-24] ingest | devagent Claude runtime (A2)
+Updated `devagent.md` (status, runtime lessons) from `docs/agent/A2_PLAN.md`, commits `572ea4b`..`dc92f67`, and runs `48440db5`, `4ad10421` in `.devagent/state.db`.

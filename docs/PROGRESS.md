@@ -696,6 +696,31 @@ Evidence: API pytest 251 pass, ruff and mypy clean (100 files); Vitest 183, lint
   - A global `core.excludesFile`, `commit.gpgsign` or `safe.directory` no longer applies to devagent's host git.
 - Not done: the Claude Code runtime (`docs/agent/A2_PLAN.md` T1–T3) and A3.
 
+## 2026-12-24 · devagent A2 part 2: the Claude Code runtime on real sessions (branch `agent-a2`)
+
+- Request: A2 under the continuous-execution authorization, after the sandbox boundary was verified. Plan: `docs/agent/A2_PLAN.md`.
+- Built (commits `572ea4b`, `b8bb73b`, `f458772`, `dc92f67`, plus the prompt and doc commit after them):
+  - `runtime/claude.py` `ClaudeCodeRuntime`. Before and after every session, `claude auth status` must report `claude.ai` and `firstParty`, with an expiry at least a day past the session deadline. There is no `--bare` and no API-key path.
+  - The child environment is an allowlist.
+  - Every session runs `--restricted --strict-mcp-config` with the role's tools and the Bash allowlist in the permission layer. A fail-closed PreToolUse hook (`python -P`, `|| exit 2`, 60 s timeout) sits in a per-session settings file.
+  - Sessions use `--json-schema`, and `--session-id`, or `--resume` for FIX.
+  - The stream is read live. A bad `init` event, a usage limit or overage kills the process group at once, and the group is killed after every session.
+  - CLI: `devagent start --runtime claude [--claude-bin B]` refuses before any state when the login is not usable. FIX resumes the last developer session.
+  - Rulings D16 (the Planner reads files from its inputs) and D17 (memory files need approval) are listed for the author's review.
+- Independent review of the runtime: verdict FAIL, with C1 CRITICAL (the hook imported modules from the worktree) and M2–M6, L7–L9. All were fixed with tests seen failing first (`devagent/tests/test_review_a2.py`), and the key fixes were mutation-checked. Table: `docs/agent/A2_PLAN.md`.
+- Tests:
+  - `devagent/tests/test_claude_runtime.py`, against a fake `claude` that spends no usage;
+  - `test_a2_wiring.py`;
+  - `test_review_a2.py`.
+- Evidence (`cd devagent`, `uv run --offline …`): pytest 500 passed, excluding the new A3 tests, which were RED at this point and are committed with A3. ruff and `ruff format --check` were clean; mypy reported no issues in 21 files.
+- Real sessions: runs `48440db5` and `4ad10421` COMPLETED, each one trivial task with four OK sessions. The A2 checklist held: auth stayed `claude.ai`, the `init` events listed only the role's tools, and denies appeared in both the transcript and the audit. Details are in `docs/agent/A2_PLAN.md`.
+  - The first run found that the Reviewer could not read its artifact paths. Fixed in `dc92f67` and verified in the second run.
+  - Reported usage was 0.68 and 0.54 USD (as reported by the CLI; subscription, not billed).
+- Not verified:
+  - how a real usage-limit rejection looks in stream-json;
+  - how the CLI treats a hook timeout.
+- Risk: the subscription login expires 2027-01-01T12:08Z. Because of the one-day margin, devagent refuses sessions from 2026-12-31T12:08Z; run `/login` before then. The runs share the author's usage (seven-day utilization was 0.7 at the first probe).
+
 ## Definition of Done (master prompt §11)
 
 - [x] Product documentation exists (`PRODUCT.md`, `docs/PRD.md`)

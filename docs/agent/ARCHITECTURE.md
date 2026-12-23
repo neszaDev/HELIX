@@ -1,6 +1,6 @@
 # HELIX autonomous development agent: architecture
 
-Status: **APPROVED by the author on 2026-12-23, with the clarifications recorded in §11 (Decisions).** A0 is implemented and tested on branch `agent-a0` with the mock runtime only (evidence: `docs/PROGRESS.md`, 2026-12-23 devagent A0). The deviations in §13 were accepted by the author on 2026-12-23. A1 is implemented and tested on branch `agent-a1` (mock runtime only). C3 is decided (§15): the container sandbox is implemented, tested and independently verified three times on branch `agent-a2`. The rest of A2 and all of A3 are not started.
+Status: **APPROVED by the author on 2026-12-23, with the clarifications recorded in §11 (Decisions).** A0 is implemented and tested on branch `agent-a0` with the mock runtime only (evidence: `docs/PROGRESS.md`, 2026-12-23 devagent A0). The deviations in §13 were accepted by the author on 2026-12-23. A1 is implemented and tested on branch `agent-a1` (mock runtime only). C3 is decided (§15): the container sandbox is implemented, tested and independently verified three times on branch `agent-a2`. The Claude runtime (A2 T1–T3) is implemented, reviewed and verified on two real tasks (`docs/agent/A2_PLAN.md`). A3 is in progress (`docs/agent/A3_PLAN.md`).
 
 Scope: a supervised autonomous development agent (Mode B) that works on the HELIX repository one task at a time. It is a development tool. It is not part of the HELIX product and it ships in no product image.
 

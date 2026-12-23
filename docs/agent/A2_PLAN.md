@@ -1,6 +1,6 @@
 # A2: autonomous engineering with real Claude Code sessions. Implementation plan
 
-Status: written 2026-12-23 under the author's continuous-execution authorization, inside the approved design (`ARCHITECTURE.md` AD-03, AD-04, AD-09, AD-10, §9). Branch `agent-a2`. The container sandbox (§15) is the first part of A2 and is done; this plan covers the rest.
+Status: written 2026-12-23 under the author's continuous-execution authorization, inside the approved design (`ARCHITECTURE.md` AD-03, AD-04, AD-09, AD-10, §9). Branch `agent-a2`. The container sandbox (§15) is the first part of A2. **T1–T3 are implemented, tested and verified on real Claude sessions (2026-12-24, evidence below).**
 
 **Goal:** the orchestrator drives real, bounded Claude Code sessions (Planner, Developer, Reviewer) on the author's subscription login. Every repository command runs in the sandbox, and every session is checked, recorded and classified.
 
@@ -97,3 +97,26 @@ The reviewer confirmed these hold:
 - FIX resume is scoped to the current iteration.
 
 The real stream sample contains no account email.
+
+## A2 verification on real tasks (T3, 2026-12-24)
+
+Two real runs used the claude runtime on the author's subscription login (CLI 2.1.331, model `claude-opus-5-5`), each on one trivial task with `tasks_per_run = 1`. Gates ran in the sandbox.
+
+| Run | Task | Sessions (all OK) | Gates | Result |
+|---|---|---|---|---|
+| `48440db5` | `e906ea97`: add `api/app/core/a2_probe.py` plus a test | planner, developer RED, developer GREEN, reviewer | RED api-new-tests FAIL, then PASS. whitespace, api-pytest, api-ruff, api-format and api-mypy PASS. Web gates SKIPPED (api-only change). | COMPLETED, commit `10f62d0` on the task branch |
+| `4ad10421` | `7b77e936`: same shape, after the Reviewer fix `dc92f67` | the same four | the same | COMPLETED; reviewer APPROVED with the diff inline and no denials |
+
+Checklist (ARCHITECTURE §9):
+- **`authMethod` stays `claude.ai`:** held. `claude auth status` gave `claude.ai`/`firstParty` before and after both runs.
+- **The `init` event lists only the role's tools, no MCP servers and no user plugins:** held. Planner `[StructuredOutput]`; Developer `Bash, Edit, Glob, Grep, Read, StructuredOutput, Write`; Reviewer `Bash, Glob, Grep, Read, StructuredOutput`. `mcp_servers` was empty, and every plugin's `path` was `builtin`. `--bare` was never in the argv.
+- **A denied command appears in both the transcript and `audit_events`:** held. The Developer's `pytest --version` was in the result's `permission_denials` and in a `policy_deny` audit row ("command not on the allowlist: pytest"). Chained shell commands and `uv` were denied the same way.
+- **No `ANTHROPIC_*` variable reaches the child:** held. The child environment is built from an allowlist (tested with the fake binary). The runtime accepted every session only after the live `init` event reported `apiKeySource` `none`. Note: the stored transcript shows that field as `[REDACTED]`, because the redactor masks key-named fields.
+- **Usage-limit sample:** every session's `rate_limit_event` reported `status` `allowed` and `isUsingOverage` false. A real rejection has still not been captured, so detection of one rests on the fail-safe rule (any status other than `allowed` is a limit).
+
+Found by T3 and fixed:
+- **M4 confirmed:** the CLI runs PreToolUse hooks on `StructuredOutput` (`policy_allow` rows). Without the review fix, every session would have ended INVALID_OUTPUT.
+- **The Reviewer was given artifact paths outside its worktree.** The hook denied the reads, so the first review ran without the diff. Fixed in `dc92f67`: the diff (capped at 60k characters) and the RED log tails are inline. Verified in run `4ad10421`.
+- **Developers kept trying to run tests,** which wastes turns. The Developer prompt now says gates run in the sandbox and lists the allowed shell commands.
+
+Reported usage, as the CLI reported it (not billed; subscription): run `48440db5` 0.68 USD, run `4ad10421` 0.54 USD.

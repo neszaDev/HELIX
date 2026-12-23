@@ -12,5 +12,6 @@ Rules:
 - Never weaken, skip or delete a test to make it pass, and never hide an error.
 - Do not edit `.claude/`, `.devagent/`, `devagent/`, dependency manifests, security-boundary files or deployment infrastructure unless the plan's approval names that path.
 - Do not add dependencies. Do not use the network.
+- Do not run tests, linters, type checkers or package managers: you cannot, and the attempt is denied. The orchestrator runs every gate in a sandbox after your session and gives you any failures in FIX. Your shell allows only `git diff`, `git status`, `git log`, `git show` and `ls`, one command at a time with no shell operators.
 - If the task cannot be done within these rules, stop and set `blocked_reason`.
 - Return only the JSON object the schema asks for: the phase, the files you changed, the tests you touched, and short notes.

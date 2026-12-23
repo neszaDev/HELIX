@@ -1,6 +1,6 @@
 # devagent (autonomous development agent)
 
-Sources: `docs/agent/ARCHITECTURE.md` (design, §13 deviations), `docs/agent/A0_PLAN.md`, the code under `devagent/src/devagent/`, and the 2026-12-23 devagent A0 entry in `docs/PROGRESS.md`. Status: A0 and A1 implemented with the mock runtime only (`docs/agent/A1_PLAN.md`). The container sandbox (C3, `docs/agent/ARCHITECTURE.md` §15) is implemented and reviewed on branch `agent-a2`. The Claude runtime (`docs/agent/A2_PLAN.md`) and A3 are not started.
+Sources: `docs/agent/ARCHITECTURE.md` (design, §13 deviations), `docs/agent/A0_PLAN.md`, the code under `devagent/src/devagent/`, and the 2026-12-23 devagent A0 entry in `docs/PROGRESS.md`. Status: A0 and A1 implemented with the mock runtime only (`docs/agent/A1_PLAN.md`). The container sandbox (C3, `docs/agent/ARCHITECTURE.md` §15) is implemented and reviewed on branch `agent-a2`. The Claude runtime (`docs/agent/A2_PLAN.md`) is implemented and verified on two real tasks. A3 is in progress.
 
 ## What it is
 
@@ -65,3 +65,11 @@ CLI (the package is not installed, so set `PYTHONPATH=src`): `PYTHONPATH=src uv 
 - pnpm 11 reinstalls before `pnpm run` unless `pnpm_config_verify_deps_before_run=false`. The `npm_config_` spelling is ignored (commit `48b1d84`).
 - `next/font/google` fetches fonts during `next build`, so `web-build` and `bundle-secrets` cannot run offline. They are SKIPPED with that reason, not given network.
 - Docker Desktop caches bind paths. A directory deleted and recreated at the same path can fail to mount ("bind source path does not exist"), so use a new path.
+
+## Lessons from the Claude runtime (A2, 2026-12-24)
+
+- `python -m` puts the cwd first on `sys.path`. A hook that runs in the worktree must use `python -P`, or a `json.py` written by the Developer runs as host code (review C1, `docs/agent/A2_PLAN.md`).
+- The CLI runs PreToolUse hooks on `StructuredOutput` too (seen in run `48440db5`). A hook that denies unknown tools must allow it, or every session ends without output.
+- Every stream-json session emits `rate_limit_event.rate_limit_info` with `status`, `resetsAt` and `isUsingOverage` (sample from 2026-12-24). devagent treats any status other than `allowed`, or any overage, as a usage limit.
+- `--restricted` confines file tools to the working directory. Inputs that point at files elsewhere (artifacts) are unreadable: pass their text inline (commit `dc92f67`).
+- `claude auth status` prints JSON that includes the account email. Read only the checked fields.
