@@ -1,6 +1,6 @@
 # devagent configuration for the HELIX repo. Paths are relative to the repo root.
-# Gates mirror docs/AGENT_LOOP_BRIEF.md §6. The A0 acceptance tests use fake gates; these
-# real gates have not been run by devagent yet (first real use: A2).
+# Gates mirror docs/AGENT_LOOP_BRIEF.md §6. Every gate that runs repository code runs in the
+# container sandbox (docs/agent/ARCHITECTURE.md §15); there is no host fallback.
 
 base_branch = "m9-deploy-readiness"          # Q2: agent branches start here; never merged by devagent
 worktree_root = "../Customer_support.worktrees"  # Q3: outside the repo
@@ -15,19 +15,30 @@ session_timeout_s = 1800
 task_timeout_s = 7200
 sessions_per_run = 40
 
-# ---- workspace setup (local caches only; no global installs) ----------------------------
-[[setup]]
-name = "web-deps"
-command = ["pnpm", "install", "--frozen-lockfile", "--offline"]
-classes = ["web"]
-timeout_s = 600
+# ---- container sandbox (§15) ----------------------------------------------------------------
+# `devagent sandbox build` builds devagent-gates:<hash of these files at base_branch>. A worktree
+# whose manifests differ gets UNVERIFIED gates until the image is rebuilt.
+[sandbox]
+image = "devagent-gates"
+dockerfile = "devagent/sandbox/Dockerfile"
+manifests = ["package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml", "api/pyproject.toml", "api/uv.lock", "api/.python-version"]
+node_modules = true
+cache_dirs = ["node_modules/.vite-temp", "node_modules/.vite", "node_modules/.cache"]
+memory = "4g"
+cpus = "4"
+pids = 1024
+tmpfs_mb = 1024
+# pnpm 11 reinstalls before `pnpm run` when it thinks deps are stale; they come from the image
+env = { npm_config_verify_deps_before_run = "false", UV_CACHE_DIR = "/tmp/uv" }
 
-[[setup]]
-name = "api-deps"
-command = ["uv", "sync", "--frozen", "--offline"]
-cwd = "api"
-classes = ["api"]
-timeout_s = 600
+[sandbox.postgres]
+image = "pgvector/pgvector:pg17"
+init = "docker/db/init.sql"
+database = "helix"
+user = "helix"
+env = { TEST_PG = "postgresql+psycopg://helix:helix@{host}:5432" }
+
+# Dependencies come from the sandbox image, so there are no setup gates.
 
 # ---- RED: the planned new tests must fail first, then pass in VERIFY --------------------
 [[red_gates]]
@@ -36,7 +47,7 @@ command = ["uv", "run", "pytest", "-q", "-p", "no:randomly", "{tests}"]
 cwd = "api"
 match = "api/tests/**"
 classes = ["api"]
-precheck = ["python3", "-c", "import socket; socket.create_connection(('127.0.0.1', 5432), 2)"]
+services = ["postgres"]
 
 [[red_gates]]
 name = "web-new-tests"
@@ -48,6 +59,7 @@ classes = ["web"]
 [[gates]]
 name = "whitespace"
 command = ["git", "diff", "--check", "HEAD"]
+host = true
 
 [[gates]]
 name = "api-pytest"
@@ -55,7 +67,7 @@ command = ["uv", "run", "pytest", "-q", "-p", "no:randomly"]
 cwd = "api"
 classes = ["api"]
 timeout_s = 1200
-precheck = ["python3", "-c", "import socket; socket.create_connection(('127.0.0.1', 5432), 2)"]
+services = ["postgres"]
 
 [[gates]]
 name = "api-ruff"
@@ -90,33 +102,35 @@ name = "web-typecheck"
 command = ["pnpm", "typecheck"]
 classes = ["web"]
 
+# next/font/google downloads the fonts during `next build`; the sandbox has no network.
 [[gates]]
 name = "web-build"
 command = ["env", "API_ORIGIN=http://localhost:8000", "pnpm", "build"]
 classes = ["web"]
 timeout_s = 1200
+unsupported = "next build fetches Google Fonts and the sandbox has no network"
 
 [[gates]]
 name = "bundle-secrets"
 command = ["scripts/check_bundle_secrets.sh"]
 classes = ["web"]
+unsupported = "scans the web-build output, which the sandbox cannot produce offline"
 
-# Shared Compose stack (ARCHITECTURE R3): rebuilds the `helix` containers from worktree code.
+# The Compose stack needs the host Docker socket, which no sandbox is given.
 [[gates]]
 name = "stack-up"
 command = ["docker", "compose", "-p", "helix", "up", "-d", "--build", "--wait"]
 classes = ["api", "web"]
-timeout_s = 1800
-precheck = ["docker", "info"]
+unsupported = "needs the host Docker socket"
 
 [[gates]]
 name = "smoke"
 command = ["scripts/smoke_compose.sh"]
 classes = ["api", "web"]
-timeout_s = 900
+unsupported = "needs the host Docker socket"
 
 [[gates]]
 name = "e2e"
 command = ["pnpm", "e2e"]
 classes = ["api", "web"]
-timeout_s = 1200
+unsupported = "needs the host Docker socket"

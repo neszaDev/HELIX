@@ -6,6 +6,7 @@ import pytest
 
 from devagent.config import Gate
 from devagent.verify import met, run_gates
+from tests.harness import HostExecutor
 
 
 def _g(name: str, *cmd: str, **kw: object) -> Gate:
@@ -19,7 +20,9 @@ def _run(
     change_class: str = "api",
     tests: tuple[str, ...] = (),
 ):  # type: ignore[no-untyped-def]
-    return run_gates(tmp_path, gates, change_class, expect, tmp_path / "logs", tests)
+    return run_gates(
+        tmp_path, gates, change_class, expect, tmp_path / "logs", tests, executor=HostExecutor()
+    )
 
 
 def test_exit_0_is_pass(tmp_path: Path) -> None:

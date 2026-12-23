@@ -92,16 +92,9 @@ def test_in_worktree_edit_allowed(wt: Path) -> None:
 @pytest.mark.parametrize(
     "cmd",
     [
-        "uv run pytest -q tests/test_x.py",
-        "uv run ruff check .",
-        "uv run mypy app",
-        "pnpm test",
-        "pnpm lint",
-        "pnpm typecheck",
         "git diff",
         "git status --short",
         "git log -3",
-        "uv run --directory api pytest -q",
         "ls src",
     ],
 )

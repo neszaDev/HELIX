@@ -1,4 +1,8 @@
-"""Deterministic gate runner (AD-07). SKIPPED and UNVERIFIED never count as PASS."""
+"""Deterministic gate runner (AD-07). SKIPPED and UNVERIFIED never count as PASS.
+
+Gates that run repository code go to an Executor: in production the DockerSandbox (§15). Only
+`host` gates (`git diff`, checked by config) run here on the host. There is no host fallback.
+"""
 
 from __future__ import annotations
 
@@ -11,12 +15,31 @@ import time
 from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Protocol
 
 from devagent.config import Gate
 from devagent.policy import child_env, match_any
 from devagent.redact import redact
 
 TAIL_CHARS = 2048
+# docker run: 125 the container could not start, 126 not executable, 127 not found
+LAUNCH_ERRORS = {125: "the sandbox could not run the gate", 126: "not executable", 127: "not found"}
+
+
+class Executor(Protocol):
+    def workdir(self, worktree: Path) -> str: ...
+
+    def preflight(self, worktree: Path) -> str | None: ...
+
+    def run(
+        self,
+        argv: Sequence[str],
+        worktree: Path,
+        cwd_rel: str,
+        timeout_s: int,
+        log: Path,
+        services: Sequence[str] = (),
+    ) -> tuple[int | None, str]: ...
 
 
 @dataclass(frozen=True)
@@ -32,7 +55,7 @@ class GateResult:
     tail: str
 
 
-def _expand(gate: Gate, tests: Sequence[str], cwd: Path) -> list[str] | None:
+def _expand(gate: Gate, tests: Sequence[str], root: str) -> list[str] | None:
     """Expand {tests} and {worktree}. None means no plan test applies to this gate."""
     chosen = [t for t in tests if gate.match is None or match_any(t, [gate.match])]
     if gate.cwd != ".":
@@ -45,7 +68,7 @@ def _expand(gate: Gate, tests: Sequence[str], cwd: Path) -> list[str] | None:
                 return None
             argv.extend(chosen)
         else:
-            argv.append(part.replace("{worktree}", str(cwd)))
+            argv.append(part.replace("{worktree}", root))
     return argv
 
 
@@ -83,17 +106,25 @@ def run_gates(
     expect: str,
     log_dir: Path,
     tests: Sequence[str] = (),
+    *,
+    executor: Executor,
 ) -> list[GateResult]:
     log_dir.mkdir(parents=True, exist_ok=True)
     results: list[GateResult] = []
+    refusal: list[str | None] = []  # the executor's preflight, asked once per call
     for gate in gates:
         if change_class != "mixed" and not ({"any", change_class} & gate.classes):
             results.append(_skip(gate, expect, f"not required for change class {change_class}"))
             continue
-        argv = _expand(gate, tests, cwd)
+        if gate.unsupported:
+            results.append(_skip(gate, expect, gate.unsupported))
+            continue
+        argv = _expand(gate, tests, str(cwd) if gate.host else executor.workdir(cwd))
         if argv is None:
             results.append(_skip(gate, expect, "no planned test matches this gate"))
             continue
+        if gate.host:  # config allows only `git diff` here; never an external diff or textconv
+            argv = [*argv[:2], "--no-ext-diff", "--no-textconv", *argv[2:]]
         command = shlex.join(argv)
         run_dir = cwd / gate.cwd
         if not run_dir.is_dir():
@@ -101,40 +132,36 @@ def run_gates(
                 _skip(gate, expect, f"gate directory {gate.cwd} missing", "UNVERIFIED", command)
             )
             continue
-        if (
-            shutil.which(argv[0], path=child_env().get("PATH")) is None
-            and not (run_dir / argv[0]).is_file()
-        ):
-            results.append(_skip(gate, expect, f"{argv[0]} not found", "UNVERIFIED", command))
-            continue
         log = log_dir / f"{len(list(log_dir.iterdir())):03d}-{gate.name}.log"
-        if gate.precheck:
-            code, why = (
-                (None, "precheck executable missing")
-                if shutil.which(gate.precheck[0]) is None
-                else _run_one(list(gate.precheck), run_dir, 30, log)
-            )
-            if code != 0:
-                results.append(
-                    _skip(gate, expect, f"precheck failed: {why or code}", "UNVERIFIED", command)
-                )
+        if gate.host:
+            if shutil.which(argv[0], path=child_env().get("PATH")) is None:
+                results.append(_skip(gate, expect, f"{argv[0]} not found", "UNVERIFIED", command))
                 continue
-        start = time.monotonic()
-        code, why = _run_one(argv, run_dir, gate.timeout_s, log)
+            start = time.monotonic()
+            code, why = _run_one(argv, run_dir, gate.timeout_s, log)
+        else:
+            if not refusal:
+                refusal.append(executor.preflight(cwd))
+            if refusal[0]:
+                results.append(_skip(gate, expect, refusal[0], "UNVERIFIED", command))
+                continue
+            if gate.precheck:
+                code, why = executor.run(gate.precheck, cwd, gate.cwd, 30, log)
+                if code != 0:
+                    reason = f"precheck failed: {why or f'exit {code}'}"
+                    results.append(_skip(gate, expect, reason, "UNVERIFIED", command))
+                    continue
+            start = time.monotonic()
+            code, why = executor.run(argv, cwd, gate.cwd, gate.timeout_s, log, gate.services)
         ms = int((time.monotonic() - start) * 1000)
-        text = redact(log.read_text(errors="replace"))
+        text = redact(log.read_text(errors="replace")) if log.exists() else ""
         log.write_text(text)
+        launch = LAUNCH_ERRORS.get(code) if code is not None else None
+        result = "PASS" if code == 0 else "UNVERIFIED" if launch else "FAIL"
+        reason = why or ("" if code == 0 else f"exit {code}" + (f": {launch}" if launch else ""))
         results.append(
             GateResult(
-                gate.name,
-                command,
-                expect,
-                "PASS" if code == 0 else "FAIL",
-                why or ("" if code == 0 else f"exit {code}"),
-                code,
-                ms,
-                str(log),
-                text[-TAIL_CHARS:],
+                gate.name, command, expect, result, reason, code, ms, str(log), text[-TAIL_CHARS:]
             )
         )
     return results

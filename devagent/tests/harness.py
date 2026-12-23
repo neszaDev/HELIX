@@ -2,6 +2,7 @@
 
 import copy
 import json
+from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
@@ -10,10 +11,39 @@ from devagent.orchestrator import Orchestrator
 from devagent.runtime.mock import MockRuntime
 from devagent.states import State
 from devagent.store import Store
+from devagent.verify import _run_one
 from devagent.workspace import Workspaces
 from tests.conftest import FIXTURES, config_toml, git
 
 BASE = json.loads((FIXTURES / "mock_script.json").read_text())
+
+
+class HostExecutor:
+    """TEST ONLY: runs gates on the host. Never reachable from config or the CLI (§15).
+
+    The in-process orchestrator tests use it so they test the state machine, not Docker; the
+    subprocess CLI tests and tests/test_sandbox_docker.py use the real DockerSandbox.
+    """
+
+    def workdir(self, worktree: Path) -> str:
+        return str(worktree)
+
+    def preflight(self, worktree: Path) -> str | None:
+        return None
+
+    def run(
+        self,
+        argv: Sequence[str],
+        worktree: Path,
+        cwd_rel: str,
+        timeout_s: int,
+        log: Path,
+        services: Sequence[str] = (),
+    ) -> tuple[int | None, str]:
+        try:
+            return _run_one(list(argv), worktree / cwd_rel, timeout_s, log)
+        except FileNotFoundError:
+            return 127, f"{argv[0]} not found"
 
 
 class Env:
@@ -24,7 +54,9 @@ class Env:
         self.store = Store.open(self.config.state_dir / "state.db")
         self.runtime = MockRuntime(script)
         self.ws = Workspaces(repo, self.config.worktree_root)
-        self.orch = Orchestrator(self.store, self.runtime, self.ws, self.config)
+        self.orch = Orchestrator(
+            self.store, self.runtime, self.ws, self.config, executor=HostExecutor()
+        )
         self.run_id = self.store.create_run("main", "mock", {})
         self.store.set_state(self.run_id, State.ORIENT, "start")
 

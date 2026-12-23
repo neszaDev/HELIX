@@ -20,6 +20,7 @@ from devagent.orchestrator import Orchestrator
 from devagent.recovery import LockHeld, acquire_lock, lock_status, reconcile, release, resume
 from devagent.runtime.base import Runtime
 from devagent.runtime.mock import MockRuntime
+from devagent.sandbox import SandboxError, build
 from devagent.states import TERMINAL, State
 from devagent.store import Store
 from devagent.tasks import discover, enqueue
@@ -247,6 +248,19 @@ def cmd_reconcile(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_sandbox_build(args: argparse.Namespace) -> int:
+    cfg, store, _ = _setup(args)
+    ref = args.ref or cfg.base_branch
+    log = cfg.state_dir / "sandbox-build.log"
+    try:
+        image = build(cfg, ref, log)
+    except SandboxError as e:
+        raise Refused(str(e)) from e
+    store.audit("operator", "sandbox_build", {"image": image, "ref": ref})
+    print(image)
+    return 0
+
+
 def cmd_hook(args: argparse.Namespace) -> int:
     try:
         store = Store.open(Path(args.db))
@@ -297,6 +311,12 @@ def build_parser() -> argparse.ArgumentParser:
     dis.add_argument("--dry-run", action="store_true")
     dis.add_argument("--json", action="store_true")
     dis.set_defaults(func=cmd_discover)
+    sb = sub.add_parser("sandbox", help="the verification container (§15)").add_subparsers(
+        dest="sandbox_cmd", required=True
+    )
+    sbb = sb.add_parser("build", help="build the gate image from the base branch's manifests")
+    sbb.add_argument("--ref", help="git ref to read the manifests from (default: base branch)")
+    sbb.set_defaults(func=cmd_sandbox_build)
     hook = sub.add_parser("hook", help="Claude Code hook entry points").add_subparsers(
         dest="hook_cmd", required=True
     )

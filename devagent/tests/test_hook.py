@@ -34,7 +34,7 @@ def test_hook_allows_in_worktree_edit_exit_0(env: tuple[Path, Store, str]) -> No
     wt = env[0]
     assert _call(env, "Edit", file_path=str(wt / "a.py"), old_string="", new_string="x")[0] == 0
     assert _call(env, "Write", file_path="b.py", content="x")[0] == 0
-    assert _call(env, "Bash", command="uv run pytest -q")[0] == 0
+    assert _call(env, "Bash", command="git diff HEAD")[0] == 0
     assert _call(env, "Grep", pattern="x")[0] == 0
 
 

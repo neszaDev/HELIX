@@ -3,6 +3,7 @@ from pathlib import Path
 import pytest
 
 from devagent.config import Config, ConfigError, Limits, load_config
+from tests.conftest import SANDBOX_TOML
 
 
 def test_defaults_match_architecture() -> None:
@@ -18,6 +19,7 @@ def test_override_from_toml(tmp_path: Path) -> None:
         "[limits]\ntasks_per_run = 2\n"
         '[[gates]]\nname = "unit"\ncommand = ["true"]\n'
         '[[red_gates]]\nname = "new"\ncommand = ["sh", "{tests}"]\nmatch = "tests/**"\n'
+        + SANDBOX_TOML  # gates that run repository code need one (§15)
     )
     cfg = load_config(f, repo=tmp_path)
     assert isinstance(cfg, Config)

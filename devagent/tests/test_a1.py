@@ -55,7 +55,7 @@ BRIEF = """# Brief
 """
 
 
-def seed(repo: Path) -> None:
+def seed(repo: Path, env_file: bool = True) -> None:
     files = {
         "docs/PROGRESS.md": PROGRESS,
         "docs/AGENT_LOOP_BRIEF.md": BRIEF,
@@ -65,6 +65,8 @@ def seed(repo: Path) -> None:
         "api/app/core/limits.py": "# shortcut: no rate limit on register; add one later.\n",
         "src/.env.local": f"# shortcut: secret stuff\nGROQ_API_KEY={FAKE_SECRET}\n",
     }
+    if not env_file:  # the sandbox refuses to mount a worktree that holds one (§15)
+        del files["src/.env.local"]
     for rel, text in files.items():
         p = repo / rel
         p.parent.mkdir(parents=True, exist_ok=True)
@@ -179,8 +181,8 @@ def test_at15_planner_gets_rules_and_candidate_files(
     assert not any(".env" in f for f in plan.inputs["candidate_files"])
 
 
-def _discovered_cli(cli: Callable[..., Cli], repo: Path) -> Cli:
-    seed(repo)
+def _discovered_cli(cli: Callable[..., Cli], repo: Path, env_file: bool = False) -> Cli:
+    seed(repo, env_file)
     c = cli(tasks_per_run=1)
     out = c("discover")
     assert out.returncode == 0, out.stderr
@@ -213,6 +215,19 @@ def test_at16_record_writes_progress_and_wiki_in_the_task_commit(
     assert "PASS" in progress and c.run()["id"][:8] in progress
     wiki = git(repo, "show", f"{sha}:wiki/log.md")
     assert wiki.count(marker) == 1 and "ingest | agent task" in wiki
+
+
+def test_tracked_env_file_blocks_the_run_instead_of_mounting_it(
+    cli: Callable[..., Cli], repo: Path
+) -> None:
+    c = _discovered_cli(cli, repo, env_file=True)
+    out = c.start()
+    assert out.returncode == 3, out.stdout + out.stderr
+    run = c.run()
+    assert run["state"] == "BLOCKED" and "UNVERIFIED" in run["halt_reason"]
+    [vr] = c.q("select result, reason from verification_runs")
+    assert vr["result"] == "UNVERIFIED" and "env file src/.env.local" in vr["reason"]
+    assert c.commits() == []
 
 
 def test_discover_cli_dry_run_queues_nothing(cli: Callable[..., Cli], repo: Path) -> None:

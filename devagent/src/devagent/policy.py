@@ -139,15 +139,9 @@ def check_path(
     return Decision(True, f"{op} inside worktree")
 
 
+# D15: no test runner here. Running tests runs repository code, which happens only in the
+# container sandbox (ARCHITECTURE §15); the orchestrator runs the gates and reports them.
 _ALLOWED: tuple[tuple[str, ...], ...] = (
-    ("uv", "run", "pytest"),
-    ("uv", "run", "ruff"),
-    ("uv", "run", "mypy"),
-    ("pnpm", "test"),
-    ("pnpm", "lint"),
-    ("pnpm", "typecheck"),
-    ("pnpm", "exec", "vitest"),
-    ("pnpm", "exec", "eslint"),
     ("git", "diff"),
     ("git", "status"),
     ("git", "log"),
@@ -175,10 +169,6 @@ _FORBIDDEN_TEXT = (
 )
 
 
-def _dir_ok(value: str) -> bool:
-    return bool(value) and not value.startswith("/") and ".." not in PurePosixPath(value).parts
-
-
 def check_command(cmd: str) -> Decision:
     if not cmd.strip():
         return Decision(False, "empty command", Tier.NEVER)
@@ -189,11 +179,6 @@ def check_command(cmd: str) -> Decision:
         argv = shlex.split(cmd)
     except ValueError as e:
         return Decision(False, f"unparseable command: {e}", Tier.NEVER)
-    # `uv run --directory api pytest`: drop the option once its value is checked
-    if argv[:2] == ["uv", "run"] and len(argv) > 3 and argv[2] in ("--directory", "--project"):
-        if not _dir_ok(argv[3]):
-            return Decision(False, "directory must be relative and inside the worktree", Tier.NEVER)
-        argv = argv[:2] + argv[4:]
     for arg in argv[1:]:
         value = arg.split("=", 1)[1] if arg.startswith("-") and "=" in arg else arg
         if arg.startswith("~") or "=~" in arg or ":~" in arg:  # tilde the shell expands
@@ -290,9 +275,9 @@ def diff_gate(
     return out
 
 
-_CREDENTIAL_NAME = re.compile(r"(?i)(KEY|TOKEN|SECRET|PASSWORD|CREDENTIAL|^ANTHROPIC_)")
+CREDENTIAL_NAME = re.compile(r"(?i)(KEY|TOKEN|SECRET|PASSWORD|CREDENTIAL|^ANTHROPIC_)")
 
 
 def child_env(env: Mapping[str, str] = os.environ) -> dict[str, str]:
     """Environment for child processes with credentials removed (AD-04)."""
-    return {k: v for k, v in env.items() if not _CREDENTIAL_NAME.search(k)}
+    return {k: v for k, v in env.items() if not CREDENTIAL_NAME.search(k)}

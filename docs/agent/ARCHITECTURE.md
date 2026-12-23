@@ -495,3 +495,29 @@ A second fresh reviewer read the A1 change plus the fixes above. Regression test
 | 13 | The reviewer prompt spelled severities in lowercase; the schema wants uppercase. | Fixed. |
 | 8, 10, 11, 14 | Each resume restarts the task clock (bounded by the session limits); dedupe keys use mutable text and stale tasks are never retired; `discovery_ref = "HEAD"` follows the main checkout's branch and an unknown ref queues nothing silently; the `mid_tx` seam covers transition writes only. | Deferred minors. |
 
+
+---
+
+## 15. Decision: container isolation for agent-triggered execution (C3, I10)
+
+**Decided by the author on 2026-12-23: Option 1, container-based isolation.** Agent-triggered execution of repository-controlled code (gates, RED checks, setup, prechecks, the scripts they call) runs only inside a throwaway container. There is no fallback to host execution: when isolation cannot be shown, the gate is UNVERIFIED and the task cannot commit.
+
+### Boundary
+
+| Rule | How |
+|---|---|
+| Only the task worktree is mounted | one bind mount, worktree → `/work`; refused when the path is the main checkout, inside it, or a home directory. Dependencies come from the image (`node_modules` through a read-only named volume `devagent-nm-<tag>`, the API venv and embedding model in `/opt`). |
+| No credentials, `env/.env`, home, SSH socket, main checkout or Docker socket | the container's environment is an explicit allowlist (no host variables are inherited); no other mount; a worktree that holds any `.env`/`.env.*` file is refused. |
+| No network by default | `--network none`. A gate that declares `services = ["postgres"]` gets a per-run `--internal` network (no route out) shared only with a throwaway `pgvector` container. |
+| Non-root, restricted filesystem | `--user <host uid>:<gid>`, `--read-only` root, `/tmp` as a size-limited tmpfs, `--cap-drop ALL`, `--security-opt no-new-privileges`. |
+| Limits and timeouts | `--memory` (= `--memory-swap`), `--cpus`, `--pids-limit`; on timeout the container is removed (`docker rm -f`), not only the client. |
+| Image provenance | `devagent sandbox build` builds `devagent-gates:<tag>` from the **base branch's** dependency manifests (`git show`, never the worktree); `<tag>` is a hash of those manifests. A worktree whose manifests hash differently is UNVERIFIED ("rebuild the sandbox image"). Building the image uses the network; running gates never does. |
+
+### What still runs on the host
+
+- The orchestrator itself, its git operations, and `git diff --check` (a gate marked `host = true`; the loader allows only `git diff` there).
+- Nothing else. The Compose stack, smoke and Playwright gates need the host Docker socket, which a sandbox must not have, so devagent records them as SKIPPED ("needs the host Docker socket") and never runs them. A human runs them before merging.
+
+### Separation from Claude Code permissions
+
+Claude Code sessions keep their own layers (tool allowlist, hook, `--permission-mode`). The Developer's Bash allowlist no longer includes test runners (`uv run pytest/ruff/mypy`, `pnpm test/lint/typecheck`, `pnpm exec …`): they would run repository code on the host. The Developer gets test feedback only from the orchestrator's sandboxed RED/VERIFY gates (deviation D15). Sandbox settings live in `devagent/config.toml` `[sandbox]` (a protected path) and are never visible to or changeable by a session.

@@ -47,7 +47,7 @@ def test_c2_shell_expansion_and_no_index_are_denied(cmd: str) -> None:
 
 
 def test_c2_plain_allowlisted_commands_still_pass() -> None:
-    for cmd in ("uv run pytest -q api/tests/test_x.py", "git diff HEAD", "ls src/app"):
+    for cmd in ("git diff HEAD -- api/tests/test_x.py", "git diff HEAD", "ls src/app"):
         assert check_command(cmd).allowed, cmd
 
 

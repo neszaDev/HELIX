@@ -35,6 +35,14 @@ RED_GATE = 'for t in "$@"; do sh "$t" || exit 1; done'
 SUITE_GATE = 'for t in tests/*.sh; do sh "$t" || exit 1; done'
 
 
+TEST_IMAGE = "devagent-test-sandbox"
+TEST_DOCKERFILE = FIXTURES / "sandbox.Dockerfile"
+SANDBOX_TOML = (
+    f'[sandbox]\nimage = "{TEST_IMAGE}"\ndockerfile = "{TEST_DOCKERFILE}"\n'
+    'memory = "256m"\ncpus = "1"\npids = 128\ntmpfs_mb = 16\n'
+)
+
+
 def config_toml(worktree_root: Path, **limits: int) -> str:
     lim = "".join(f"{k} = {v}\n" for k, v in limits.items())
     return (
@@ -43,7 +51,17 @@ def config_toml(worktree_root: Path, **limits: int) -> str:
         f'[[red_gates]]\nname = "new-tests"\ncommand = ["sh", "-c", \'{RED_GATE}\', "sh", '
         f'"{{tests}}"]\n'
         f'[[gates]]\nname = "suite"\ncommand = ["sh", "-c", \'{SUITE_GATE}\']\n'
+        f"{SANDBOX_TOML}"
     )
+
+
+@pytest.fixture(scope="session")
+def sandbox_image(tmp_path_factory: pytest.TempPathFactory) -> str:
+    """The real test image. No Docker means these tests fail: they are never skipped."""
+    from devagent.sandbox import build_image
+
+    log = tmp_path_factory.mktemp("sandbox") / "build.log"
+    return build_image(TEST_DOCKERFILE.read_bytes(), [], TEST_IMAGE, log)
 
 
 @pytest.fixture
@@ -57,7 +75,7 @@ def env_factory(repo: Path, tmp_path: Path):  # type: ignore[no-untyped-def]
 
 
 @pytest.fixture
-def cli(repo: Path, tmp_path: Path):  # type: ignore[no-untyped-def]
+def cli(repo: Path, tmp_path: Path, sandbox_image: str):  # type: ignore[no-untyped-def]
     """Factory for the subprocess CLI driver used by the acceptance tests."""
     from tests.test_cli_e2e import BASE, Cli
 

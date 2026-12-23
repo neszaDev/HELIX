@@ -22,10 +22,11 @@ from devagent.policy import Tier, classify, diff_gate
 from devagent.redact import redact, redact_json_text
 from devagent.roles import validate
 from devagent.runtime.base import Assignment, Runtime, SessionResult, SessionStatus
+from devagent.sandbox import DockerSandbox
 from devagent.states import HALTED, TERMINAL, TRANSITIONS, State
 from devagent.store import Store, now
 from devagent.tasks import planner_context
-from devagent.verify import GateResult, met, run_gates
+from devagent.verify import Executor, GateResult, met, run_gates
 from devagent.workspace import GitError, Workspace, Workspaces
 
 S = State
@@ -53,9 +54,16 @@ class Halt(Exception):
 
 class Orchestrator:
     def __init__(
-        self, store: Store, runtime: Runtime, workspaces: Workspaces, config: Config
+        self,
+        store: Store,
+        runtime: Runtime,
+        workspaces: Workspaces,
+        config: Config,
+        executor: Executor | None = None,
     ) -> None:
         self.store, self.runtime, self.workspaces, self.config = store, runtime, workspaces, config
+        # every gate that runs repository code goes to the container sandbox (§15)
+        self.executor: Executor = executor or DockerSandbox(config)
         self._handlers: dict[State, Callable[[sqlite3.Row], tuple[State, str]]] = {
             S.ORIENT: self._orient,
             S.SELECT_TASK: self._select,
@@ -399,6 +407,7 @@ class Orchestrator:
                 self._plan_of(run)["change_class"],
                 "PASS",
                 self._dir(run, "logs"),
+                executor=self.executor,
             )
             ran = [r for r in results if r.result != "SKIPPED"]
             ok, why = met(results, "PASS")
@@ -439,6 +448,7 @@ class Orchestrator:
                 "FAIL",
                 self._dir(run, "logs"),
                 tests,
+                executor=self.executor,
             )
             self._gates(aid, results)
             ok, why = met(results, "FAIL")
@@ -465,6 +475,7 @@ class Orchestrator:
             "PASS",
             self._dir(run, "logs"),
             tests,
+            executor=self.executor,
         )
         self._gates(work[-1]["id"], results)
         ok, why = met(results, "PASS")
