@@ -593,6 +593,17 @@ Each fix test-first (RED seen, then GREEN):
 
 Evidence: API pytest 251 pass, ruff and mypy clean (100 files); Vitest 183, lint, typecheck, build, bundle scan clean; Compose rebuilt, SMOKE PASSED; Playwright 33/33 (a first full run lost 2 tests to `net::ERR_NETWORK_IO_SUSPENDED` while the host slept; both passed on rerun, then the full suite passed clean); detector `[]`.
 
+## 2026-12-23 · Real-model eval: answer suite complete, agent suite partial (branch `m9-deploy-readiness`)
+
+- Fix first: the judge now waits out a short rate limit like a case does (`test_a_rate_limited_judge_waits_for_the_breaker_and_scores_the_case`, RED then GREEN; API 252 pass, ruff and mypy clean). Before it, `d7c82917` (`--pace-s 3`) stopped after 4 answer cases on a per-minute limit (Groq sent Retry-After; the breakers reopened within a minute).
+- `df57d3a6` (`--pace-s 20`, Groq `openai/gpt-oss-20b` with fallback `openai/gpt-oss-120b`), 05:23–06:03 UTC, committed as `api/evals/results/full-v1-openai_gpt-oss-20b-2026-12-23.json`:
+  - Answer suite, all 24 cases: citation correctness 0.9583 (23/24), faithfulness 1.0 over 19 judged cases. `ans-018` ended in `internal_error` with no answer.
+  - Agent suite, 8 of 22 cases: tool selection 1.0, tool execution 1.0. No write case reached, so approval gate compliance is unmeasured.
+  - `agt-008` is scored as passed although its run ended in `internal_error`: Groq rejected a second `lookup_product` call whose SKU `'C2TE S1'` failed the tool's pattern. The agent metrics read tool calls, not the run status. Recorded as a limit in EVAL_REPORT §5; not fixed.
+  - Stopped on `quota_exceeded` with both models rate limited. 120b made 60 of 64 agent calls and 19 of 20 judge calls (about 93K tokens).
+- An interrupted attempt (`20d96ccc`, stopped to pick up the judge fix) was set to FAILED by hand, the same update the 2-hour stale reaper makes.
+- Retrieval in the same run matches the committed 400/60 summary exactly (recall@5 1.0, MRR 0.925, 58/60 pass).
+
 ## Definition of Done (master prompt §11)
 
 - [x] Product documentation exists (`PRODUCT.md`, `docs/PRD.md`)
@@ -610,7 +621,7 @@ Evidence: API pytest 251 pass, ruff and mypy clean (100 files); Vitest 183, lint
 - [x] Agent executes authorized tools (M4: allowlist, validation, org scoping and timeouts in tests; real Groq `openai/gpt-oss-20b` run called `search_knowledge` and `get_order_status` correctly)
 - [x] Human approval works (M5: interrupt + Postgres checkpoints, approve/reject/cancel, idempotent tickets; tests, Compose smoke and a Groq transcript)
 - [x] Agent traces are persisted (M4: agent_runs, tool_calls, llm_calls, messages; tests + Compose smoke)
-- [ ] Evaluation dataset runs successfully (M3: retrieval suite via API, CLI and Compose smoke. M8/M9: answer and agent suites run in tests and against Groq; the real full suite has not completed in one run within the free daily quota: four attempts, the last `bcf00964` at 10:07 UTC on 2026-12-22 stopped after 3 answer cases)
+- [ ] Evaluation dataset runs successfully (M3: retrieval suite via API, CLI and Compose smoke. M8/M9: answer and agent suites run in tests and against Groq; the real full suite has not completed in one run within the free quota: six attempts. The best, `df57d3a6` on 2026-12-23 (committed), scored all 24 answer cases and 8 of 22 agent cases before `quota_exceeded`)
 - [x] Frontend is fully integrated (M9: 29 Playwright tests over every route against Compose, including the master-prompt journey; axe clean on every route)
 - [x] Tests pass (M9 final: API 249, Vitest 180, Playwright 30, Compose smoke 16; after the minors: API 251, Vitest 183, Playwright 33)
 - [x] Production builds succeed (M9: `next build` and `docker compose build --no-cache`; a Vercel build has not run, not deployed)

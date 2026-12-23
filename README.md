@@ -60,8 +60,8 @@ Every figure comes from a committed results file or a recorded run. The full met
 
 - **Retrieval** (60 labelled questions, deterministic): recall@5 1.0, MRR 0.925. At the chosen similarity threshold of 0.60, 98% of answerable questions are grounded and 90% of unanswerable ones are rejected (balanced 0.94, against 0.5 for the untuned 0.35).
 - **Agent suite** (22 cases, Groq `openai/gpt-oss-20b`, one stored run): tool selection accuracy 1.0, tool execution success 1.0, approval gate compliance 1.0.
-- **Answers:** citation correctness 0.9583 over 24 cases in the same run. Faithfulness was 1.0 on the few cases judged before the free daily quota ran out.
-- **Not yet measured:** one complete real-model run of every suite. The free quota has stopped each attempt so far.
+- **Answers** (all 24 cases, run `df57d3a6`, committed): citation correctness 0.9583 (23 of 24; the miss is a run that failed with no answer), faithfulness 1.0 over the 19 judged answerable cases. Most calls went to the fallback `openai/gpt-oss-120b`.
+- **Not yet measured:** one complete real-model run of every suite. The free quota has stopped each attempt so far; the latest reached 8 of the 22 agent cases.
 
 ## Run it locally
 

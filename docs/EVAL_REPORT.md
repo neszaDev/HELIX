@@ -2,7 +2,7 @@
 
 This report covers what HELIX AI measures and how. It gives the numbers measured so far, and says what has **not** been measured. Every figure names its source: a committed results file under `api/evals/results/` or an evidence entry in [PROGRESS.md](PROGRESS.md). Nothing here is estimated.
 
-**Status (2026-12-22).** Retrieval is measured in full and is reproducible. The answer and agent suites have run against a real free model, but never in one complete run: the free daily quota stopped every full-suite attempt. The agent-suite numbers come from one stored run with no committed results file. Read the results with that in mind.
+**Status (2026-12-23).** Retrieval is measured in full and is reproducible. The answer suite has now run in full against a real free model (`df57d3a6`: all 24 cases, committed). The agent suite has not: that run stopped on the free quota after 8 of 22 agent cases, and the only full agent-suite numbers come from one stored run with no committed results file. Read the results with that in mind.
 
 ## 1. What is measured
 
@@ -36,7 +36,7 @@ The corpus is the fictional demo company's authored policy documents. Every page
 - Retrieval runs with no model calls, so it is deterministic. Re-running the 400/60 configuration on 2026-12-22 reproduced the committed summary exactly.
 - Answer and agent cases run the real agent graph the chat uses, as an admin of the demo org, and read the stored run back.
 - Judge: the same free Groq slots as the agent (`openai/gpt-oss-20b`, fallback `openai/gpt-oss-120b`). It sees the passages the agent's own searches returned. Verdicts are cached by (case, answer hash).
-- Pacing: `--pace-s` seconds between cases to stay under the free tokens-per-minute limit. When the quota runs out, the suite waits for the breaker once (up to 120 s), then ends with what it has scored. It records `stopped: quota_exceeded` and marks the run FAILED rather than COMPLETED.
+- Pacing: `--pace-s` seconds between cases to stay under the free tokens-per-minute limit (20 s for `df57d3a6`; 3 s was too fast). When a case or its judge call hits the quota, the suite waits for the breaker once (up to 120 s), then ends with what it has scored. Until 2026-12-23 the judge did not wait, so a per-minute limit on the judge ended the run at once. It records `stopped: quota_exceeded` and marks the run FAILED rather than COMPLETED.
 - Selection rule for defaults, written before the runs (TECHNICAL_REQUIREMENTS §9–10): pick the chunking with the best recall@5, then the best balanced accuracy of grounding against rejection. Ties go to the configuration that fits the embedder's 512-token window.
 
 ## 4. Results
@@ -63,20 +63,30 @@ Threshold sweep at 400/60 (source: `retrieval-v1-c400-o60.json`, `threshold_swee
 
 At 0.60, 58 of the 60 cases pass.
 
-### 4.2 Answer and agent suites (real model, Groq free tier, `openai/gpt-oss-20b`)
+### 4.2 Answer and agent suites (real model, Groq free tier: `openai/gpt-oss-20b`, fallback `openai/gpt-oss-120b`)
 
 | Run | Source | Answer cases scored | Faithfulness | Citation correctness | Agent cases | Tool selection | Tool execution | Approval gate | Ended |
 |---|---|---|---|---|---|---|---|---|---|
 | First run, 2026-12-22 | PROGRESS.md M8, "Real-model evidence" (stored run; no committed file) | 24 | not reported, see below | 0.9583 | 22 | 1.0 | 1.0 | 1.0 | Marked FAILED: harness bug |
 | `dcff7c0e`, 2026-12-22 | `api/evals/results/full-v1-openai_gpt-oss-20b-2026-12-22.json` | 5 (4 judged) | 1.0 | 1.0 | 0 | — | — | — | `quota_exceeded` |
 | `ae158af8`, 2026-12-22 | PROGRESS.md M9 (stored run; not committed, as it is smaller than `dcff7c0e`) | 4 | 1.0 | 1.0 | 0 | — | — | — | `quota_exceeded` |
+| `bcf00964`, 2026-12-22 | PROGRESS.md M9 (stored run; not committed) | 3 | 1.0 | 1.0 | 0 | — | — | — | `quota_exceeded` |
+| `d7c82917`, 2026-12-23 | stored run; not committed (`--pace-s 3`) | 4 | 1.0 | 1.0 | 0 | — | — | — | `quota_exceeded` (a per-minute limit on the judge) |
+| **`df57d3a6`, 2026-12-23** | **`api/evals/results/full-v1-openai_gpt-oss-20b-2026-12-23.json`** (`--pace-s 20`) | **24 (19 judged)** | **1.0** | **0.9583** | **8 of 22** | **1.0** | **1.0** | **—** | `quota_exceeded` after 40 min |
 
 - The first run's faithfulness (0.0) is **invalid** and is not a measurement. The judge received an empty context, and all 20 rationales said so. The bug was fixed test-first (`test_the_judge_sees_the_context_the_agent_retrieved`), and the run is stored as FAILED with `stopped: harness_bug_empty_judge_context`. Its agent-suite and citation numbers do not depend on the judge.
-- The later runs scored 4 and 5 answer cases. That is far too few cases to generalise from.
+- `dcff7c0e`, `ae158af8`, `bcf00964` and `d7c82917` scored 3 to 5 answer cases each. That is far too few cases to generalise from.
+- `df57d3a6` is the first real-model run to score the whole answer suite:
+  - Citation correctness 0.9583 is 23 of 24 cases. The one miss is `ans-018`, whose run ended in `internal_error` with no answer, so it was not judged and does not pass.
+  - Faithfulness 1.0 is over the 19 judged answerable cases. The 4 unanswerable cases are scored on citations only (none cited, so each scores 1).
+  - The model slots: 20b was rate limited for most of the run, so the fallback `openai/gpt-oss-120b` made 60 of the 64 agent calls and 19 of the 20 judge calls. The results file's `llm` field lists the configured slots, not the model that answered.
+  - Agent cases `agt-001`–`agt-008` (order lookups and product lookups) all chose the expected tool. None reached a write, so approval gate compliance was not measured.
+  - `agt-008` is scored as passed, but its run ended in `internal_error`: its first `lookup_product` call succeeded, then Groq rejected the model's next tool call because the SKU argument `'C2TE S1'` failed the tool's pattern. The agent metrics read the tool calls, not the run's final status, so this case overstates success.
 
 ## 5. Limits
 
-- **No complete real-model run yet.** The free daily quota ends every full run. The fix is to run `eval.yml` (or the CLI) with pacing on a day with fresh quota. The answer-suite numbers above stay provisional until then.
+- **No complete real-model run yet.** The free quota has ended every full run. `df57d3a6` covered the whole answer suite but only 8 of 22 agent cases, and none of the approval-gate cases. Run `eval.yml` (or the CLI with `--pace-s 20`) with fresh quota to finish the agent suite.
+- **Agent metrics ignore the run's final status.** A run that fails after a good tool call still scores 1.0 (see `agt-008` above).
 - **Small, easy corpus.** One chunk per page saturates recall@5 at 1.0, which is why 700/100 and 400/60 tie. Dataset v2 needs longer, harder documents before chunking can be compared meaningfully.
 - **Threshold tuned on its own test set.** 0.60 was chosen and reported on the same 60 cases, so expect it to do worse on new questions.
 - **Same-family judge.** The judge is the same model family as the agent, and may favour its own phrasing. No human agreement study has been done.
