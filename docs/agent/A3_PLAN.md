@@ -2,6 +2,8 @@
 
 Status: written 2026-12-24 under the author's continuous-execution authorization, inside the approved design (`ARCHITECTURE.md` R7, AD-11 limits, the loop policy in the authorization). Branch `agent-a2`; A3 continues on the same branch, because A2's Claude runtime is not merged.
 
+**A3 is implemented, reviewed and verified** (commits `6f868a9`, `121a6dc`; evidence in the Verification section below). Status by the CLAUDE.md terms: tested with the mock runtime on HELIX. A loop with the Claude runtime is not run, by design (T3).
+
 **Goal:** `devagent loop` runs one bounded run after another. Between runs it checks that state and git agree, discovers new work, and stops at the first boundary. `devagent prune` keeps the artifact directory bounded.
 
 ## Global constraints
@@ -47,3 +49,32 @@ Status: written 2026-12-24 under the author's continuous-execution authorization
 3. A user change in the main checkout between runs stops the loop, and is never stashed, reset or committed.
 4. `prune` with a date in the future, or `--before` missing, never deletes anything outside artifacts.
 5. A crash in the middle of a loop leaves the run resumable with `devagent resume`; the loop itself holds no state.
+
+## Deviations from this plan (rulings)
+
+- **No separate reconcile check before each run.** `reconcile` does nothing for a terminal run (`recovery.py`, "run is finished"). The loop refuses to start while the latest run is not terminal (`_refuse_live_run`), so a run that reconcile could repair never reaches the loop. Cost if wrong: none found; a non-terminal run already stops the loop with exit 2.
+- **No loop-level stop request.** `devagent stop` acts on the live run: that run ends PAUSED, and a PAUSED run stops the loop like any run that is not COMPLETED. Cost if wrong: a stop sent between two runs is not seen. The window is the time between runs, with no session running.
+- **FAILED has no test of its own.** FAILED, BLOCKED and AWAITING_APPROVAL share one branch (`state != COMPLETED`). The PAUSED and BLOCKED cases are tested.
+
+## Independent review (2026-12-24)
+
+Verdict PASS, nothing CRITICAL or HIGH. The fixes are in `121a6dc`. Each test was seen failing first (`devagent/tests/test_review_a3.py`: 8 of 9 RED before the fix).
+
+| # | Finding | Fix |
+|---|---|---|
+| M1 | The Reviewer got a diff cut silently at 60 000 characters | A larger diff blocks the task for a human review. Nothing is cut, and nothing is committed. |
+| M2 | `prune` took no lock and accepted a date in the future | `prune` holds `run.lock` (exit 2 while held) and refuses a future `--before`. |
+| M3 | `prune` deleted registered evidence (plans, diffs, reports) and audited only counts | Files in the `artifacts` table are kept. The audit lists the pruned run ids. |
+| M4 | No reconcile check, no loop stop request, missing stop-reason tests | Recorded as rulings above. |
+| L5 | Refused stops (live run, broken chain, dirty checkout) were not audited | Each one now writes `loop_stop` before exit 2. |
+| L6 | `redact_json_text` stripped leading spaces from diff context lines | Text artifacts use `redact()`. JSON artifacts keep `redact_json_text`. |
+| L7 | `prune --apply` created `state.db` when none existed | With no state, `prune` creates nothing and exits 0. |
+| L8 | The discovery test accepted exit 0 or 3 with `--max-runs 1` | It now pins exit 0, two COMPLETED runs, and the stop reason. Mutation-checked: a no-op discovery fails it. |
+
+## Verification evidence (2026-12-24)
+
+- `cd devagent && uv run --offline pytest -q -p no:randomly`: 519 passed, 0 skipped, run serially. The run includes `test_sandbox_docker` against real Docker. ruff, `ruff format --check` and mypy (21 files) were clean.
+- Real HELIX loops with the mock runtime, `--no-discover`, `tasks_per_run = 1`:
+  - `--max-runs 2`: runs `3f1ee2d8` and `53b3da87` COMPLETED; `loop_stop` "max runs reached (2)"; exit 0.
+  - `--max-runs 5`: run `819d8851` COMPLETED; `loop_stop` "no pending tasks"; exit 0.
+  - Afterwards, all three probe tasks were DONE, no gate container was left, and the main checkout was clean.

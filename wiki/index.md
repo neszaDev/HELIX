@@ -11,5 +11,5 @@ Read this page first. Then open only the pages your task touches.
 | [evaluations.md](evaluations.md) | Suites, commands, scoring rules, and every real-model run so far |
 | [dev-loop.md](dev-loop.md) | The gates, how to run the stack and e2e, and the traps that cost time |
 | [ui-patterns.md](ui-patterns.md) | Accessibility and layout patterns the UI depends on |
-| [devagent.md](devagent.md) | The autonomous development agent: commands, where each part lives, what A0 taught |
+| [devagent.md](devagent.md) | The autonomous development agent: commands, where each part lives, lessons from A0 to A3 |
 | [log.md](log.md) | Append-only record of wiki changes |

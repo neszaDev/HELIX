@@ -1,6 +1,6 @@
 # devagent (autonomous development agent)
 
-Sources: `docs/agent/ARCHITECTURE.md` (design, §13 deviations), `docs/agent/A0_PLAN.md`, the code under `devagent/src/devagent/`, and the 2026-12-23 devagent A0 entry in `docs/PROGRESS.md`. Status: A0 and A1 implemented with the mock runtime only (`docs/agent/A1_PLAN.md`). The container sandbox (C3, `docs/agent/ARCHITECTURE.md` §15) is implemented and reviewed on branch `agent-a2`. The Claude runtime (`docs/agent/A2_PLAN.md`) is implemented and verified on two real tasks. A3 is in progress.
+Sources: `docs/agent/ARCHITECTURE.md` (design, §13 deviations), `docs/agent/A0_PLAN.md`, the code under `devagent/src/devagent/`, and the 2026-12-23 devagent A0 entry in `docs/PROGRESS.md`. Status: A0 and A1 implemented with the mock runtime only (`docs/agent/A1_PLAN.md`). The container sandbox (C3, `docs/agent/ARCHITECTURE.md` §15) is implemented and reviewed on branch `agent-a2`. The Claude runtime (`docs/agent/A2_PLAN.md`) is implemented and verified on two real tasks. A3 (`loop`, `prune`, `docs/agent/A3_PLAN.md`) is implemented and verified with the mock runtime.
 
 ## What it is
 
@@ -12,11 +12,11 @@ Run from `devagent/` with `uv run --offline` (dev deps are installed offline):
 
 | Gate | Command |
 |---|---|
-| Tests | `uv run --offline pytest -q -p no:randomly` (267 at A0, 329 at A1, 430 with the sandbox and three reviews) |
+| Tests | `uv run --offline pytest -q -p no:randomly` (267 at A0, 329 at A1, 430 with the sandbox and three reviews, 519 at A3) |
 | Lint / format | `uv run --offline ruff check .` · `uv run --offline ruff format --check .` |
 | Types | `uv run --offline mypy` (strict, `src`) |
 
-CLI (the package is not installed, so set `PYTHONPATH=src`): `PYTHONPATH=src uv run --offline python -m devagent --repo .. discover --dry-run`, `... sandbox build` (once per base-branch manifest change), `... start --runtime mock --script <json>`, then `status`, `stop`, `resume`, `reconcile` (dry run), `approve|reject <id>`, `task add`. Exit codes: 0 COMPLETED/PAUSED/AWAITING_APPROVAL, 3 BLOCKED, 1 FAILED, 2 refused (`cli.py`).
+CLI (the package is not installed, so set `PYTHONPATH=src`): `PYTHONPATH=src uv run --offline python -m devagent --repo .. discover --dry-run`, `... sandbox build` (once per base-branch manifest change), `... start --runtime mock --script <json>`, then `status`, `stop`, `resume`, `reconcile` (dry run), `approve|reject <id>`, `task add`, `loop --runtime R --max-runs N [--no-discover]`, `prune --before YYYY-MM-DD [--apply]`. Exit codes: 0 COMPLETED/PAUSED/AWAITING_APPROVAL, 3 BLOCKED, 1 FAILED, 2 refused (`cli.py`).
 
 ## Where things live
 
@@ -73,3 +73,10 @@ CLI (the package is not installed, so set `PYTHONPATH=src`): `PYTHONPATH=src uv 
 - Every stream-json session emits `rate_limit_event.rate_limit_info` with `status`, `resetsAt` and `isUsingOverage` (sample from 2026-12-24). devagent treats any status other than `allowed`, or any overage, as a usage limit.
 - `--restricted` confines file tools to the working directory. Inputs that point at files elsewhere (artifacts) are unreadable: pass their text inline (commit `dc92f67`).
 - `claude auth status` prints JSON that includes the account email. Read only the checked fields.
+
+## Lessons from the loop (A3, 2026-12-24)
+
+- Never cut the Reviewer's input to fit. A cut diff looks complete to the model. devagent blocks the task when the diff is over `DIFF_CHARS` (review M1, commit `121a6dc`).
+- `redact_json_text` is for JSON only. On a patch it removed the leading spaces of context lines (review L6). Use `redact()` for text.
+- The append-only audit triggers block a tamper test too. A test that breaks the chain drops `audit_no_update` first (`devagent/tests/test_review_a3.py`).
+- Sandbox tests count containers by the shared label. A real loop running beside the suite made three `test_sandbox_docker` tests fail. Run the suite when no loop is running.

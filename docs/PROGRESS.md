@@ -721,6 +721,17 @@ Evidence: API pytest 251 pass, ruff and mypy clean (100 files); Vitest 183, lint
   - how the CLI treats a hook timeout.
 - Risk: the subscription login expires 2027-01-01T12:08Z. Because of the one-day margin, devagent refuses sessions from 2026-12-31T12:08Z; run `/login` before then. The runs share the author's usage (seven-day utilization was 0.7 at the first probe).
 
+## 2026-12-24 · devagent A3: the bounded loop and artifact pruning (branch `agent-a2`)
+
+- Request: A3 under the continuous-execution authorization. Plan: `docs/agent/A3_PLAN.md`.
+- Built (commits `6f868a9`, `121a6dc`):
+  - `devagent loop --runtime R --max-runs N` (N from 1 to 20, required). Before each run it checks that no run is live, that the audit chain holds and that the main checkout is clean. It then discovers work and starts one run. It stops at the first boundary, and every stop is audited as `loop_stop`. There is no wait and no retry between runs.
+  - `devagent prune --before YYYY-MM-DD [--apply]`. It removes only old regular files under the artifacts directory, and keeps the plans, diffs and reports that the `artifacts` table registers. It holds the run lock, refuses a future date, and audits the pruned run ids.
+- Independent review: verdict PASS, no CRITICAL or HIGH. Findings M1–M3 and L5–L8 were fixed with tests seen failing first. M4 is recorded as rulings. Table: `docs/agent/A3_PLAN.md`.
+- Evidence (`cd devagent`, `uv run --offline …`): pytest 519 passed serially, 0 skipped, including real-Docker sandbox tests. ruff, `ruff format --check` and mypy were clean.
+- Real HELIX loops (mock runtime): runs `3f1ee2d8` and `53b3da87` stopped at "max runs reached (2)"; run `819d8851` stopped at "no pending tasks". No containers were left, and the checkout stayed clean.
+- Not verified: a loop with the Claude runtime. It would spend shared usage, and A2 already verified the runtime on real tasks.
+
 ## Definition of Done (master prompt §11)
 
 - [x] Product documentation exists (`PRODUCT.md`, `docs/PRD.md`)

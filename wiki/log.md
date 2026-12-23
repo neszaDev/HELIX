@@ -20,3 +20,6 @@ Updated `devagent.md` (V1 symlinked HEAD and commondir, V3 inherited git variabl
 
 ## [2026-12-24] ingest | devagent Claude runtime (A2)
 Updated `devagent.md` (status, runtime lessons) from `docs/agent/A2_PLAN.md`, commits `572ea4b`..`dc92f67`, and runs `48440db5`, `4ad10421` in `.devagent/state.db`.
+
+## [2026-12-24] ingest | devagent loop and prune (A3)
+Updated `devagent.md` (status, commands, loop lessons) from `docs/agent/A3_PLAN.md`, commits `6f868a9` and `121a6dc`, and runs `3f1ee2d8`, `53b3da87`, `819d8851` in `.devagent/state.db`.
