@@ -1,1 +1,18 @@
-{ "buildPath": "code" }
+{
+  "buildPath": "code",
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "design-system-font",
+        "value": "helix dot",
+        "files": [
+          "src/app/globals.css"
+        ],
+        "createdAt": "2026-12-23T04:47:05.766Z",
+        "reason": "U+00B7-only shim; Overpass middle dot has zero advance (DESIGN.md typography note)"
+      }
+    ]
+  }
+}

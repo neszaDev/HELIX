@@ -145,7 +145,7 @@ The light theme is the only theme. The shipped surfaces are sign-in, register, t
 - Cool galvanised ground with white form surfaces and 1px hairlines; no shadows anywhere.
 - One action colour (ISO mandatory blue) plus three safety signal colours, each bound to a meaning.
 - ISO 7010 sign shapes with a written label for every status.
-- Overpass for UI and big tabular figures; Overpass Mono for codes.
+- Overpass for UI and big tabular figures; Overpass Mono for codes. "Helix Dot" is not a brand face: it is a unicode-range shim (U+00B7 only, from the system sans) because Overpass draws the middle dot with zero advance.
 - 2px corners on every primitive.
 - 90ms two-step snaps; no easing curves on state.
 

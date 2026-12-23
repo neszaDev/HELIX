@@ -99,7 +99,7 @@ def _problem(code: str, detail: str) -> dict[str, Any]:
     }
 
 
-async def _forget(settings: Settings, thread_ids: list[str]) -> None:
+async def forget_checkpoints(settings: Settings, thread_ids: list[str]) -> None:
     """Drop ended runs' checkpoints: they hold the prompt, history and retrieved document text."""
     if thread_ids:
         async with checkpointer(settings) as saver:
@@ -116,7 +116,7 @@ async def _fail(deps: AgentDeps, code: str) -> None:
             .returning(AgentRun.thread_id)
         )
         await db.commit()
-    await _forget(deps.settings, list(thread_ids))
+    await forget_checkpoints(deps.settings, list(thread_ids))
 
 
 async def _pause(deps: AgentDeps, state: AgentState) -> list[Event]:
@@ -261,5 +261,5 @@ async def reap_stale_runs(db: AsyncSession, settings: Settings) -> int:
     )
     ended = dead_ids + list(expired)
     await db.commit()
-    await _forget(settings, ended)
+    await forget_checkpoints(settings, ended)
     return len(ended)

@@ -109,7 +109,7 @@ export function ChatWorkspace({
         phase: busy ? (run.phase ?? "thinking") : null,
         recorded: !!run.recordedAt && !!question,
         citations: run.recordedAt ? run.citations : undefined,
-        awaiting: run.status === "AWAITING_APPROVAL" ? (run.code ?? "this run") : null,
+        awaiting: run.status === "AWAITING_APPROVAL" ? (run.code ?? "") : null,
       }
     : null;
 

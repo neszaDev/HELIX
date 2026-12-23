@@ -1,5 +1,12 @@
 @import "tailwindcss";
 
+/* Overpass draws U+00B7 with zero advance, so "a · b" reads "a ·b": take that one glyph from a system face. */
+@font-face {
+  font-family: "Helix Dot";
+  src: local("Helvetica Neue"), local("Helvetica"), local("Arial"), local("Liberation Sans"), local("DejaVu Sans");
+  unicode-range: U+00B7;
+}
+
 /* Permit-to-Work tokens: docs/DESIGN_BRIEF.md §7 */
 :root {
   --ground: #f2f3f1;
@@ -65,8 +72,8 @@
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
-  --font-sans: var(--font-overpass);
-  --font-mono: var(--font-overpass-mono);
+  --font-sans: "Helix Dot", var(--font-overpass);
+  --font-mono: "Helix Dot", var(--font-overpass-mono);
 }
 
 /* Square corners and no drop shadows anywhere, including the primitives (DESIGN_BRIEF §9). */
@@ -106,7 +113,7 @@
 html {
   background: var(--ground);
   color: var(--ink);
-  font-family: var(--font-overpass), system-ui, sans-serif;
+  font-family: "Helix Dot", var(--font-overpass), system-ui, sans-serif;
   font-size: 15px;
   line-height: 24px;
   caret-color: var(--mandatory);

@@ -18,6 +18,25 @@ export function splitCitations(text: string, citations: Citation[]): Array<strin
   return parts;
 }
 
+/**
+ * The model writes light markdown. Show **bold**, `code` and "- " list markers as type, not
+ * syntax; everything else stays text (React escapes it, so no HTML from the model renders).
+ * shortcut: a marker pair split by a citation code stays raw; use a markdown parser if that shows up.
+ */
+function inline(text: string, key: number) {
+  return text.split(/(\*\*[^*\n]+\*\*|`[^`\n]+`)/).map((t, j) =>
+    t.startsWith("**") && t.endsWith("**") && t.length > 4 ? (
+      <strong key={`${key}-${j}`}>{t.slice(2, -2)}</strong>
+    ) : t.startsWith("`") && t.endsWith("`") && t.length > 2 ? (
+      <code key={`${key}-${j}`} className="font-mono text-[0.9em]">
+        {t.slice(1, -1)}
+      </code>
+    ) : (
+      t
+    ),
+  );
+}
+
 export function CitedText({
   text,
   citations,
@@ -29,9 +48,9 @@ export function CitedText({
 }) {
   return (
     <p className="max-w-[72ch] whitespace-pre-wrap">
-      {splitCitations(text, citations).map((part, i) =>
+      {splitCitations(text.replace(/^[-*] (?=\S)/gm, "• "), citations).map((part, i) =>
         typeof part === "string" ? (
-          part
+          inline(part, i)
         ) : (
           <button
             key={i}

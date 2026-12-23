@@ -20,6 +20,16 @@ describe("citations", () => {
     expect(onOpen).toHaveBeenCalledWith(A);
   });
 
+  it("renders the model's bold, inline code and list markers instead of showing the raw syntax", () => {
+    const { container } = render(
+      <CitedText text={"**Yes**, use `TCK-1` [DOC-05]:\n- keep the box\n* bring the receipt"} citations={[B]} onOpen={() => {}} />,
+    );
+    expect(container.querySelector("strong")).toHaveTextContent("Yes");
+    expect(container.querySelector("code")).toHaveTextContent("TCK-1");
+    expect(screen.getByRole("button", { name: "Open source DOC-05, care.txt" })).toBeInTheDocument();
+    expect(container.textContent).toBe("Yes, use TCK-1 DOC-05:\n• keep the box\n• bring the receipt");
+  });
+
   it("leaves an unmatched marker as plain text", () => {
     render(<CitedText text="See [DOC-09 p.1] here" citations={[A]} onOpen={() => {}} />);
     expect(screen.queryByRole("button")).toBeNull();

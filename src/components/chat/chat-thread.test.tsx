@@ -50,6 +50,11 @@ describe("ChatThread", () => {
     expect(within(screen.getByRole("log")).getByText("Waiting for sign-off · RUN-0088")).toBeInTheDocument();
   });
 
+  it("drops the run code from the waiting line when the run has none yet", () => {
+    render(<ChatThread messages={[]} notes={{}} live={{ question: "Raise a ticket", answer: "", phase: null, awaiting: "" }} onOpen={() => {}} />);
+    expect(within(screen.getByRole("log")).getByText("Waiting for sign-off")).toBeInTheDocument();
+  });
+
   it("links each answer to the permit of the run that wrote it", () => {
     render(<ChatThread messages={[msg({ id: "u", role: "user", content: "Q" }), msg({})]} notes={{}} live={null} onOpen={() => {}} />);
     const links = screen.getAllByRole("link", { name: "Open permit" });

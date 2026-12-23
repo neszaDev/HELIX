@@ -70,4 +70,14 @@ test("the run's model-calls table stacks instead of clipping at 390", async ({ p
   expect(await calls.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
   const latency = calls.getByText(/\d+ ms/).first();
   expect(await latency.evaluate((el) => el.getBoundingClientRect().right <= window.innerWidth)).toBe(true);
+  // Stacked rows lose the column headers, so each cell names itself to a screen reader.
+  const row = calls.locator("tbody tr").first();
+  for (const label of ["Model:", "Purpose:", "Status:"]) expect(await row.innerText()).toContain(label);
+  for (const width of [768, 1024, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    expect(await calls.evaluate((el) => el.scrollWidth <= el.clientWidth), `${width}px`).toBe(true);
+    expect(await row.innerText(), `${width}px`).not.toContain("Purpose:");
+  }
+  // Nothing scrolls, so the region is not a tab stop.
+  await expect(calls).not.toHaveAttribute("tabindex");
 });

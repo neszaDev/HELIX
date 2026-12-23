@@ -35,7 +35,7 @@ function RailItem({ item, active, badge, expanded }: { item: NavItem; active: bo
   const inner = (
     <>
       <Icon className="size-5 shrink-0" aria-hidden />
-      {expanded ? <span className="flex-1 truncate text-sm">{item.label}</span> : null}
+      <span className={expanded ? "flex-1 truncate text-sm" : "sr-only"}>{item.label}</span>{" "}
       <span className={cn(!expanded && "absolute -top-0.5 -right-0.5")}>
         <Badge count={badge} />
       </span>
@@ -44,7 +44,6 @@ function RailItem({ item, active, badge, expanded }: { item: NavItem; active: bo
   const body = (
     <Link
       href={item.href}
-      aria-label={item.label}
       aria-current={active ? "page" : undefined}
       className={cn(
         base,

@@ -111,9 +111,9 @@ export function ChatThread({
             ) : null}
           </li>
         ) : null}
-        {live?.awaiting && !live.phase ? (
+        {live?.awaiting != null && !live.phase ? (
           <li className="max-w-[72ch] text-sm">
-            <Sign kind="approval" label={`Waiting for sign-off · ${live.awaiting}`} />
+            <Sign kind="approval" label={live.awaiting ? `Waiting for sign-off · ${live.awaiting}` : "Waiting for sign-off"} />
           </li>
         ) : null}
       </ol>

@@ -19,6 +19,8 @@ const H2 = "text-lg font-semibold";
 const TH = "h-10 px-3 text-left text-xs font-semibold text-ink-muted whitespace-nowrap";
 const TD = "px-3 py-2 max-md:p-0";
 const UNIT = "md:hidden";
+// Stacked rows below md lose the header row; these name each cell to a screen reader instead.
+const LABEL = "sr-only md:hidden";
 
 export default async function RunPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -61,7 +63,7 @@ export default async function RunPage({ params }: { params: Promise<{ id: string
           <p className="text-sm text-ink-muted">No model calls recorded.</p>
         ) : (
           // Focusable so keyboard users can scroll it sideways between md and lg; stacks below md.
-          <div role="region" aria-label="Model calls" tabIndex={0} className="overflow-x-auto border-y border-rule">
+          <div role="region" aria-label="Model calls" className="border-y border-rule">
             <table className="w-full text-sm max-md:block">
               <thead className="border-b border-rule max-md:hidden">
                 <tr>
@@ -76,10 +78,14 @@ export default async function RunPage({ params }: { params: Promise<{ id: string
               <tbody className="divide-y divide-rule max-md:block">
                 {run.llm_calls.map((c, i) => (
                   <tr key={i} className="max-md:flex max-md:flex-wrap max-md:items-baseline max-md:gap-x-3 max-md:gap-y-1 max-md:px-1 max-md:py-3">
-                    <td className={`${TD} font-mono text-xs whitespace-nowrap max-md:basis-full`}>
+                    <td className={`${TD} font-mono text-xs break-all max-md:basis-full`}>
+                      <span className={LABEL}>Model: </span>
                       {c.provider}/{c.model}
                     </td>
-                    <td className={TD}>{c.purpose}</td>
+                    <td className={TD}>
+                      <span className={LABEL}>Purpose: </span>
+                      {c.purpose}
+                    </td>
                     <td className={`${TD} tabular text-right max-md:text-ink-muted`}>
                       {c.input_tokens}
                       <span className={UNIT}> in&nbsp;·</span>
@@ -91,7 +97,10 @@ export default async function RunPage({ params }: { params: Promise<{ id: string
                     <td className={`${TD} tabular text-right whitespace-nowrap max-md:text-ink-muted`}>
                       {c.latency_ms} ms<span className={UNIT}>&nbsp;·</span>
                     </td>
-                    <td className={`${TD} whitespace-nowrap`}>{c.error_code ? `${c.status} · ${c.error_code}` : c.status}</td>
+                    <td className={`${TD} whitespace-nowrap`}>
+                      <span className={LABEL}>Status: </span>
+                      {c.error_code ? `${c.status} · ${c.error_code}` : c.status}
+                    </td>
                   </tr>
                 ))}
               </tbody>

@@ -37,6 +37,11 @@ describe("NavRail", () => {
     expect(status).toHaveTextContent("2 pending approvals");
   });
 
+  it("names the pending count in the link, so the visible badge is part of its name", () => {
+    rail(1);
+    expect(within(desktop()).getByRole("link", { name: "Agent runs 1 pending approval" })).toHaveAttribute("href", "/agent-runs");
+  });
+
   it("no badge at zero", () => {
     rail(0);
     expect(within(desktop()).queryByText(/pending approval/)).toBeNull();

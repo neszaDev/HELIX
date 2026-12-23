@@ -579,6 +579,19 @@ Plan: `docs/superpowers/plans/2026-12-22-m9-deploy-readiness.md`. Executed inlin
 
 **M9 acceptance status:** ACCEPTED on 2026-12-22 by the author on local evidence (API 249, Vitest 180, Playwright 30, clean Compose SMOKE PASSED, finish review `ship`, final review fixes applied). Not deployed; CI not run (no remote); the real-model full eval is still incomplete (free daily quota).
 
+## 2026-12-23 · M9 deferred minors (branch `m9-minors`)
+
+Each fix test-first (RED seen, then GREEN):
+- Demo reset now drops the LangGraph checkpoints of the runs it deletes (they hold prompt, history and retrieved text) and expires demo-org non-baseline evaluation runs older than the retention window (`test_maintenance.py`, 5 pass).
+- Middle dot: Overpass draws U+00B7 with zero advance, so "a · b" read "a ·b". A `unicode-range: U+00B7` face ("Helix Dot", system sans) fixes it in sans and mono (e2e measured 0 px before, > 2 px after). Noted in DESIGN.md; detector ignore scoped to `globals.css`.
+- "Waiting for sign-off · this run" is now "Waiting for sign-off" when the run has no code yet (Vitest).
+- Run page model calls: no tab stop or scroll container where nothing scrolls (768, 1024, 1440 checked); model name wraps; stacked rows at 390 carry screen-reader labels Model, Purpose, Status (e2e).
+- a11y spec: seeded IDs must be UUIDs before a scan; new axe scans of the open citation viewer and the approval gate (inside the auto-opened permit sheet at 390). The gate scan found a real issue: the rail's "Agent runs" link had `aria-label` without its visible pending badge (`label-content-name-mismatch`). The link is now named from its content: "Agent runs 1 pending approval" (Vitest + axe).
+- Chat answers show the model's `**bold**`, `` `code` `` and "- " list markers as type, not syntax; citation buttons unchanged; text stays React-escaped (Vitest).
+- CI: `timeout-minutes` on every job (api 15, web 15, compose 25, secrets 5, ci-gate 5); actionlint 0.
+
+Evidence: API pytest 251 pass, ruff and mypy clean (100 files); Vitest 183, lint, typecheck, build, bundle scan clean; Compose rebuilt, SMOKE PASSED; Playwright 33/33 (a first full run lost 2 tests to `net::ERR_NETWORK_IO_SUSPENDED` while the host slept; both passed on rerun, then the full suite passed clean); detector `[]`.
+
 ## Definition of Done (master prompt §11)
 
 - [x] Product documentation exists (`PRODUCT.md`, `docs/PRD.md`)
@@ -598,7 +611,7 @@ Plan: `docs/superpowers/plans/2026-12-22-m9-deploy-readiness.md`. Executed inlin
 - [x] Agent traces are persisted (M4: agent_runs, tool_calls, llm_calls, messages; tests + Compose smoke)
 - [ ] Evaluation dataset runs successfully (M3: retrieval suite via API, CLI and Compose smoke. M8/M9: answer and agent suites run in tests and against Groq; the real full suite has not completed in one run within the free daily quota: four attempts, the last `bcf00964` at 10:07 UTC on 2026-12-22 stopped after 3 answer cases)
 - [x] Frontend is fully integrated (M9: 29 Playwright tests over every route against Compose, including the master-prompt journey; axe clean on every route)
-- [x] Tests pass (M9 final: API 249, Vitest 180, Playwright 30, Compose smoke 16)
+- [x] Tests pass (M9 final: API 249, Vitest 180, Playwright 30, Compose smoke 16; after the minors: API 251, Vitest 183, Playwright 33)
 - [x] Production builds succeed (M9: `next build` and `docker compose build --no-cache`; a Vercel build has not run, not deployed)
 - [x] Docker Compose works locally (M9 final clean `down -v` → `build --no-cache` → smoke + e2e)
 - [x] Deployment instructions are complete (runbook written; not executed)

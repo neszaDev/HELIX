@@ -7,13 +7,15 @@ from sqlalchemy import delete, exists, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.cli import seed
-from app.core.config import get_settings
+from app.core.config import Settings, get_settings
 from app.core.deps import IDLE_TIMEOUT
 from app.core.ratelimit import UsageCounter
 from app.infrastructure.db import make_engine, make_sessionmaker
 from app.modules.agent.models import AgentRun, ToolCall
+from app.modules.agent.service import forget_checkpoints
 from app.modules.auth.models import AuthSession, Organization
 from app.modules.conversations.models import Conversation
+from app.modules.evaluations.models import EvaluationRun
 from app.modules.tools.models import SupportTicket
 
 COUNTER_RETENTION = timedelta(days=2)  # the longest window is a day; keep one spare
@@ -34,8 +36,9 @@ async def purge(db: AsyncSession, now: datetime) -> dict[str, int]:
     return {"sessions": sessions.rowcount, "counters": counters.rowcount}  # type: ignore[attr-defined]
 
 
-async def reset_demo(db: AsyncSession, now: datetime) -> dict[str, int]:
-    """Delete demo visitors' conversations idle past retention, and the tickets their runs made.
+async def reset_demo(db: AsyncSession, now: datetime, settings: Settings) -> dict[str, int]:
+    """Delete demo visitors' conversations idle past retention, the tickets and checkpoints their
+    runs left, and non-baseline evaluation runs past retention.
 
     Only demo orgs; conversations holding a showcase run are kept, as is seeded data (no runs).
     Commits.
@@ -61,9 +64,27 @@ async def reset_demo(db: AsyncSession, now: datetime) -> dict[str, int]:
             )
         )
     )
+    # Ended runs dropped theirs already; a run left waiting at the gate still holds one.
+    threads = list(
+        await db.scalars(select(AgentRun.thread_id).where(AgentRun.conversation_id.in_(doomed)))
+    )
     conversations = await db.execute(delete(Conversation).where(Conversation.id.in_(doomed)))
+    evaluations = await db.execute(
+        delete(EvaluationRun).where(
+            EvaluationRun.organization_id.in_(
+                select(Organization.id).where(Organization.is_demo.is_(True))
+            ),
+            EvaluationRun.is_baseline.is_(False),
+            EvaluationRun.started_at < now - DEMO_RETENTION,
+        )
+    )
     await db.commit()
-    return {"tickets": tickets.rowcount, "conversations": conversations.rowcount}  # type: ignore[attr-defined]
+    await forget_checkpoints(settings, threads)
+    return {
+        "tickets": tickets.rowcount,  # type: ignore[attr-defined]
+        "conversations": conversations.rowcount,  # type: ignore[attr-defined]
+        "evaluations": evaluations.rowcount,  # type: ignore[attr-defined]
+    }
 
 
 async def main() -> None:
@@ -73,7 +94,7 @@ async def main() -> None:
     async with make_sessionmaker(engine)() as db:
         print(f"purged {await purge(db, now)}")
         if settings.demo_mode:
-            print(f"demo reset {await reset_demo(db, now)}")
+            print(f"demo reset {await reset_demo(db, now, settings)}")
     await engine.dispose()
     await seed.main()
 
