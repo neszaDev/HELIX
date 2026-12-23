@@ -1,6 +1,6 @@
 # A0: foundation with a mock runtime. Implementation plan
 
-Status: **APPROVED 2026-12-23** (clarifications in ARCHITECTURE §11). Implemented and tested on branch `agent-a0` (mock runtime only); deviations in ARCHITECTURE §13 await approval.
+Status: **APPROVED 2026-12-23** (clarifications in ARCHITECTURE §11). Implemented and tested on branch `agent-a0` (mock runtime only); deviations in ARCHITECTURE §13 accepted 2026-12-23.
 
 **Goal:** a mock run can start, persist, stop, restart and resume. Every transition is enforced, every limit is bounded, and every action is audited.
 

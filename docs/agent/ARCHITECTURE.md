@@ -1,6 +1,6 @@
 # HELIX autonomous development agent: architecture
 
-Status: **APPROVED by the author on 2026-12-23, with the clarifications recorded in §11 (Decisions).** A0 is implemented and tested on branch `agent-a0` with the mock runtime only (evidence: `docs/PROGRESS.md`, 2026-12-23 devagent A0). The deviations in §13 await the author's approval. A1–A3 are not started.
+Status: **APPROVED by the author on 2026-12-23, with the clarifications recorded in §11 (Decisions).** A0 is implemented and tested on branch `agent-a0` with the mock runtime only (evidence: `docs/PROGRESS.md`, 2026-12-23 devagent A0). The deviations in §13 were accepted by the author on 2026-12-23. A1–A3 are not started.
 
 Scope: a supervised autonomous development agent (Mode B) that works on the HELIX repository one task at a time. It is a development tool. It is not part of the HELIX product and it ships in no product image.
 
@@ -419,9 +419,9 @@ See `A0_PLAN.md` §3.
 
 ---
 
-## 13. Deviations from this design found during A0 (await the author's approval)
+## 13. Deviations from this design found during A0 (accepted by the author, 2026-12-23)
 
-Each deviation is implemented and covered by a test. None widens what the agent may do; D4 and D10 make the policy stricter. The author may reject any of them, and the code then changes to match this document.
+Each deviation is implemented and covered by a test. None widens what the agent may do; D4 and D10 make the policy stricter. The author accepted D1–D11 as written on 2026-12-23; they are now part of this design.
 
 | # | Deviation | Why | Where |
 |---|---|---|---|
