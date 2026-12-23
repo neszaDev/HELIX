@@ -11,3 +11,6 @@ Added `devagent.md` from `docs/agent/ARCHITECTURE.md` (§13), `docs/agent/A0_PLA
 ## [2026-12-23] ingest | devagent A1 and two independent reviews
 Updated `devagent.md` (status, commands with `PYTHONPATH=src`, discovery, review lessons) from `docs/agent/A1_PLAN.md`, `docs/agent/ARCHITECTURE.md` §14, the code under `devagent/src/devagent/` and the devagent A1 entry in `docs/PROGRESS.md`.
 
+
+## [2026-12-24] ingest | devagent container sandbox and its review
+Updated `devagent.md` (status, commands, `sandbox.py`, sandbox lessons) from `docs/agent/ARCHITECTURE.md` §15, the commits `b7f10ee`, `48b1d84`, `32434f2` on `agent-a2`, and runs `c421f794` and `c238df95` in `.devagent/state.db`. Added the second-review lessons (R1 case alias, R2, R3) from commit `b8aafc4`.
