@@ -1,0 +1,121 @@
+# devagent configuration for the HELIX repo. Paths are relative to the repo root.
+# Gates mirror docs/AGENT_LOOP_BRIEF.md §6. The A0 acceptance tests use fake gates; these
+# real gates have not been run by devagent yet (first real use: A2).
+
+base_branch = "m9-deploy-readiness"          # Q2: agent branches start here; never merged by devagent
+worktree_root = "../Customer_support.worktrees"  # Q3: outside the repo
+state_dir = ".devagent"                       # git-ignored; protected path
+
+[limits]                                      # AD-11 defaults
+tasks_per_run = 5
+fix_attempts = 3
+transient_retries = 1
+session_timeout_s = 1800
+task_timeout_s = 7200
+sessions_per_run = 40
+
+# ---- workspace setup (local caches only; no global installs) ----------------------------
+[[setup]]
+name = "web-deps"
+command = ["pnpm", "install", "--frozen-lockfile", "--offline"]
+classes = ["web"]
+timeout_s = 600
+
+[[setup]]
+name = "api-deps"
+command = ["uv", "sync", "--frozen", "--offline"]
+cwd = "api"
+classes = ["api"]
+timeout_s = 600
+
+# ---- RED: the planned new tests must fail first, then pass in VERIFY --------------------
+[[red_gates]]
+name = "api-new-tests"
+command = ["uv", "run", "pytest", "-q", "-p", "no:randomly", "{tests}"]
+cwd = "api"
+match = "api/tests/**"
+classes = ["api"]
+precheck = ["python3", "-c", "import socket; socket.create_connection(('127.0.0.1', 5432), 2)"]
+
+[[red_gates]]
+name = "web-new-tests"
+command = ["pnpm", "exec", "vitest", "run", "{tests}"]
+match = "src/**"
+classes = ["web"]
+
+# ---- VERIFY -------------------------------------------------------------------------------
+[[gates]]
+name = "whitespace"
+command = ["git", "diff", "--check", "HEAD"]
+
+[[gates]]
+name = "api-pytest"
+command = ["uv", "run", "pytest", "-q", "-p", "no:randomly"]
+cwd = "api"
+classes = ["api"]
+timeout_s = 1200
+precheck = ["python3", "-c", "import socket; socket.create_connection(('127.0.0.1', 5432), 2)"]
+
+[[gates]]
+name = "api-ruff"
+command = ["uv", "run", "ruff", "check", "."]
+cwd = "api"
+classes = ["api"]
+
+[[gates]]
+name = "api-format"
+command = ["uv", "run", "ruff", "format", "--check", "."]
+cwd = "api"
+classes = ["api"]
+
+[[gates]]
+name = "api-mypy"
+command = ["uv", "run", "mypy", "app"]
+cwd = "api"
+classes = ["api"]
+
+[[gates]]
+name = "web-vitest"
+command = ["pnpm", "test"]
+classes = ["web"]
+
+[[gates]]
+name = "web-lint"
+command = ["pnpm", "lint"]
+classes = ["web"]
+
+[[gates]]
+name = "web-typecheck"
+command = ["pnpm", "typecheck"]
+classes = ["web"]
+
+[[gates]]
+name = "web-build"
+command = ["env", "API_ORIGIN=http://localhost:8000", "pnpm", "build"]
+classes = ["web"]
+timeout_s = 1200
+
+[[gates]]
+name = "bundle-secrets"
+command = ["scripts/check_bundle_secrets.sh"]
+classes = ["web"]
+
+# Shared Compose stack (ARCHITECTURE R3): rebuilds the `helix` containers from worktree code.
+[[gates]]
+name = "stack-up"
+command = ["docker", "compose", "-p", "helix", "up", "-d", "--build", "--wait"]
+classes = ["api", "web"]
+timeout_s = 1800
+precheck = ["docker", "info"]
+
+[[gates]]
+name = "smoke"
+command = ["scripts/smoke_compose.sh"]
+classes = ["api", "web"]
+timeout_s = 900
+
+[[gates]]
+name = "e2e"
+command = ["pnpm", "e2e"]
+classes = ["api", "web"]
+timeout_s = 1200

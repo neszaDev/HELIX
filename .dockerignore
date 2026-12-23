@@ -9,3 +9,6 @@ docs
 **/.env.*
 !env/*.example
 **/.DS_Store
+# devagent: orchestrator code and runtime state never enter a product build context
+devagent
+.devagent

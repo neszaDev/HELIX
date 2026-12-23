@@ -1,0 +1,19 @@
+{
+  "default": {
+    "planner": [{"output": {
+      "summary": "implement {key}",
+      "files_to_change": ["impl_{key}.txt", "tests/t_{key}.sh"],
+      "tests_to_add": [{"path": "tests/t_{key}.sh", "name": "t_{key}"}],
+      "change_class": "mixed", "actions_needing_approval": [], "risks": []}}],
+    "developer.RED": [{"edits": {"tests/t_{key}.sh": "test -f impl_{key}.txt\n"},
+      "output": {"phase": "RED", "files_changed": ["tests/t_{key}.sh"],
+                 "tests_touched": ["tests/t_{key}.sh"], "notes": "test first"}}],
+    "developer.GREEN": [{"edits": {"impl_{key}.txt": "done\n"},
+      "output": {"phase": "GREEN", "files_changed": ["impl_{key}.txt"], "tests_touched": [],
+                 "notes": "implemented"}}],
+    "developer.FIX": [{"edits": {"impl_{key}.txt": "done\n"},
+      "output": {"phase": "FIX", "files_changed": ["impl_{key}.txt"], "tests_touched": [],
+                 "notes": "fixed"}}],
+    "reviewer": [{"output": {"verdict": "APPROVED", "findings": []}}]
+  }
+}

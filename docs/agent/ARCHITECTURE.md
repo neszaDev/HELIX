@@ -1,6 +1,6 @@
 # HELIX autonomous development agent: architecture
 
-Status: **APPROVED by the author on 2026-12-23, with the clarifications recorded in §11 (Decisions).** A0 is being implemented on branch `agent-a0`; A1–A3 are not started.
+Status: **APPROVED by the author on 2026-12-23, with the clarifications recorded in §11 (Decisions).** A0 is implemented and tested on branch `agent-a0` with the mock runtime only (evidence: `docs/PROGRESS.md`, 2026-12-23 devagent A0). The deviations in §13 await the author's approval. A1–A3 are not started.
 
 Scope: a supervised autonomous development agent (Mode B) that works on the HELIX repository one task at a time. It is a development tool. It is not part of the HELIX product and it ships in no product image.
 
@@ -416,3 +416,24 @@ Further conditions from the author: A0 uses only the mock runtime (no Claude, Gr
 ## 12. A0 acceptance tests
 
 See `A0_PLAN.md` §3.
+
+---
+
+## 13. Deviations from this design found during A0 (await the author's approval)
+
+Each deviation is implemented and covered by a test. None widens what the agent may do; D4 and D10 make the policy stricter. The author may reject any of them, and the code then changes to match this document.
+
+| # | Deviation | Why | Where |
+|---|---|---|---|
+| D1 | New transition FIX → BLOCKED. | A FIX session can fail (usage limit, invalid output twice) or produce a diff the policy refuses; the run must halt there, not pretend to verify. | `devagent/src/devagent/states.py` |
+| D2 | Any non-terminal state may go to FAILED. | An internal error (exception in a handler) ends the run with an audit row instead of a crash with no record. | `states.py`, `orchestrator.py` |
+| D3 | Schema additions: `agent_runs.current_task_id`, `agent_runs.current_iteration_id`; `iterations.branch`, `worktree_path`, `base_sha`; `approvals.scope_json`; audit `prev_hash`, `hash`. | Recovery needs to know which task, branch and worktree a crashed run held, and an approval must name the exact files it covers. The hash columns implement §6's chain. | `store.py` |
+| D4 | Compose files: only lines matching a harmless-key allowlist (comments, `interval`, `timeout`, `retries`, `start_period`, `start_interval`, `restart`, `healthcheck`, `test`, `condition`, `depends_on`, `container_name`) pass without approval. Any other changed line is ASK_FIRST. | The §7 denylist missed a bare port mapping (`- "5433:5432"`). An allowlist fails closed. | `policy.py` `diff_gate` |
+| D5 | `.dockerignore` excludes `devagent` and `.devagent`. | `docker/web.Dockerfile` runs `COPY . .`; orchestrator code and its SQLite state must never enter a product image. | `.dockerignore` |
+| D6 | The verification runner records each gate's raw outcome (PASS/FAIL) plus the expected outcome in a separate `expect` column; `met()` compares them. The plan test is renamed `test_expect_fail_records_raw_outcome`. | Recording "PASS" for an expected failure would hide what the command did. | `verify.py`, `tests/test_verify.py` |
+| D7 | `diff_gate` has no `created_by_task` parameter. | The diff is taken against the task's base commit, so every deletion it sees is of a file that existed before the task. | `policy.py` |
+| D8 | CLI: exit 0 for COMPLETED, PAUSED or AWAITING_APPROVAL, 3 for BLOCKED, 1 for FAILED, 2 for a refused command. `reconcile` is a dry run (only `resume` acts). `start` refuses while the latest run is not terminal. `start --runtime claude` is refused in A0. | Scripts need distinct outcomes; a second `start` must not orphan a halted run. | `cli.py` |
+| D9 | Reconcile: a lost worktree with no task commit is recreated from its branch, the uncommitted work is recorded as LOST, and the run redoes IMPLEMENT. A dirty worktree goes to VERIFY only if a GREEN or FIX attempt exists; otherwise IMPLEMENT continues at GREEN. | Found by AT-2: a stop between RED and GREEN otherwise blocked with "nothing to verify". | `recovery.py`, `tests/test_recovery.py` |
+| D10 | The PreToolUse hook also treats security-boundary files (`api/app/core/security.py`, `api/app/modules/auth/**`, `src/proxy.ts`) and dependency manifests as needing approval, not only the commit-time diff gate. | Deny the write when it is attempted, not only at commit. | `policy.py` `check_path` |
+| D11 | RECORD writes only the `report.md` artifact in A0. It does not edit `docs/PROGRESS.md` or the wiki. | Product documents change only through a reviewed task; writing them is A1 work. | `orchestrator.py` |
+
