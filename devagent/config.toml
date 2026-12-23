@@ -29,7 +29,7 @@ cpus = "4"
 pids = 1024
 tmpfs_mb = 1024
 # pnpm 11 reinstalls before `pnpm run` when it thinks deps are stale; they come from the image
-env = { npm_config_verify_deps_before_run = "false", UV_CACHE_DIR = "/tmp/uv" }
+env = { pnpm_config_verify_deps_before_run = "false", UV_CACHE_DIR = "/tmp/uv" }
 
 [sandbox.postgres]
 image = "pgvector/pgvector:pg17"

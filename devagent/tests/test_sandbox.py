@@ -101,6 +101,8 @@ def test_the_repo_config_parses_and_routes_every_gate(tmp_path: Path) -> None:
     assert by["api-pytest"].services == ("postgres",)
     assert by["api-new-tests"].services == ("postgres",)
     assert all(g.precheck is None for g in by.values())  # host prechecks are gone
+    # pnpm 11 reads only the pnpm_config_ spelling; npm_config_ left `pnpm test` reinstalling
+    assert ("pnpm_config_verify_deps_before_run", "false") in cfg.sandbox.env
 
 
 # ---- docker argv --------------------------------------------------------------------------
