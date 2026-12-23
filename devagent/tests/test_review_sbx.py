@@ -392,3 +392,21 @@ def test_r5_refusals_warn_against_running_git_there(linked, tmp_path: Path) -> N
     (ws.path / "api" / ".git").mkdir(parents=True)
     with pytest.raises(GitError, match="do not run git"):
         wss.guard(ws)
+
+
+def test_r3_host_git_argv_carries_no_identity(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The identity is for commits only: gate commands are stored in the state DB."""
+    from tests.conftest import git
+
+    glob = tmp_path / "global.gitconfig"
+    glob.write_text("[user]\n\tname = Author Global\n\temail = author@example.invalid\n")
+    monkeypatch.setenv("GIT_CONFIG_GLOBAL", str(glob))
+    r = tmp_path / "r"
+    r.mkdir()
+    git(r, "init", "-q", "-b", "main")
+    git(r, "commit", "-q", "--allow-empty", "-m", "init")
+    wss = Workspaces(r, tmp_path / "wt")
+    ws = wss.create("t1", "x", "main")
+    assert "author@example.invalid" not in " ".join(wss.host_git(ws))

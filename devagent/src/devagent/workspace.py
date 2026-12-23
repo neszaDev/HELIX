@@ -207,7 +207,7 @@ class Workspaces:
         admin = self.guard(ws)
         return [
             "env", "GIT_CONFIG_GLOBAL=/dev/null", "GIT_CONFIG_NOSYSTEM=1",
-            "git", *SAFE_GIT, *self._identity(), f"--git-dir={admin}", f"--work-tree={ws.path}",
+            "git", *SAFE_GIT, f"--git-dir={admin}", f"--work-tree={ws.path}",
         ]  # fmt: skip
 
     def _wt(self, ws: Workspace, *args: str, check: bool = True, stdin: str | None = None) -> str:
@@ -296,7 +296,7 @@ class Workspaces:
         if staged.returncode == 0:
             raise GitError("nothing to commit")
         body = f"{message}\n\nDevagent-Task: {task_id}\nDevagent-Audit-Head: {audit_head}\n"
-        self._wt(ws, "commit", "-q", "-F", "-", stdin=body)
+        self._wt(ws, *self._identity(), "commit", "-q", "-F", "-", stdin=body)
         return self._wt(ws, "rev-parse", "HEAD")
 
     def inspect(self, ws: Workspace, task_id: str) -> WorkspaceState:
