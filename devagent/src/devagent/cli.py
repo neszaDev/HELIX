@@ -8,10 +8,13 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
+import stat
 import subprocess
 import sys
 import time
 from dataclasses import asdict
+from datetime import date, datetime
 from pathlib import Path
 from typing import Any
 
@@ -92,17 +95,20 @@ def _pick_run(store: Store, run_id: str | None) -> Any:
     return row
 
 
-def cmd_start(args: argparse.Namespace) -> int:
-    runtime = _runtime(args.runtime, args.script, _config(args), args.claude_bin)  # before state
-    cfg, store, ws = _setup(args)
+def _refuse_live_run(store: Store) -> None:
+    latest = store.latest_run()
+    if latest is not None and State(latest["state"]) not in TERMINAL:
+        raise Refused(f"run {latest['id'][:8]} is {latest['state']}; use `devagent resume`")
+
+
+def _start_run(
+    args: argparse.Namespace, cfg: Config, store: Store, ws: Workspaces, runtime: Runtime
+) -> tuple[int, str]:
     lock = acquire_lock(cfg.state_dir / "run.lock")
     try:
-        latest = store.latest_run()
-        if latest is not None and State(latest["state"]) not in TERMINAL:
-            raise Refused(f"run {latest['id'][:8]} is {latest['state']}; use `devagent resume`")
-        base = args.base or cfg.base_branch
+        _refuse_live_run(store)
         run_id = store.create_run(
-            base,
+            getattr(args, "base", None) or cfg.base_branch,
             args.runtime,
             {
                 "limits": asdict(cfg.limits),
@@ -111,9 +117,102 @@ def cmd_start(args: argparse.Namespace) -> int:
             },
         )
         store.set_state(run_id, State.ORIENT, "start")
-        return _drive(cfg, store, ws, runtime, run_id)
+        return _drive(cfg, store, ws, runtime, run_id), run_id
     finally:
         release(lock)
+
+
+def cmd_start(args: argparse.Namespace) -> int:
+    runtime = _runtime(args.runtime, args.script, _config(args), args.claude_bin)  # before state
+    cfg, store, ws = _setup(args)
+    return _start_run(args, cfg, store, ws, runtime)[0]
+
+
+def _loop_stop(store: Store, reason: str, runs: int, code: int) -> int:
+    store.audit("operator", "loop_stop", {"reason": reason, "runs": runs})
+    print(f"loop: stopped after {runs} run(s): {reason}")
+    return code
+
+
+def cmd_loop(args: argparse.Namespace) -> int:
+    """Bounded runs, one after another (A3). Stops at the first boundary; never waits."""
+    runtime = _runtime(args.runtime, args.script, _config(args), args.claude_bin)  # before state
+    cfg, store, ws = _setup(args)
+    code = 0
+    for runs in range(args.max_runs):
+        _refuse_live_run(store)  # a PAUSED or BLOCKED run is resumed by a human, never restarted
+        if not store.verify_audit_chain().ok:
+            raise Refused("audit integrity check failed; see `devagent status`")
+        if not ws.repo_clean():  # never stashed, reset or committed: a human decides
+            raise Refused("main checkout has uncommitted changes to tracked files")
+        if not args.no_discover:
+            found, excluded = discover(ws, cfg.discovery_ref)
+            enqueue(store, found, excluded)
+        if store.next_pending_task() is None:
+            return _loop_stop(store, "no pending tasks", runs, code)
+        code, run_id = _start_run(args, cfg, store, ws, runtime)
+        state = store.get_run(run_id)["state"]
+        if state != State.COMPLETED:
+            return _loop_stop(store, f"run ended {state}", runs + 1, code)
+    return _loop_stop(store, f"max runs reached ({args.max_runs})", args.max_runs, code)
+
+
+def _cutoff(value: str) -> float:
+    try:
+        return datetime.combine(date.fromisoformat(value), datetime.min.time()).timestamp()
+    except ValueError as e:
+        raise argparse.ArgumentTypeError(f"not a date (YYYY-MM-DD): {value!r}") from e
+
+
+def _max_runs(value: str) -> int:
+    if not value.isdigit() or not 1 <= int(value) <= MAX_RUNS:
+        raise argparse.ArgumentTypeError(f"--max-runs must be 1..{MAX_RUNS}")
+    return int(value)
+
+
+def cmd_prune(args: argparse.Namespace) -> int:
+    """Delete artifact files older than --before (dry run unless --apply). Never database
+    rows, the audit log, worktrees or branches; never a live run's artifacts (R7, A3)."""
+    cfg = _config(args)
+    root = cfg.state_dir / "artifacts"
+    if root.is_symlink():
+        raise Refused(f"{root} is a symlink; refusing to prune")
+    live: set[str] = set()
+    if (cfg.state_dir / "state.db").exists():
+        store = Store.open(cfg.state_dir / "state.db")
+        live = {
+            r["id"]
+            for r in store.db.execute("select id, state from agent_runs")
+            if State(r["state"]) not in TERMINAL
+        }
+    old: list[tuple[Path, int]] = []
+    for top, dirs, files in os.walk(root):  # never follows directory symlinks
+        if Path(top) == root:
+            dirs[:] = [d for d in dirs if d not in live]
+        for name in files:
+            p = Path(top) / name
+            st = p.lstat()
+            if stat.S_ISREG(st.st_mode) and st.st_mtime < args.before:  # symlinks are skipped
+                old.append((p, st.st_size))
+    size = sum(n for _, n in old)
+    if args.apply:
+        for p, _ in old:
+            p.unlink()
+        for top, _dirs, _files in os.walk(root, topdown=False):
+            if Path(top) != root and not any(Path(top).iterdir()):
+                Path(top).rmdir()
+        Store.open(cfg.state_dir / "state.db").audit(
+            "operator",
+            "prune",
+            {
+                "before": date.fromtimestamp(args.before).isoformat(),
+                "files": len(old),
+                "bytes": size,
+            },
+        )
+    verb = "removed" if args.apply else "would be removed (dry run; pass --apply)"
+    print(f"prune: {len(old)} file(s), {size} bytes {verb}")
+    return 0
 
 
 def cmd_resume(args: argparse.Namespace) -> int:
@@ -283,6 +382,9 @@ def cmd_hook(args: argparse.Namespace) -> int:
     return code
 
 
+MAX_RUNS = 20
+
+
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="devagent", description=__doc__.splitlines()[0])
     p.add_argument("--repo", help="repository root (default: git toplevel of the cwd)")
@@ -305,6 +407,17 @@ def build_parser() -> argparse.ArgumentParser:
         c = sub.add_parser(name, help=hlp)
         c.add_argument("run_id", nargs="?")
         c.set_defaults(func=func)
+    lo = sub.add_parser("loop", help="bounded runs one after another, stopping at a boundary")
+    lo.add_argument("--runtime", choices=["mock", "claude"], required=True)
+    lo.add_argument("--script", help="mock runtime script (JSON)")
+    lo.add_argument("--claude-bin", help="claude executable for the claude runtime")
+    lo.add_argument("--max-runs", type=_max_runs, required=True, help=f"1..{MAX_RUNS}")
+    lo.add_argument("--no-discover", action="store_true", help="only run already queued tasks")
+    lo.set_defaults(func=cmd_loop)
+    pr = sub.add_parser("prune", help="delete old artifact files (dry run unless --apply)")
+    pr.add_argument("--before", type=_cutoff, required=True, help="YYYY-MM-DD, local midnight")
+    pr.add_argument("--apply", action="store_true")
+    pr.set_defaults(func=cmd_prune)
     st = sub.add_parser("status", help="show the latest run")
     st.add_argument("--json", action="store_true")
     st.set_defaults(func=cmd_status)
