@@ -23,7 +23,7 @@ from devagent.roles import SCHEMAS, prompt_path
 from devagent.runtime.base import Assignment, SessionResult, SessionStatus
 
 ROLE_TOOLS: dict[str, tuple[str, ...]] = {
-    "planner": ("Read", "Grep", "Glob"),
+    "planner": (),  # D16: no file tools; the base branch's files come in its inputs
     "developer": ("Read", "Grep", "Glob", "Edit", "Write", "Bash"),
     "reviewer": ("Read", "Grep", "Glob", "Bash"),
 }
@@ -214,7 +214,7 @@ class ClaudeCodeRuntime:
         argv = [
             self.claude, "-p", "--output-format", "stream-json", "--verbose",
             "--restricted", "--strict-mcp-config", "--settings", str(settings),
-            "--tools", ",".join(tools), "--allowedTools", ",".join(allowed),
+            "--tools", ",".join(tools), *(["--allowedTools", ",".join(allowed)] if allowed else []),
             "--permission-mode", "dontAsk", "--permission-prompts", "none",
             "--json-schema", json.dumps(SCHEMAS[a.role]),
             "--append-system-prompt-file", str(prompt_path(a.role)),
@@ -282,7 +282,7 @@ class ClaudeCodeRuntime:
         raw_usage = result.get("usage")
         usage: dict[str, Any] = raw_usage if isinstance(raw_usage, dict) else {}
         if "total_cost_usd" in result:
-            usage = {**usage, "reported_cost_usd": result["total_cost_usd"]}  # as reported
+            usage = {**usage, "cost_usd": result["total_cost_usd"]}  # as reported, not billed
         external = result.get("session_id")
         return SessionResult(
             status,

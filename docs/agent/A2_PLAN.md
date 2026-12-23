@@ -33,7 +33,7 @@ Status: written 2026-12-23 under the author's continuous-execution authorization
   - always: `-p --output-format stream-json --verbose --restricted --strict-mcp-config`, `--settings <session settings file>`, `--tools`/`--allowedTools` from the role table, `--permission-mode dontAsk --permission-prompts none`, `--json-schema <roles.SCHEMAS[role]>`, `--append-system-prompt-file <roles.prompt_path(role)>`;
   - then either `--session-id <uuid>`, or `--resume <id>` for FIX;
   - the prompt goes on stdin.
-- Role tools: Planner `Read,Grep,Glob`; Developer `Read,Grep,Glob,Edit,Write,Bash`; Reviewer `Read,Grep,Glob,Bash`. Bash is still limited by the hook to `git diff/status/log/show` and `ls` (D15).
+- Role tools: Planner none (D16); Developer `Read,Grep,Glob,Edit,Write,Bash`; Reviewer `Read,Grep,Glob,Bash`. Bash is still limited by the hook to `git diff/status/log/show` and `ls` (D15).
 - The session settings file, written under the run's artifacts, holds one PreToolUse hook: `python -m devagent hook pretooluse --worktree W --db D --task T`.
 - `parse_stream(lines) -> (init, result, events)`. From the `init` event it keeps the tools, MCP servers and plugins; from the `result` event, the subtype, `is_error`, `session_id`, usage and structured output.
 - `classify(...) -> SessionStatus`:
@@ -63,3 +63,10 @@ Status: written 2026-12-23 under the author's continuous-execution authorization
 3. The structured output is wrong for the role: INVALID_OUTPUT.
 4. A FIX resume refers to a session id the CLI rejects: the runtime starts a fresh session once.
 5. The process ignores SIGTERM: it is killed by group at the deadline.
+
+## Rulings made during implementation (listed for the author's review)
+
+- **D16 (T2):** the Planner gets no file tools. The orchestrator creates the task worktree only after PLAN and approval, and moving it earlier would change the approved state machine. A Planner in an empty directory with `Read,Grep,Glob` would read nothing. So `planner_context` now carries the candidate files' text from the base branch (`file_contents`, 20 files at most, 8000 characters each). Env files are never read. Cost if wrong: the Planner sees only the files discovery picked.
+- **Usage limits (T1):** taken from a real stream-json sample captured on 2026-12-24, one trivial restricted session with no tools. Every session emits `rate_limit_event.rate_limit_info`: `status`, `rateLimitType`, `resetsAt`, `isUsingOverage`, and overage fields. Only `status == "allowed"` without overage counts as allowed. Every other value is USAGE_LIMIT. A sample of a real rejection has not been captured.
+- **Expiry margin (T1):** a session needs the login to stay valid for 24 hours past its deadline. This keeps sessions clear of the CLI's expiry prompt, which offers a Console sign-in. With the current login (expires 2027-01-01T12:08Z), sessions stop from 2026-12-31T12:08Z, and the author must `/login` before then.
+- **AT-9 (T2):** the A0 test "claude runtime refused" now checks that the runtime is refused when its login preflight fails. The plan asked for this change.

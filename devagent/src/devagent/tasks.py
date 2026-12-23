@@ -171,6 +171,9 @@ _STOP = frozenset(
 )
 
 
+FILE_CHARS = 8000
+
+
 def planner_context(ws: Workspaces, base: str, task: dict[str, str | None]) -> dict[str, object]:
     """What the Planner reads besides the task (ARCHITECTURE §8): the rules and likely files."""
     ref = task.get("source_ref") or ""
@@ -188,6 +191,10 @@ def planner_context(ws: Workspaces, base: str, task: dict[str, str | None]) -> d
         "source": task.get("source"),
         "source_ref": task.get("source_ref"),
         "candidate_files": files[:20],
+        # D16: the Planner has no file tools, so it reads these instead (base branch, capped)
+        "file_contents": {
+            f: text[:FILE_CHARS] for f in files[:20] if (text := ws.read_at(base, f)) is not None
+        },
     }
 
 

@@ -340,10 +340,12 @@ def test_at8_no_secrets_in_db(cli: Callable[..., Cli], repo: Path) -> None:
     assert "GROQ_API_KEY=[REDACTED]" in files
 
 
-def test_at9_claude_runtime_refused_in_a0(cli: Callable[..., Cli]) -> None:
+def test_at9_claude_runtime_without_a_usable_claude_is_refused(cli: Callable[..., Cli]) -> None:
+    """A2 changed AT-9: the claude runtime is refused only when its login preflight fails
+    (here: no such binary). The A2 cases are in test_a2_wiring.py."""
     c = cli()
-    out = c("start", "--runtime", "claude")
-    assert out.returncode == 2 and "not available until A2" in out.stderr
+    out = c("start", "--runtime", "claude", "--claude-bin", "/nonexistent/claude")
+    assert out.returncode == 2 and "login" in out.stderr
     assert not c.db_path.exists() or c.q("select count(*) from agent_runs")[0][0] == 0
 
 

@@ -525,7 +525,17 @@ class Orchestrator:
                 for g in self.store.gates_for(work["id"])
                 if g["result"] == "FAIL"
             ]
-        self._developer(run, "FIX", {"feedback": feedback})
+        inputs: dict[str, Any] = {"feedback": feedback}
+        resume = self.store.db.execute(
+            "select s.external_session_id from agent_sessions s join task_attempts a"
+            " on a.id = s.attempt_id where a.iteration_id=? and s.role='developer'"
+            " and s.status='OK' and s.external_session_id is not null"
+            " order by s.started_at desc, s.rowid desc limit 1",
+            (run["current_iteration_id"],),
+        ).fetchone()
+        if resume:  # keep the developer's context (§9); the runtime falls back to a fresh session
+            inputs["resume_session_id"] = resume[0]
+        self._developer(run, "FIX", inputs)
         return S.VERIFY, f"fix attempt {len(self._attempts(run, 'FIX'))}"
 
     def _review(self, run: sqlite3.Row) -> tuple[State, str]:

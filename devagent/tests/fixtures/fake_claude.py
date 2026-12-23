@@ -88,7 +88,9 @@ def main() -> int:
             print(json.dumps({**GOOD_AUTH, **step.get("set", {})}))
         return int(step.get("exit", 0))
 
-    tools = args[args.index("--tools") + 1].split(",") if "--tools" in args else []
+    tools = (
+        [t for t in args[args.index("--tools") + 1].split(",") if t] if "--tools" in args else []
+    )
     sid = args[args.index("--session-id") + 1] if "--session-id" in args else "resumed"
     if step.get("ignore_term"):
         signal.signal(signal.SIGTERM, signal.SIG_IGN)

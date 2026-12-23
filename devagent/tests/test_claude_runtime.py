@@ -91,7 +91,7 @@ def test_argv_is_bounded_and_never_bare(fake: Fake, tmp_path: Path) -> None:
 @pytest.mark.parametrize(
     ("role", "tools"),
     [
-        ("planner", "Read,Grep,Glob"),
+        ("planner", ""),  # D16: the Planner reads files from its inputs
         ("developer", "Read,Grep,Glob,Edit,Write,Bash"),
         ("reviewer", "Read,Grep,Glob,Bash"),
     ],
@@ -100,7 +100,9 @@ def test_role_tools(fake: Fake, tmp_path: Path, role: str, tools: str) -> None:
     _rt(fake, tmp_path).run(_a(tmp_path, role=role, phase="RED"))
     [call] = fake.calls()
     assert _arg(call["argv"], "--tools") == tools
-    allowed = _arg(call["argv"], "--allowedTools").split(",")
+    argv = call["argv"]
+    allowed = _arg(argv, "--allowedTools").split(",") if "--allowedTools" in argv else []
+    assert bool(allowed) == bool(tools)
     bash = [t for t in allowed if t.startswith("Bash")]
     assert all(t[len("Bash(") :].rstrip(")").split(" ")[0] in ("git", "ls") for t in bash)
     assert bool(bash) == ("Bash" in tools)

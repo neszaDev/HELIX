@@ -10,6 +10,7 @@ import argparse
 import json
 import subprocess
 import sys
+import time
 from dataclasses import asdict
 from pathlib import Path
 from typing import Any
@@ -19,6 +20,7 @@ from devagent.hook import pretooluse
 from devagent.orchestrator import Orchestrator
 from devagent.recovery import LockHeld, acquire_lock, lock_status, reconcile, release, resume
 from devagent.runtime.base import Runtime
+from devagent.runtime.claude import ClaudeCodeRuntime
 from devagent.runtime.mock import MockRuntime
 from devagent.sandbox import SandboxError, build
 from devagent.states import TERMINAL, State
@@ -58,9 +60,13 @@ def _setup(args: argparse.Namespace) -> tuple[Config, Store, Workspaces]:
     return cfg, Store.open(cfg.state_dir / "state.db"), Workspaces(repo, cfg.worktree_root)
 
 
-def _runtime(kind: str, script: str | None) -> Runtime:
+def _runtime(kind: str, script: str | None, cfg: Config, claude_bin: str | None) -> Runtime:
     if kind == "claude":
-        raise Refused("the claude runtime is not available until A2; use --runtime mock")
+        rt = ClaudeCodeRuntime(cfg.state_dir / "state.db", claude_bin or "claude")
+        why = rt.auth_preflight(time.time() + cfg.limits.session_timeout_s)
+        if why:  # AD-04: no session, and no run, without a usable subscription login
+            raise Refused(f"the claude login is not usable: {why}")
+        return rt
     if not script:
         raise Refused("the mock runtime needs --script")
     return MockRuntime.from_file(Path(script))
@@ -83,8 +89,8 @@ def _pick_run(store: Store, run_id: str | None) -> Any:
 
 
 def cmd_start(args: argparse.Namespace) -> int:
-    runtime = _runtime(args.runtime, args.script)  # refuse before touching any state
     cfg, store, ws = _setup(args)
+    runtime = _runtime(args.runtime, args.script, cfg, args.claude_bin)  # before any run
     lock = acquire_lock(cfg.state_dir / "run.lock")
     try:
         latest = store.latest_run()
@@ -97,6 +103,7 @@ def cmd_start(args: argparse.Namespace) -> int:
             {
                 "limits": asdict(cfg.limits),
                 "script": str(Path(args.script).resolve()) if args.script else None,
+                "claude_bin": args.claude_bin,
             },
         )
         store.set_state(run_id, State.ORIENT, "start")
@@ -112,7 +119,8 @@ def cmd_resume(args: argparse.Namespace) -> int:
         run = _pick_run(store, args.run_id)
         if State(run["state"]) in TERMINAL:
             raise Refused(f"run {run['id'][:8]} is already {run['state']}")
-        runtime = _runtime(run["runtime"], json.loads(run["config_json"]).get("script"))
+        conf = json.loads(run["config_json"])
+        runtime = _runtime(run["runtime"], conf.get("script"), cfg, conf.get("claude_bin"))
         if lock.took_over_stale:
             store.audit(
                 "orchestrator", "recovery", {"stale_lock_pid": lock.previous_pid}, run_id=run["id"]
@@ -280,6 +288,9 @@ def build_parser() -> argparse.ArgumentParser:
     s = sub.add_parser("start", help="start a new run")
     s.add_argument("--runtime", choices=["mock", "claude"], required=True)
     s.add_argument("--script", help="mock runtime script (JSON)")
+    s.add_argument(
+        "--claude-bin", help="claude executable for the claude runtime (default: claude)"
+    )
     s.add_argument("--base", help="base branch (default from config)")
     s.set_defaults(func=cmd_start)
     for name, func, hlp in (
