@@ -54,3 +54,14 @@ def env_factory(repo: Path, tmp_path: Path):  # type: ignore[no-untyped-def]
         return Env(repo, tmp_path, s or copy.deepcopy(BASE), **limits)
 
     return make
+
+
+@pytest.fixture
+def cli(repo: Path, tmp_path: Path):  # type: ignore[no-untyped-def]
+    """Factory for the subprocess CLI driver used by the acceptance tests."""
+    from tests.test_cli_e2e import BASE, Cli
+
+    def make(script: dict[str, Any] | None = None, extra_toml: str = "", **limits: int) -> Cli:
+        return Cli(repo, tmp_path, script or copy.deepcopy(BASE), extra_toml, **limits)
+
+    return make

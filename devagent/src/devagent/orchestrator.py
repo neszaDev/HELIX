@@ -19,11 +19,12 @@ from typing import Any
 from devagent.config import Config
 from devagent.faults import fault_point
 from devagent.policy import Tier, classify, diff_gate
-from devagent.redact import redact
+from devagent.redact import redact, redact_json_text
 from devagent.roles import validate
 from devagent.runtime.base import Assignment, Runtime, SessionResult, SessionStatus
-from devagent.states import HALTED, TERMINAL, State
+from devagent.states import HALTED, TERMINAL, TRANSITIONS, State
 from devagent.store import Store, now
+from devagent.tasks import planner_context
 from devagent.verify import GateResult, met, run_gates
 from devagent.workspace import GitError, Workspace, Workspaces
 
@@ -91,6 +92,8 @@ class Orchestrator:
                 nxt, reason = self._handlers[state](run)
             except Halt as h:
                 nxt, reason, resume = h.state, h.reason, h.resume_state
+            except GitError as e:  # a refused git operation halts; a human looks at it
+                nxt, reason = S.BLOCKED, f"git refused in {state}: {e}"
             except Exception as e:  # never hide an internal error: the run fails loudly
                 reason = f"internal error in {state}: {type(e).__name__}: {e}"
                 self.store.audit(
@@ -109,6 +112,9 @@ class Orchestrator:
                     self._enter(run, S.FAILED, f"handler for {state} made no progress")
                     return S.FAILED
                 continue
+            if nxt not in TRANSITIONS[state]:  # e.g. BLOCKED from CREATE_WORKSPACE (review I6)
+                reason = f"{reason} ({nxt} is not reachable from {state}; the run fails)"
+                nxt = S.FAILED
             self._enter(run, nxt, reason, resume)
 
     def _enter(
@@ -139,6 +145,15 @@ class Orchestrator:
         started = datetime.fromisoformat(
             self.store.get_iteration(run["current_iteration_id"])["started_at"]
         )
+        # the clock restarts when the run leaves a human-held state (review I7)
+        for detail, at in self.store.db.execute(
+            "select detail_json, at from audit_events where run_id=? and kind='transition'"
+            " order by id desc",
+            (run["id"],),
+        ):
+            if json.loads(detail).get("from") in ("PAUSED", "AWAITING_APPROVAL", "BLOCKED"):
+                started = max(started, datetime.fromisoformat(at))
+                break
         if (datetime.now(UTC) - started).total_seconds() > self.config.limits.task_timeout_s:
             raise Halt(S.BLOCKED, f"task timeout ({self.config.limits.task_timeout_s}s) exceeded")
 
@@ -161,7 +176,7 @@ class Orchestrator:
         self, run: sqlite3.Row, attempt_id: str | None, kind: str, name: str, text: str
     ) -> Path:
         path = self._dir(run) / name
-        path.write_text(redact(text))
+        path.write_text(redact_json_text(text))
         self.store.add_artifact(run["id"], attempt_id, kind, path)
         return path
 
@@ -225,7 +240,7 @@ class Orchestrator:
                 if errors:
                     status, detail = SessionStatus.INVALID_OUTPUT, "; ".join(errors[:5])
             path = self._dir(run, "sessions") / f"{sid}.json"
-            path.write_text(redact(res.transcript))
+            path.write_text(redact_json_text(res.transcript))
             self.store.end_session(
                 sid,
                 status.value,
@@ -268,7 +283,9 @@ class Orchestrator:
                 r.log_path,
             )
 
-    def _developer(self, run: sqlite3.Row, phase: str, inputs: dict[str, Any]) -> str:
+    def _developer(
+        self, run: sqlite3.Row, phase: str, inputs: dict[str, Any], finish: bool = True
+    ) -> str:
         ws = self._workspace(run)
         aid = self.store.start_attempt(run["current_iteration_id"], run["current_task_id"], phase)
         out = self._session(
@@ -282,7 +299,8 @@ class Orchestrator:
         if out.get("blocked_reason"):
             self.store.end_attempt(aid, "BLOCKED")
             raise Halt(S.BLOCKED, f"developer reports blocked: {out['blocked_reason']}")
-        self.store.end_attempt(aid, "DONE")
+        if finish:
+            self.store.end_attempt(aid, "DONE")
         return aid
 
     # ---- handlers ------------------------------------------------------------------------
@@ -291,12 +309,19 @@ class Orchestrator:
             raise Halt(S.BLOCKED, "main checkout has uncommitted changes to tracked files")
         if self.workspaces.rev(run["base_branch"]) is None:
             raise Halt(S.BLOCKED, f"base branch {run['base_branch']} does not exist")
-        chain = self.store.verify_audit_chain()
+        done = {r[0] for r in self.store.db.execute("select id from tasks where status='DONE'")}
+        anchors = [head for tid, head in self.workspaces.audit_anchors() if tid in done]
+        chain = self.store.verify_audit_chain(anchors)
         if not chain.ok:
             raise Halt(S.BLOCKED, f"audit integrity check failed: {chain.reason}")
         return S.SELECT_TASK, "oriented"
 
     def _select(self, run: sqlite3.Row) -> tuple[State, str]:
+        iid = run["current_iteration_id"]
+        if iid and self.store.get_iteration(iid)["ended_at"] is None:
+            if self._task(run)["status"] == "IN_PROGRESS" and not self._attempts(run):
+                # crashed after selecting, before PLAN
+                return S.PLAN, f"continuing selected task {run['current_task_id'][:8]}"
         limit = self.config.limits.tasks_per_run
         if self.store.count_iterations(run["id"]) >= limit:
             return S.COMPLETED, f"task limit reached ({limit} per run)"
@@ -311,7 +336,8 @@ class Orchestrator:
 
     def _plan(self, run: sqlite3.Row) -> tuple[State, str]:
         aid = self.store.start_attempt(run["current_iteration_id"], run["current_task_id"], "PLAN")
-        plan = self._session(run, "planner", "PLAN", aid, {}, None)
+        context = planner_context(self.workspaces, run["base_branch"], dict(self._task(run)))
+        plan = self._session(run, "planner", "PLAN", aid, context, None)
         if plan.get("blocked_reason"):
             self.store.end_attempt(aid, "BLOCKED")
             raise Halt(S.BLOCKED, f"planner reports blocked: {plan['blocked_reason']}")
@@ -402,7 +428,9 @@ class Orchestrator:
         elif not red_done:
             if not tests:
                 raise Halt(S.BLOCKED, "plan names no tests and gives no no_test_reason")
-            aid = self._developer(run, "RED", {"phase_rule": "write tests only"})
+            # RED is DONE only once its gates failed as required (review I5)
+            aid = self._developer(run, "RED", {"phase_rule": "write tests only"}, finish=False)
+            fault_point("after_red_session")
             ws = self._workspace(run)
             results = run_gates(
                 ws.path,
@@ -417,6 +445,7 @@ class Orchestrator:
             if not ok:
                 self.store.end_attempt(aid, "BLOCKED")
                 raise Halt(S.BLOCKED, f"RED check failed: the new tests must fail first ({why})")
+            self.store.end_attempt(aid, "DONE")
             if self.store.get_run(run["id"])["stop_requested"]:
                 return S.IMPLEMENT, "RED done; stopping before GREEN"
         self._developer(run, "GREEN", {})
@@ -558,11 +587,94 @@ class Orchestrator:
             "- none"
         ]
         self._write_artifact(run, work["id"], "report", "report.md", "\n".join(lines) + "\n")
+        self._record_docs(run, task, plan, gates, deferred)
+        fault_point("after_record")
         return S.COMMIT, "recorded"
+
+    def _record_docs(
+        self,
+        run: sqlite3.Row,
+        task: sqlite3.Row,
+        plan: dict[str, Any],
+        gates: list[sqlite3.Row],
+        deferred: list[sqlite3.Row],
+    ) -> None:
+        """PROGRESS entry and wiki log entry in the worktree (D11, A1). Idempotent per task.
+
+        Model-written text is redacted and flattened to one line, so it cannot add headings
+        or checklist items (A1 review 9); a symlinked target is refused (A1 review 3).
+        """
+        ws = self._workspace(run)
+        marker = f"devagent task {task['id'][:8]}"
+        day = now()[:10]
+
+        def line(text: object) -> str:
+            return redact(" ".join(str(text or "").split()))
+
+        title = line(task["title"])
+        source = line(" ".join(x for x in (task["source"], task["source_ref"]) if x))
+        entry = [
+            f"## {day} · agent: {title} ({marker}, branch `{ws.branch}`)",
+            "",
+            f"- Plan: {line(plan['summary'])}",
+            f"- Source: {source}",
+            f"- Gates (devagent run {run['id'][:8]}): "
+            + "; ".join(f"{g['gate']} {g['result']} (expect {g['expect']})" for g in gates),
+            "- Review: approved by the independent reviewer session.",
+            "- Deferred findings: "
+            + ("; ".join(f"{d['severity']} {line(d['summary'])}" for d in deferred) or "none"),
+            f"- Evidence: `.devagent/artifacts/{run['id']}/` (state.db run {run['id'][:8]}).",
+            "",
+            "",
+        ]
+        missing = []
+        progress = self._record_target(ws, "docs/PROGRESS.md")
+        if progress is None:
+            missing.append("docs/PROGRESS.md")
+        elif marker not in (text := progress.read_text()):
+            block = "\n".join(entry)
+            i = text.find("\n## Definition of Done")
+            text = (
+                text[: i + 1] + block + text[i + 1 :]
+                if i >= 0
+                else text.rstrip("\n") + "\n\n" + block.rstrip("\n") + "\n"
+            )
+            progress.write_text(text)
+        log = self._record_target(ws, "wiki/log.md")
+        if log is None:
+            missing.append("wiki/log.md")
+        elif marker not in (text := log.read_text()):
+            log.write_text(
+                text.rstrip("\n") + f"\n\n## [{day}] ingest | agent task {title} ({marker})\n"
+                f"Recorded by devagent run {run['id'][:8]} on `{ws.branch}`; evidence in"
+                " `docs/PROGRESS.md`.\n"
+            )
+        if missing:
+            self.store.audit(
+                "orchestrator",
+                "record_skipped",
+                {"missing": missing},
+                run_id=run["id"],
+                task_id=task["id"],
+            )
+
+    @staticmethod
+    def _record_target(ws: Workspace, rel: str) -> Path | None:
+        root = ws.path.resolve()
+        path = ws.path / rel
+        chain = [path, *[p for p in path.parents if p.is_relative_to(ws.path) and p != ws.path]]
+        if any(p.is_symlink() for p in chain) or not path.resolve().is_relative_to(root):
+            raise Halt(S.BLOCKED, f"RECORD refuses {rel}: it is or passes through a symlink")
+        return path if path.is_file() else None
 
     def _commit(self, run: sqlite3.Row) -> tuple[State, str]:
         ws = self._workspace(run)
         task = self._task(run)
+        st = self.workspaces.inspect(ws, task["id"])
+        ahead = st.extra_commits + (1 if st.trailer_sha else 0)
+        if ahead and not self._is_our_commit(ws, task["id"], st):
+            # made by code the gates ran, not by this orchestrator (reviews A0 I3, A1 1)
+            raise Halt(S.BLOCKED, f"{ahead} commit(s) on {ws.branch} not made by the orchestrator")
         violations = diff_gate(
             self.workspaces.changed_files(ws), self.store.approved_scope(task["id"])
         )
@@ -579,9 +691,22 @@ class Orchestrator:
                 S.BLOCKED, "diff gate: " + "; ".join(f"{v.path}: {v.reason}" for v in violations)
             )
         try:
-            sha = self.workspaces.commit(
-                ws, f"agent: {task['title']}", task["id"], self.store.audit_head()
-            )
+            if ahead:
+                sha = str(st.trailer_sha)  # crash after our own commit: advance without a new one
+            else:
+                tree = self.workspaces.staged_tree(ws)
+                self.store.audit(
+                    "orchestrator",
+                    "commit_intent",
+                    {"tree": tree, "branch": ws.branch},
+                    run_id=run["id"],
+                    task_id=task["id"],
+                )
+                sha = self.workspaces.commit(
+                    ws, f"agent: {task['title']}", task["id"], self.store.audit_head()
+                )
+                if self.workspaces.commit_facts(sha) != ([ws.base_sha], tree):
+                    raise Halt(S.BLOCKED, f"commit {sha[:10]} does not hold the staged tree")
         except GitError as e:
             raise Halt(S.BLOCKED, f"commit refused: {e}") from e
         fault_point("after_commit")
@@ -598,6 +723,22 @@ class Orchestrator:
                 task_id=task["id"],
             )
         return S.NEXT_ITERATION, f"committed {sha[:10]} on {ws.branch}"
+
+    def _is_our_commit(self, ws: Workspace, task_id: str, st: Any) -> bool:
+        """One clean commit on base whose tree is the one recorded before committing."""
+        if not st.trailer_sha or st.extra_commits or st.dirty:
+            return False
+        row = self.store.db.execute(
+            "select detail_json from audit_events where task_id=? and kind='commit_intent'"
+            " order by id desc limit 1",
+            (task_id,),
+        ).fetchone()
+        if row is None:
+            return False
+        return self.workspaces.commit_facts(st.trailer_sha) == (
+            [ws.base_sha],
+            json.loads(row[0])["tree"],
+        )
 
     def _next(self, run: sqlite3.Row) -> tuple[State, str]:
         self.store.update_run(run["id"], current_task_id=None, current_iteration_id=None)

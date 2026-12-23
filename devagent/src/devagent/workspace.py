@@ -11,7 +11,7 @@ import subprocess
 from dataclasses import dataclass
 from pathlib import Path
 
-from devagent.policy import ChangedFile, child_env
+from devagent.policy import ChangedFile, child_env, is_env_file
 
 
 class GitError(RuntimeError):
@@ -64,6 +64,41 @@ class Workspaces:
         out = self._git("rev-parse", "--verify", "--quiet", f"{ref}^{{commit}}", check=False)
         return out or None
 
+    def read_at(self, ref: str, path: str) -> str | None:
+        """A tracked file's text at `ref` (None if absent). Env files are never read."""
+        if is_env_file(path):
+            return None
+        proc = subprocess.run(
+            ["git", "show", f"{ref}:{path}"],
+            cwd=self.repo,
+            capture_output=True,
+            text=True,
+            env=child_env(),
+            check=False,
+        )
+        return proc.stdout if proc.returncode == 0 else None
+
+    def grep_at(self, ref: str, pattern: str, paths: list[str], *flags: str) -> list[str]:
+        """`git grep` over the tree at `ref`; env files are excluded before git opens them."""
+        out = self._git(
+            "-c",
+            "core.quotePath=false",  # unquoted paths, so is_env_file sees real names
+            "grep",
+            "-I",
+            *flags,
+            "-e",
+            pattern,
+            ref,
+            "--",
+            *paths,
+            ":(exclude,icase,glob)**/.env",
+            ":(exclude,icase,glob)**/.env.*",
+            check=False,
+        )
+        prefix = f"{ref}:"
+        lines = [ln.removeprefix(prefix) for ln in out.splitlines()]
+        return [ln for ln in lines if ln and not is_env_file(ln.split(":", 1)[0])]
+
     def repo_clean(self) -> bool:
         return self._git("status", "--porcelain", "--untracked-files=no") == ""
 
@@ -91,8 +126,24 @@ class Workspaces:
         self._git("worktree", "add", "-q", "-b", branch, str(path), base_sha)
         return Workspace(path, branch, base_sha)
 
+    def assert_own(self, ws: Workspace) -> None:
+        """Refuse a worktree whose git dir or branch is not the task's own (review C1)."""
+        if not (ws.path / ".git").is_file():
+            raise GitError(f"{ws.path} is not a linked worktree (its .git is not a gitfile)")
+        common = Path(
+            self._git("rev-parse", "--path-format=absolute", "--git-common-dir", cwd=ws.path)
+        ).resolve()
+        own = Path(self._git("rev-parse", "--absolute-git-dir", cwd=ws.path)).resolve()
+        main = Path(self._git("rev-parse", "--path-format=absolute", "--git-common-dir")).resolve()
+        head = self._git("symbolic-ref", "-q", "HEAD", cwd=ws.path, check=False)
+        if common != main or own == main or not own.is_relative_to(main / "worktrees"):
+            raise GitError(f"worktree {ws.path} points at a foreign git dir {own}")
+        if head != f"refs/heads/{ws.branch}":
+            raise GitError(f"worktree {ws.path} is on {head or 'a detached HEAD'}, not {ws.branch}")
+
     def changed_files(self, ws: Workspace) -> list[ChangedFile]:
         """Everything that differs from the fork point: committed, staged, unstaged, untracked."""
+        self.assert_own(ws)
         self._git("add", "-A", cwd=ws.path)
         out: list[ChangedFile] = []
         raw = self._git(
@@ -112,8 +163,35 @@ class Workspaces:
         return out
 
     def diff_text(self, ws: Workspace) -> str:
+        self.assert_own(ws)
         self._git("add", "-A", cwd=ws.path)
         return self._git("diff", "--cached", ws.base_sha, cwd=ws.path)
+
+    def audit_anchors(self) -> list[tuple[str, str]]:
+        """(task id, `Devagent-Audit-Head`) of every agent commit; ORIENT checks this DB's."""
+        out = self._git(
+            "log",
+            "--branches=agent/*",
+            "--format=%(trailers:key=Devagent-Task,valueonly,separator=%x2C)%x09"
+            "%(trailers:key=Devagent-Audit-Head,valueonly,separator=%x2C)",
+            check=False,
+        )
+        pairs = set()
+        for ln in out.splitlines():
+            tid, _, head = ln.partition("\t")
+            if tid.strip() and head.strip():
+                pairs.add((tid.split(",")[0].strip(), head.split(",")[0].strip()))
+        return sorted(pairs)
+
+    def staged_tree(self, ws: Workspace) -> str:
+        """Stage everything and return the tree id the task commit must hold."""
+        self.assert_own(ws)
+        self._git("add", "-A", cwd=ws.path)
+        return self._git("write-tree", cwd=ws.path)
+
+    def commit_facts(self, sha: str) -> tuple[list[str], str]:
+        parents, _, tree = self._git("show", "-s", "--format=%P%x09%T", sha).partition("\t")
+        return parents.split(), tree.strip()
 
     def find_task_commit(self, ws: Workspace, task_id: str) -> str | None:
         out = self._git(
@@ -129,6 +207,7 @@ class Workspaces:
         existing = self.find_task_commit(ws, task_id)
         if existing:
             return existing
+        self.assert_own(ws)
         self._git("add", "-A", cwd=ws.path)
         staged = subprocess.run(
             ["git", "diff", "--cached", "--quiet"], cwd=ws.path, env=child_env(), check=False

@@ -62,6 +62,11 @@ _ASK_TEXT = re.compile(
 )
 
 
+def never_text(text: str) -> bool:
+    """True when free text names a NEVER-tier action (deploy, provision, DNS, payment, push)."""
+    return bool(_NEVER_ACTION.search(text))
+
+
 @dataclass(frozen=True)
 class Decision:
     allowed: bool
@@ -84,7 +89,9 @@ class Violation:
 
 
 def match_any(path: str, patterns: Iterable[str]) -> bool:
-    for pat in patterns:
+    """Case-insensitive: macOS disks are, so `.CLAUDE/x` is `.claude/x` (review I1)."""
+    path = path.casefold()
+    for pat in (p.casefold() for p in patterns):
         if pat.endswith("/**"):
             prefix = pat[:-3]
             if path == prefix or path.startswith(prefix + "/"):
@@ -95,12 +102,13 @@ def match_any(path: str, patterns: Iterable[str]) -> bool:
 
 
 def is_env_file(path: str) -> bool:
-    name = PurePosixPath(path).name
+    name = PurePosixPath(path).name.casefold()
     return (name == ".env" or name.startswith(".env.")) and not name.endswith(".example")
 
 
 def _is_git_meta(rel: str) -> bool:
-    return rel == ".git" or rel.startswith(".git/")
+    # any `.git` component, in any case: a gitfile can repoint the worktree (review C1)
+    return ".git" in (part.casefold() for part in PurePosixPath(rel).parts)
 
 
 def check_path(
@@ -146,7 +154,25 @@ _ALLOWED: tuple[tuple[str, ...], ...] = (
     ("git", "show"),
     ("ls",),
 )
-_FORBIDDEN_TEXT = (";", "&", "|", "`", "$(", ">", "<", "\n", "\r")
+# `$`, `~`, globs, braces and backslashes are expanded by the shell after this check (C2)
+_FORBIDDEN_TEXT = (
+    ";",
+    "&",
+    "|",
+    "`",
+    "$",
+    ">",
+    "<",
+    "\n",
+    "\r",
+    "*",
+    "?",
+    "[",
+    "]",
+    "{",
+    "}",
+    "\\",
+)
 
 
 def _dir_ok(value: str) -> bool:
@@ -170,6 +196,10 @@ def check_command(cmd: str) -> Decision:
         argv = argv[:2] + argv[4:]
     for arg in argv[1:]:
         value = arg.split("=", 1)[1] if arg.startswith("-") and "=" in arg else arg
+        if arg.startswith("~") or "=~" in arg or ":~" in arg:  # tilde the shell expands
+            return Decision(False, f"argument {arg!r} expands to a home directory", Tier.NEVER)
+        if arg == "--no-index":
+            return Decision(False, "--no-index reads files outside the repository", Tier.NEVER)
         if arg.startswith("--output"):
             return Decision(False, "--output writes files outside the policy's view", Tier.NEVER)
         if is_env_file(value):

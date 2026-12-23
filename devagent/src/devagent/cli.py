@@ -22,6 +22,7 @@ from devagent.runtime.base import Runtime
 from devagent.runtime.mock import MockRuntime
 from devagent.states import TERMINAL, State
 from devagent.store import Store
+from devagent.tasks import discover, enqueue
 from devagent.workspace import Workspaces
 
 _EXIT = {
@@ -203,6 +204,39 @@ def cmd_task_add(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_discover(args: argparse.Namespace) -> int:
+    cfg, store, ws = _setup(args)
+    found, excluded = discover(ws, cfg.discovery_ref)
+    known = {
+        c.dedupe_key
+        for c in found
+        if store.db.execute("select 1 from tasks where dedupe_key=?", (c.dedupe_key,)).fetchone()
+    }
+    new = [c for c in found if c.dedupe_key not in known]
+    if not args.dry_run:
+        enqueue(store, found, excluded)
+    if args.json:
+        print(
+            json.dumps(
+                {
+                    "new": [asdict(c) for c in new],
+                    "existing": [c.title for c in found if c.dedupe_key in known],
+                    "excluded": [asdict(c) for c in excluded],
+                    "dry_run": args.dry_run,
+                },
+                indent=2,
+            )
+        )
+        return 0
+    verb = "would queue" if args.dry_run else "queued"
+    print(f"{verb} {len(new)} new task(s); {len(known)} already known; {len(excluded)} excluded")
+    for c in new:
+        print(f"+ [{c.priority}] {c.title}")
+    for c in excluded:
+        print(f"x NEVER tier, not queued: {c.title}")
+    return 0
+
+
 def cmd_reconcile(args: argparse.Namespace) -> int:
     _, store, ws = _setup(args)
     run = _pick_run(store, args.run_id)
@@ -214,8 +248,11 @@ def cmd_reconcile(args: argparse.Namespace) -> int:
 
 
 def cmd_hook(args: argparse.Namespace) -> int:
-    store = Store.open(Path(args.db))
-    code, msg = pretooluse(sys.stdin.read(), Path(args.worktree), store, args.task)
+    try:
+        store = Store.open(Path(args.db))
+        code, msg = pretooluse(sys.stdin.read(), Path(args.worktree), store, args.task)
+    except Exception as e:  # any failure denies the tool call: exit 2 blocks (review I2)
+        code, msg = 2, f"devagent hook error, denying: {type(e).__name__}: {e}"
     if msg:
         print(msg, file=sys.stderr)
     return code
@@ -256,6 +293,10 @@ def build_parser() -> argparse.ArgumentParser:
     ta.add_argument("--body")
     ta.add_argument("--priority", type=int, default=100)
     ta.set_defaults(func=cmd_task_add)
+    dis = sub.add_parser("discover", help="queue open work found on the base branch")
+    dis.add_argument("--dry-run", action="store_true")
+    dis.add_argument("--json", action="store_true")
+    dis.set_defaults(func=cmd_discover)
     hook = sub.add_parser("hook", help="Claude Code hook entry points").add_subparsers(
         dest="hook_cmd", required=True
     )

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Any
 
 _STR = {"type": "string"}
@@ -121,3 +122,11 @@ def validate(role: str, output: Any) -> list[str]:
     errors: list[str] = []
     _check(output, SCHEMAS[role], role, errors)
     return errors
+
+
+def prompt_path(role: str) -> Path:
+    """The system-prompt file appended to a role's session (A2 runtime)."""
+    path = Path(__file__).parent / "prompts" / f"{role}.md"
+    if not path.is_file():
+        raise KeyError(f"no prompt for role {role!r}")
+    return path

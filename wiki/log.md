@@ -7,3 +7,7 @@ Seeded from M0–M9 and the 2026-12-23 work: `docs/PROGRESS.md`, `docs/EVAL_REPO
 
 ## [2026-12-23] ingest | devagent A0
 Added `devagent.md` from `docs/agent/ARCHITECTURE.md` (§13), `docs/agent/A0_PLAN.md`, the code under `devagent/src/devagent/`, and the devagent A0 entry in `docs/PROGRESS.md`. Listed it in `index.md`.
+
+## [2026-12-23] ingest | devagent A1 and two independent reviews
+Updated `devagent.md` (status, commands with `PYTHONPATH=src`, discovery, review lessons) from `docs/agent/A1_PLAN.md`, `docs/agent/ARCHITECTURE.md` §14, the code under `devagent/src/devagent/` and the devagent A1 entry in `docs/PROGRESS.md`.
+

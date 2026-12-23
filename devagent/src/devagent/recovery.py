@@ -171,6 +171,16 @@ def reconcile(
     return _done(store, run_id, report, dry_run)
 
 
+def _block_task(store: Store, run_id: str) -> None:
+    """A run that reconcile blocks also blocks its task and ends the iteration (A1 review 6)."""
+    run = store.get_run(run_id)
+    with store.tx():
+        if run["current_task_id"]:
+            store.set_task(run["current_task_id"], status="BLOCKED")
+        if run["current_iteration_id"]:
+            store.update_iteration(run["current_iteration_id"], ended_at=now(), outcome="BLOCKED")
+
+
 def _mark_interrupted(store: Store, iteration_id: str) -> None:
     with store.tx():
         store.db.execute(
@@ -208,4 +218,6 @@ def resume(store: Store, run_id: str, report: ReconcileReport) -> None:
     elif target is not state:  # crashed inside a live state
         store.set_state(run_id, S.PAUSED, "crash recovery", resume_state=target)
         store.set_state(run_id, target, "resume after reconcile")
+    if target is S.BLOCKED and state is not S.BLOCKED:
+        _block_task(store, run_id)
     store.update_run(run_id, pid=os.getpid(), stop_requested=0)

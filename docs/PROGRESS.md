@@ -631,6 +631,36 @@ Evidence: API pytest 251 pass, ruff and mypy clean (100 files); Vitest 183, lint
 - Evidence (`cd devagent`, `uv run --offline …`): pytest 267 passed; `ruff check` all passed; `ruff format --check` 32 files formatted; mypy no issues in 18 source files. HELIX after the change: API pytest 258 pass, ruff, format and mypy (100 files) clean; Vitest 185 pass, lint and typecheck clean; `docker compose build web` built.
 - Not run: the real HELIX gates in `devagent/config.toml` have never been run by devagent (the optional manual smoke was skipped); host `pnpm build`, bundle scan, Compose smoke and Playwright were not rerun; the web container still runs the image from before the rebuild. Mock step counters live in memory, so a resumed run restarts each script at its first step. A kill exactly during a SQLite write is covered only by AT-3/AT-4's approximations.
 
+## 2026-12-23 · devagent A1: task intelligence, plus two independent reviews (branch `agent-a1`, from `agent-a0`)
+
+- Request: the author's continuous-execution authorization (A1 → A2 → A3, stopping only at a real boundary). Plan: `docs/agent/A1_PLAN.md`, written inside the approved design.
+- Built (mock runtime only):
+  - `tasks.py` and `devagent discover [--dry-run] [--json]`. Discovery reads four sources from `discovery_ref`: unchecked Definition of Done items, `shortcut:` comments, brief §9 deferred minors and brief §9 next actions. NEVER-tier items are excluded and audited; Groq or real-model items are queued at priority 95. On this repo (dry run): 39 would be queued, 1 excluded ("Deployment").
+  - The Planner gets `claude_md`, its source and up to 20 candidate files.
+  - Role prompts are in `devagent/src/devagent/prompts/`.
+  - RECORD writes a PROGRESS entry and a `wiki/log.md` entry into the task's own commit (idempotent, redacted, one line per field, refuses symlinks).
+  - Crash seam `DEVAGENT_FAULT=mid_tx:<STATE>`.
+- Bug found by AT-17 and fixed: a crash between task selection and the PLAN transition left the task IN_PROGRESS forever. RED evidence: with the fix disabled, AT-17 failed with `['IN_PROGRESS'] == ['DONE']`.
+- Independent review of A0 (`8646956..f6a270b`). Findings, fixes and the open decision are in `docs/agent/ARCHITECTURE.md` §14.
+  - Fixed: C1 (a worktree `.git` gitfile edit redirected commits to the main checkout), C2 (shell expansion let allowlisted commands read `env/.env`), I1–I9, and M1. Regression tests are in `devagent/tests/test_review_a0.py`. All were seen failing first, except M1, which was written with its fix.
+  - Open: C3 and I10. Gate and test commands run agent-written code with the author's privileges; that needs a sandbox decision before A2.
+- Independent review of A1. Fixed: findings 1–7, 9, 12 and 13 (`devagent/tests/test_review_a1.py`, each seen failing first).
+  - Two earlier review-fix tests asserted that plain `redact()` keeps JSON valid; finding 4 showed that approach leaks secret tails. They now call the structural `redact_json_text`, with the same assertions.
+  - One new assertion was corrected to check for a heading at line start, which is the real injection risk.
+  - Deferred minors: 8, 10, 11 and 14 from the A1 review; M2–M9 from the A0 review.
+- New deviations D12–D14 (ARCHITECTURE §14), listed for the author's review. D12 is a stricter command and path policy, D13 is `discovery_ref`, D14 makes an unreachable halt FAILED.
+- Acceptance AT-11..AT-17: all PASSED (`devagent/tests/test_a1.py`). Every A0 test still passes unchanged in substance; the `cli` fixture moved to `conftest.py`.
+- Evidence (`cd devagent`, `uv run --offline …`): pytest 329 passed; ruff all passed; `ruff format --check` clean; mypy no issues in 19 files.
+  - HELIX on `agent-a1` (product code identical to `m9-deploy-readiness`): `pnpm build` exit 0; bundle scan clean; `docker compose up -d --build --wait` exit 0 (containers recreated from the rebuilt images); SMOKE PASSED; Playwright 33 passed.
+- A0 open items:
+  - Resolved: host build, bundle scan, smoke and Playwright rerun; web container restarted; crash inside a SQLite write tested (AT-17, transition writes only); independent A0 review done.
+  - Must resolve before A2: real HELIX gates through devagent (A2's first real task), and C3.
+  - Deferred, with reasons:
+    - Mock step counters are in memory. The mock is test-only, and the real runtime has no script.
+    - The audit log is append-only at the application layer only; SQLite cannot be made physically immutable. Anchors now detect a truncated tail.
+    - The subscription login expires 2027-01-01T12:08Z. The AD-04 preflight is to block near expiry, and the author must `/login` before then.
+- Not done: A2 and A3. Stopped at the C3 boundary (changing the gate execution model is a security-architecture change, ASK_FIRST).
+
 ## Definition of Done (master prompt §11)
 
 - [x] Product documentation exists (`PRODUCT.md`, `docs/PRD.md`)

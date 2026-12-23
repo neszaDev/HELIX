@@ -27,6 +27,7 @@ def test_override_from_toml(tmp_path: Path) -> None:
     assert cfg.state_dir == (tmp_path / ".devagent").resolve()
     assert cfg.gates[0].name == "unit" and cfg.gates[0].classes == frozenset({"any"})
     assert cfg.red_gates[0].match == "tests/**"
+    assert cfg.discovery_ref == "main"  # discovery reads the base branch unless configured
 
 
 @pytest.mark.parametrize("value", [0, -1, "x"])
@@ -54,3 +55,4 @@ def test_repo_config_loads() -> None:
     assert cfg.limits == Limits()
     assert {g.name for g in cfg.red_gates} == {"api-new-tests", "web-new-tests"}
     assert "api-pytest" in {g.name for g in cfg.gates}
+    assert cfg.discovery_ref == "HEAD"  # the brief lives on the devagent branch only

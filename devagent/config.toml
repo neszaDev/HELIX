@@ -5,6 +5,7 @@
 base_branch = "m9-deploy-readiness"          # Q2: agent branches start here; never merged by devagent
 worktree_root = "../Customer_support.worktrees"  # Q3: outside the repo
 state_dir = ".devagent"                       # git-ignored; protected path
+discovery_ref = "HEAD"                        # A1: the brief exists only on the devagent branch
 
 [limits]                                      # AD-11 defaults
 tasks_per_run = 5

@@ -119,14 +119,6 @@ class Cli:
         return dict(json.loads(out.stdout))
 
 
-@pytest.fixture
-def cli(repo: Path, tmp_path: Path) -> Callable[..., Cli]:
-    def make(script: dict[str, Any] | None = None, extra_toml: str = "", **limits: int) -> Cli:
-        return Cli(repo, tmp_path, script or copy.deepcopy(BASE), extra_toml, **limits)
-
-    return make
-
-
 def with_task(title: str, **entries: list[dict[str, Any]]) -> dict[str, Any]:
     s = copy.deepcopy(BASE)
     s["tasks"] = {title: {k.replace("__", "."): v for k, v in entries.items()}}

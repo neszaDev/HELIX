@@ -43,6 +43,11 @@ class Config:
     setup: tuple[Gate, ...] = ()
     red_gates: tuple[Gate, ...] = ()
     gates: tuple[Gate, ...] = ()
+    discovery_ref: str = ""  # where task discovery reads docs and code; "" means base_branch
+
+    def __post_init__(self) -> None:
+        if not self.discovery_ref:
+            object.__setattr__(self, "discovery_ref", self.base_branch)
 
 
 def _limits(raw: dict[str, Any]) -> Limits:
@@ -92,4 +97,5 @@ def load_config(path: Path, repo: Path) -> Config:
         setup=tuple(_gate(g) for g in raw.get("setup", [])),
         red_gates=tuple(_gate(g) for g in raw.get("red_gates", [])),
         gates=tuple(_gate(g) for g in raw.get("gates", [])),
+        discovery_ref=str(raw.get("discovery_ref", "")),
     )

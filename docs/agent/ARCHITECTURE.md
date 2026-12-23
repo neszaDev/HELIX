@@ -1,6 +1,6 @@
 # HELIX autonomous development agent: architecture
 
-Status: **APPROVED by the author on 2026-12-23, with the clarifications recorded in §11 (Decisions).** A0 is implemented and tested on branch `agent-a0` with the mock runtime only (evidence: `docs/PROGRESS.md`, 2026-12-23 devagent A0). The deviations in §13 were accepted by the author on 2026-12-23. A1–A3 are not started.
+Status: **APPROVED by the author on 2026-12-23, with the clarifications recorded in §11 (Decisions).** A0 is implemented and tested on branch `agent-a0` with the mock runtime only (evidence: `docs/PROGRESS.md`, 2026-12-23 devagent A0). The deviations in §13 were accepted by the author on 2026-12-23. A1 is implemented and tested on branch `agent-a1` (mock runtime only). A2 waits on the C3 decision in §14; A3 is not started.
 
 Scope: a supervised autonomous development agent (Mode B) that works on the HELIX repository one task at a time. It is a development tool. It is not part of the HELIX product and it ships in no product image.
 
@@ -436,4 +436,62 @@ Each deviation is implemented and covered by a test. None widens what the agent 
 | D9 | Reconcile: a lost worktree with no task commit is recreated from its branch, the uncommitted work is recorded as LOST, and the run redoes IMPLEMENT. A dirty worktree goes to VERIFY only if a GREEN or FIX attempt exists; otherwise IMPLEMENT continues at GREEN. | Found by AT-2: a stop between RED and GREEN otherwise blocked with "nothing to verify". | `recovery.py`, `tests/test_recovery.py` |
 | D10 | The PreToolUse hook also treats security-boundary files (`api/app/core/security.py`, `api/app/modules/auth/**`, `src/proxy.ts`) and dependency manifests as needing approval, not only the commit-time diff gate. | Deny the write when it is attempted, not only at commit. | `policy.py` `check_path` |
 | D11 | RECORD writes only the `report.md` artifact in A0. It does not edit `docs/PROGRESS.md` or the wiki. | Product documents change only through a reviewed task; writing them is A1 work. | `orchestrator.py` |
+
+
+---
+
+## 14. Independent review of A0 (2026-12-23) and what changed
+
+A fresh reviewer read `8646956..f6a270b` and probed it in temp repos. Each finding below has a regression test in `devagent/tests/test_review_a0.py` (written first and seen failing, except M1, written with its fix).
+
+| # | Finding | Status |
+|---|---|---|
+| C1 | The Developer could overwrite the worktree's `.git` gitfile (`.GIT` on a case-insensitive disk), so `git add`/`commit` ran against the main checkout and committed to its branch. | Fixed: `Workspaces.assert_own` checks the git dir and branch before every add, diff and commit; any `.git` path component, in any case, is git metadata. |
+| C2 | `check_command` checked text before shell expansion: `~`, `$HOME`, globs and `git diff --no-index` could read `env/.env` or `~/.ssh`. | Fixed: `$ ~ * ? [ ] { } \` are refused and `--no-index` is denied. |
+| C3 | Allowlisted test runners and every gate execute code the Developer wrote, with the author's full user privileges (read `env/.env`, write `.claude/`, use the SSH agent, commit). The worktree is a directory, not a sandbox; AD-09's "isolated worktree" layer does not isolate. | **Open: needs the author's decision before A2** (see below). No effect in A0/A1: the mock runtime writes only scripted files. |
+| I1 | Path rules were case-sensitive on a case-insensitive disk (`.CLAUDE/`, `env/.ENV`, `Package.json`). | Fixed: matching is case-insensitive. |
+| I2 | The hook exited 1 (not a block) when it could not open its database. | Fixed: any hook error exits 2. |
+| I3 | A commit made by gate code with a forged `Devagent-Task` trailer was accepted as the task's commit. | Fixed: COMMIT refuses any commit ahead of base unless it is one clean task commit (the crash-after-commit case). |
+| I4 | A crash between task selection and the PLAN transition orphaned the task. | Fixed in A1 (AT-17). |
+| I5 | A crash after the RED session, before the RED gates, skipped the TDD check. | Fixed: the RED attempt is DONE only after its gates fail as required. |
+| I6 | `Halt(BLOCKED)` from CREATE_WORKSPACE or RECORD raised `InvalidTransition` out of the loop. | Fixed: a halt to a state the table does not allow becomes FAILED (allowed from every live state, D2), with the reason recorded. The transition table is unchanged. |
+| I7 | Time spent waiting for an approval or in PAUSED counted against the task timeout. | Fixed: the timeout clock restarts when the run leaves PAUSED, AWAITING_APPROVAL or BLOCKED. Each restart needs a human action, so the loop stays bounded. |
+| I8 | Redaction ate closing quotes and corrupted JSON before it was parsed back. | Fixed: redacted values stop at quotes, commas and semicolons. |
+| I9 | Audit anchors (`Devagent-Audit-Head`) were never checked, so a truncated audit tail went unnoticed. | Fixed: ORIENT checks every agent commit's anchor. Consequence: deleting `.devagent/state.db` while agent branches exist blocks ORIENT, by design. |
+| I10 | Gate scripts (`scripts/*.sh`, test configs) are writable by the Developer, so it controls those verdicts. | **Open, same class as C3.** |
+| M1 | Redaction missed JSON keys, URL credentials and Basic auth. | Fixed. |
+| M2–M9 | Raw gate logs on disk until the gate ends; FIX feedback lost after a crash; reconcile BLOCKED without blocking the task; plan test paths not validated; `git worktree prune` scope; binary files and `.dockerignore` unchecked by the diff gate; duplicate gate rows after a VERIFY crash; approvals not tied to a plan version. | Deferred minors (recorded in PROGRESS). |
+
+### Deviations introduced by these fixes and by A1 (listed for the author's review)
+
+| # | Change | Effect |
+|---|---|---|
+| D12 | `check_command` refuses `$ ~ * ? [ ] { } \` and `--no-index`; path rules are case-insensitive; any `.git` component is git metadata. | Stricter than §7. Some legitimate commands (a pytest node id with `[param]`) are now refused. |
+| D13 | Config key `discovery_ref` (default: the base branch); the repo config sets `HEAD`, because `docs/AGENT_LOOP_BRIEF.md` exists only on the devagent branch. | Discovery reads documents from the devagent branch; product code is the same on both. |
+| D14 | A halt to a state the transition table does not allow from the current state becomes FAILED. | No new transition; the run ends instead of crashing. |
+
+### C3: the decision A2 needs
+
+Before A2 lets a real Developer session write code that the gates then run, one of these is needed:
+1. **Container gates (recommended).** Run Developer Bash commands and the unit/lint/type/build gates in a throwaway Docker container: only the worktree mounted, no network, no host home, no SSH agent, no repo `.git` outside the worktree. The stack gates (`docker compose`) stay on the host, with the existing diff-gate rules for compose and Dockerfiles. Cost: $0, slower gates, a devagent image to maintain.
+2. **macOS `sandbox-exec` profile.** Deny reads of `env/`, `~/.ssh` and the keychain, writes outside the worktree, and network. Cost: $0; `sandbox-exec` is deprecated and macOS-only.
+3. **Accept the risk in writing** for A2's single trivial verification task, with the Reviewer and the diff gate as the only checks.
+
+### Independent review of A1 (2026-12-23)
+
+A second fresh reviewer read the A1 change plus the fixes above. Regression tests: `devagent/tests/test_review_a1.py`, each seen failing first.
+
+| # | Finding | Status |
+|---|---|---|
+| 1 | The I3 fix could still be bypassed: gate code that committed everything with a forged trailer left a clean tree, and the forged commit was accepted. | Fixed: before committing, COMMIT records the staged tree (`commit_intent` audit event); a commit found on the branch counts as the task's only if its parent is the base and its tree is the recorded one. |
+| 2 | Audit anchors from every `agent/*` branch blocked ORIENT forever for a fresh or second state DB. | Fixed: only anchors of commits for tasks this DB marked DONE are checked. |
+| 3 | RECORD followed a symlinked `docs/PROGRESS.md` and wrote outside the worktree. | Fixed: RECORD refuses a target that is, or passes through, a symlink (the run fails, D14). |
+| 4 | The I8 redaction change left the tail of secrets containing `, ; ' "`. | Fixed: plain text redacts to the next whitespace again (A0 behaviour); JSON is redacted structurally (`redact_obj`, `redact_json_text`) so it stays parseable. |
+| 5 | Discovery checked NEVER wording only in the title, which is cut at 120 characters. | Fixed: the full item text is checked. |
+| 6 | After reconcile blocked a run, the task stayed IN_PROGRESS, and the A1 selection fix re-planned it in the same iteration. | Fixed: a reconcile block marks the task BLOCKED and ends the iteration; selection resumes only a task with no attempts. |
+| 7 | An env file under a quoted (non-ASCII) path escaped the exclusion. | Fixed: unquoted paths and case-insensitive excludes. |
+| 9 | RECORD wrote model text unredacted and multi-line (could inject a `## Definition of Done` heading); skips were silent. | Fixed: redacted, one line per field; a `record_skipped` audit event names missing files. |
+| 12 | The `~` rule refused `git diff HEAD~1`. | Fixed: only a tilde the shell would expand is refused. `[`, `*`, `?` stay refused (pytest `[param]` ids and quoted globs cannot be used). |
+| 13 | The reviewer prompt spelled severities in lowercase; the schema wants uppercase. | Fixed. |
+| 8, 10, 11, 14 | Each resume restarts the task clock (bounded by the session limits); dedupe keys use mutable text and stale tasks are never retired; `discovery_ref = "HEAD"` follows the main checkout's branch and an unknown ref queues nothing silently; the `mid_tx` seam covers transition writes only. | Deferred minors. |
 

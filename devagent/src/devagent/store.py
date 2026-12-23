@@ -18,7 +18,8 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from devagent.redact import redact
+from devagent.faults import fault_point
+from devagent.redact import redact, redact_obj
 from devagent.states import TRANSITIONS, InvalidTransition, State
 
 GENESIS = "0" * 64
@@ -180,7 +181,9 @@ class Store:
         run_id: str | None = None,
         task_id: str | None = None,
     ) -> str:
-        detail_json = redact(json.dumps(detail, sort_keys=True, default=str))
+        detail_json = json.dumps(
+            redact_obj(json.loads(json.dumps(detail, default=str))), sort_keys=True
+        )
         with self.tx():
             prev = self.audit_head()
             at = now()
@@ -268,6 +271,7 @@ class Store:
                 if resume_state is not None:
                     detail["resume_state"] = resume_state
                 self.audit(actor, "transition", detail, run_id=run_id)
+                fault_point(f"mid_tx:{to}")  # crash after the writes, before COMMIT
             else:
                 self.audit(actor, "transition_rejected", detail, run_id=run_id)
         if not ok:
