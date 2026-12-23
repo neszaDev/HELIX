@@ -13,11 +13,19 @@ Read `AGENTS.md` (Next.js 16 rules: consult `node_modules/next/dist/docs/` befor
 
 ## Rules
 - $0 infrastructure: no paid APIs, no paid fallback in code, no deploy/provisioning/DNS changes without the author's approval.
-- Tenant data: org/user/role come from the session only; a foreign-org ID returns 404.
+- Tenant data: org/user/role come from the session only; a foreign-org ID returns 404, with a test ("check data access" means this).
 - The LLM never runs SQL. Tools are allowlisted, validated, permission-checked; writes need human approval.
 - Never log secrets or document text. Never fabricate citations or eval numbers.
 - TDD: failing test first. Every milestone updates `docs/PROGRESS.md` with real evidence.
 - UI follows `.impeccable/surfaces/src-app.md` (Permit to Work) and `docs/DESIGN_BRIEF.md`; never copy the direction contract into shipped code.
+
+## Engineering rules
+- Report status as implemented (in the code), tested (a test ran and passed), partially tested, or unverified. Never fabricate results, logs or screenshots; a skipped test is not a pass.
+- Never weaken, skip or delete a test to get green. Never hide or swallow an error to make something look like it works.
+- Autonomy: decide reversible local choices yourself and record them (PROGRESS or the commit message). Ask first for scope cuts, security changes, money, deploys, DNS, or anything destructive.
+- Milestones and features get the full report: request, what was built, files, tests run, actual results, limits, remaining work, evidence. Small fixes: what changed, tests run with results, limits.
+- Requirement status lives in the Definition of Done list in `docs/PROGRESS.md`, not a new checklist; a box is checked only with evidence.
+- "Production quality" means every gate passes: pytest, ruff, mypy, Vitest, lint, typecheck, build, smoke, e2e.
 
 ## Wiki (`wiki/`)
 Long-term working memory for agents: what was learned building HELIX, kept apart from the specs in `docs/`.
