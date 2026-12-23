@@ -410,3 +410,60 @@ def test_r3_host_git_argv_carries_no_identity(
     wss = Workspaces(r, tmp_path / "wt")
     ws = wss.create("t1", "x", "main")
     assert "author@example.invalid" not in " ".join(wss.host_git(ws))
+
+
+# Third verification (V1-V4): residuals after the R fixes.
+
+
+@pytest.mark.parametrize("kind", ["dangling-head", "commondir"])
+def test_v1_git_dirs_git_accepts_are_detected(tmp_path: Path, kind: str) -> None:
+    b = tmp_path / "b"
+    b.mkdir()
+    if kind == "dangling-head":  # git accepts a symlinked HEAD, even a dangling one
+        (b / "objects").mkdir()
+        (b / "refs").mkdir()
+        (b / "HEAD").symlink_to("refs/heads/main")
+    else:  # a linked-worktree admin dir: objects/ and refs/ live in commondir
+        (b / "HEAD").write_text("ref: refs/heads/main\n")
+        (b / "commondir").write_text("../..\n")
+    assert git_metadata_in(tmp_path) == "b"
+
+
+def test_v2_a_wedged_daemon_on_timeout_is_unverified(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import devagent.sandbox as sandbox
+
+    real = sandbox._docker
+
+    def fake(*args: str, timeout: int = 60) -> subprocess.CompletedProcess[str]:
+        if args[:1] in (("rm",), ("inspect",)):
+            return subprocess.CompletedProcess(args, 1, "", "Cannot connect to the Docker daemon")
+        return real(*args, timeout=timeout)
+
+    monkeypatch.setattr(sandbox, "_docker", fake)
+    code, why = sandbox._wait(["sleep", "5"], "devagent-gate-x", 1, tmp_path / "t.log")
+    assert code == sandbox.LAUNCH_FAILED and "could not be removed" in why
+
+
+def test_v3_inherited_git_config_cannot_run_a_filter_on_the_host(
+    linked, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:  # type: ignore[no-untyped-def]
+    _, wss, ws = linked
+    marker = tmp_path / "filter-ran"
+    monkeypatch.setenv("GIT_CONFIG_PARAMETERS", f"'filter.e.clean'='touch {marker}; cat'")
+    (ws.path / ".gitattributes").write_text("* filter=e\n")
+    (ws.path / "a.txt").write_text("a\n")
+    wss.changed_files(ws)
+    gate = Gate(name="ws", command=("git", "diff", "--check", "HEAD"), host=True)
+    run_gates(
+        ws.path, [gate], "any", "PASS", tmp_path / "logs",
+        executor=linked[0], host_git=lambda: wss.host_git(ws),
+    )  # fmt: skip
+    assert not marker.exists()
+
+
+def test_v4_preflight_planted_metadata_refusal_warns(linked) -> None:  # type: ignore[no-untyped-def]
+    sb, _, ws = linked
+    (ws.path / "api" / ".git").mkdir(parents=True)
+    assert "do not run git" in (sb.preflight(ws.path) or "")

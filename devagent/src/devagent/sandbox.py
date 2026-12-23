@@ -217,7 +217,7 @@ class DockerSandbox:
             return f"env file {env} in the worktree: refusing to mount it"
         planted = git_metadata_in(worktree)
         if planted:
-            return f"git metadata at {planted} in the worktree: refusing to mount it"
+            return f"git metadata at {planted} in the worktree: refusing to mount it; {WARN}"
         try:
             tag = self._tag(worktree)
         except (OSError, SandboxError) as e:
@@ -357,8 +357,9 @@ def _wait(cmd: list[str], name: str, timeout_s: int, log: Path) -> tuple[int | N
             except (ProcessLookupError, PermissionError):  # macOS: EPERM once the leader exited
                 proc.kill()
             proc.wait()
-            if _docker("inspect", name).returncode == 0:  # still there: it may still write (R4)
-                err = removed.stderr.strip()[:200]
+            gone = _docker("inspect", name)
+            if "no such" not in gone.stderr.lower():  # still there, or unknown (R4, V2)
+                err = (removed.stderr or gone.stderr).strip()[:200]
                 return LAUNCH_FAILED, f"timeout; container {name} could not be removed: {err}"
             return None, f"timeout after {timeout_s}s"
 

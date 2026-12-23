@@ -12,7 +12,7 @@ import subprocess
 from dataclasses import dataclass
 from pathlib import Path
 
-from devagent.policy import ChangedFile, child_env, is_env_file
+from devagent.policy import ChangedFile, child_env, host_git_env, is_env_file
 
 
 class GitError(RuntimeError):
@@ -48,8 +48,12 @@ WARN = "do not run git in this worktree until a human has checked it"
 
 
 def _bare_shaped(d: Path) -> bool:
-    # git's own test for a git dir: HEAD, objects/ and refs/ (review R2)
-    return (d / "HEAD").is_file() and (d / "objects").is_dir() and (d / "refs").is_dir()
+    # git's own test for a git dir: HEAD (a file or any symlink), then objects/ and refs/, or a
+    # commondir that holds them (review R2, third verification V1)
+    head = d / "HEAD"
+    if not (head.is_file() or head.is_symlink()):
+        return False
+    return (d / "commondir").exists() or ((d / "objects").is_dir() and (d / "refs").is_dir())
 
 
 def git_metadata_in(worktree: Path) -> str | None:
@@ -217,7 +221,7 @@ class Workspaces:
             capture_output=True,
             text=True,
             input=stdin,
-            env=child_env(),
+            env=host_git_env(),
             check=False,
         )
         if check and proc.returncode != 0:
@@ -290,7 +294,7 @@ class Workspaces:
         staged = subprocess.run(
             [*self.host_git(ws), "diff", "--cached", "--quiet"],
             cwd=ws.path,
-            env=child_env(),
+            env=host_git_env(),
             check=False,
         )
         if staged.returncode == 0:

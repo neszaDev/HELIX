@@ -18,7 +18,7 @@ from pathlib import Path
 from typing import Protocol
 
 from devagent.config import Gate
-from devagent.policy import child_env, match_any
+from devagent.policy import child_env, host_git_env, match_any
 from devagent.redact import redact
 
 TAIL_CHARS = 2048
@@ -82,7 +82,9 @@ def _skip(
     )
 
 
-def _run_one(argv: list[str], cwd: Path, timeout_s: int, log: Path) -> tuple[int | None, str]:
+def _run_one(
+    argv: list[str], cwd: Path, timeout_s: int, log: Path, env: dict[str, str] | None = None
+) -> tuple[int | None, str]:
     with log.open("wb") as out:
         proc = subprocess.Popen(
             argv,
@@ -90,7 +92,7 @@ def _run_one(argv: list[str], cwd: Path, timeout_s: int, log: Path) -> tuple[int
             stdout=out,
             stderr=subprocess.STDOUT,
             stdin=subprocess.DEVNULL,
-            env=child_env(),
+            env=child_env() if env is None else env,
             start_new_session=True,
         )
         try:
@@ -153,7 +155,7 @@ def run_gates(
                 results.append(_skip(gate, expect, f"{argv[0]} not found", "UNVERIFIED", command))
                 continue
             start = time.monotonic()
-            code, why = _run_one(argv, run_dir, gate.timeout_s, log)
+            code, why = _run_one(argv, run_dir, gate.timeout_s, log, host_git_env())
         else:
             if not refusal:
                 refusal.append(executor.preflight(cwd))

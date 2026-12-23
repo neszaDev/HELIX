@@ -281,3 +281,10 @@ CREDENTIAL_NAME = re.compile(r"(?i)(KEY|TOKEN|SECRET|PASSWORD|CREDENTIAL|^ANTHRO
 def child_env(env: Mapping[str, str] = os.environ) -> dict[str, str]:
     """Environment for child processes with credentials removed (AD-04)."""
     return {k: v for k, v in env.items() if not CREDENTIAL_NAME.search(k)}
+
+
+def host_git_env(env: Mapping[str, str] = os.environ) -> dict[str, str]:
+    """`child_env` without `GIT_*`: an inherited `GIT_CONFIG_PARAMETERS` (set by `git -c`, a
+    hook or an alias that launched devagent) could define a filter driver that a planted
+    `.gitattributes` runs on the host (third verification V3)."""
+    return {k: v for k, v in child_env(env).items() if not k.startswith("GIT_")}
