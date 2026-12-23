@@ -295,6 +295,7 @@ class Orchestrator:
         self, run: sqlite3.Row, phase: str, inputs: dict[str, Any], finish: bool = True
     ) -> str:
         ws = self._workspace(run)
+        self.workspaces.guard(ws)  # a session must not start where a gate planted git metadata
         aid = self.store.start_attempt(run["current_iteration_id"], run["current_task_id"], phase)
         out = self._session(
             run,
@@ -313,6 +314,11 @@ class Orchestrator:
 
     # ---- handlers ------------------------------------------------------------------------
     def _orient(self, run: sqlite3.Row) -> tuple[State, str]:
+        reaped = self.executor.reap()  # a crash can leave a gate container with the worktree
+        if reaped:
+            self.store.audit(
+                "orchestrator", "sandbox_reaped", {"removed": reaped}, run_id=run["id"]
+            )
         if not self.workspaces.repo_clean():
             raise Halt(S.BLOCKED, "main checkout has uncommitted changes to tracked files")
         if self.workspaces.rev(run["base_branch"]) is None:
@@ -408,6 +414,7 @@ class Orchestrator:
                 "PASS",
                 self._dir(run, "logs"),
                 executor=self.executor,
+                host_git=lambda: self.workspaces.host_git(ws),
             )
             ran = [r for r in results if r.result != "SKIPPED"]
             ok, why = met(results, "PASS")
@@ -449,6 +456,7 @@ class Orchestrator:
                 self._dir(run, "logs"),
                 tests,
                 executor=self.executor,
+                host_git=lambda: self.workspaces.host_git(ws),
             )
             self._gates(aid, results)
             ok, why = met(results, "FAIL")
@@ -476,6 +484,7 @@ class Orchestrator:
             self._dir(run, "logs"),
             tests,
             executor=self.executor,
+            host_git=lambda: self.workspaces.host_git(ws),
         )
         self._gates(work[-1]["id"], results)
         ok, why = met(results, "PASS")

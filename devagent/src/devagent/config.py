@@ -135,7 +135,8 @@ def _gate(raw: dict[str, Any]) -> Gate:
 
 def _rel(key: str, value: Any) -> str:
     v = str(value)
-    if not v or v.startswith("/") or ".." in PurePosixPath(v).parts or is_env_file(v):
+    bad = not v or v.startswith("/") or ".." in PurePosixPath(v).parts or "," in v
+    if bad or is_env_file(v):  # a comma would add fields to a docker --mount spec (S5)
         raise ConfigError(f"sandbox {key}: {v!r} must be a relative path inside the repo")
     return v
 

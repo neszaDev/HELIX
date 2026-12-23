@@ -291,7 +291,9 @@ def test_unsupported_gate_is_skipped_with_its_reason(tmp_path: Path) -> None:
 def test_host_gate_runs_on_the_host_without_the_executor(tmp_path: Path, repo: Path) -> None:
     ex = Recorder(refusal="would refuse")
     gate = _gate(command=("git", "diff", "--check", "HEAD"), host=True)
-    [r] = run_gates(repo, [gate], "any", "PASS", tmp_path / "logs", executor=ex)
+    [r] = run_gates(
+        repo, [gate], "any", "PASS", tmp_path / "logs", executor=ex, host_git=lambda: ["git"]
+    )
     assert r.result == "PASS" and ex.calls == []
     assert "--no-ext-diff" in r.command and "--no-textconv" in r.command
 

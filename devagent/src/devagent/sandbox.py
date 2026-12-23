@@ -21,6 +21,9 @@ from pathlib import Path, PurePosixPath
 
 from devagent.config import Config, Sandbox
 from devagent.policy import child_env, is_env_file
+from devagent.workspace import git_metadata_in
+
+__all__ = ["DockerSandbox", "build", "build_image", "env_file_in", "git_metadata_in"]
 
 WORKDIR = "/work"
 GATE_LABEL = "devagent.gate"
@@ -75,13 +78,19 @@ def mount_refusal(worktree: Path, cfg: Config) -> str | None:
     return None
 
 
+def _env_name(rel: str) -> bool:
+    name = PurePosixPath(rel).name.casefold()
+    return is_env_file(rel) or name.endswith(".env") or name == ".envrc"
+
+
 def env_file_in(worktree: Path) -> str | None:
-    """The first env file (or directory) found anywhere under `worktree`, as a relative path."""
+    """The first env file (or directory) anywhere under `worktree`: `.env`, `.env.*` (not
+    `.example`), `*.env` and `.envrc`, in any case, as a relative path."""
     for top, dirs, files in os.walk(worktree):
         dirs.sort()
         for name in sorted(dirs + files):
             rel = (Path(top) / name).relative_to(worktree).as_posix()
-            if is_env_file(rel):
+            if _env_name(rel):
                 return rel
     return None
 
@@ -98,6 +107,7 @@ def docker_run_argv(
     extra_env: Mapping[str, str],
     user: str,
     nm_volume: str | None,
+    labels: Sequence[str] = (),
 ) -> list[str]:
     rel = PurePosixPath(cwd_rel)
     if rel.is_absolute() or ".." in rel.parts:
@@ -107,6 +117,7 @@ def docker_run_argv(
     a = [
         "docker", "run", "--rm", "--init", "--pull", "never",
         "--name", name, "--label", f"{GATE_LABEL}=1",
+        *(x for lb in labels for x in ("--label", lb)),
         "--network", network,
         "--read-only", "--tmpfs", f"{CTMP}:rw,nosuid,nodev,size={sb.tmpfs_mb}m",
         "--cap-drop", "ALL", "--security-opt", "no-new-privileges",
@@ -115,6 +126,8 @@ def docker_run_argv(
         "--cpus", sb.cpus, "--pids-limit", str(sb.pids),
         "--mount", f"type=bind,src={worktree},dst={WORKDIR}",
     ]  # fmt: skip
+    if (worktree / ".git").is_file():  # read-only over itself: a gate cannot repoint it (S1)
+        a += ["--mount", f"type=bind,src={worktree / '.git'},dst={WORKDIR}/.git,readonly"]
     if nm_volume:
         a += ["--mount", f"type=volume,src={nm_volume},dst={WORKDIR}/node_modules,readonly"]
     for c in sb.cache_dirs:
@@ -145,6 +158,25 @@ class DockerSandbox:
         if config.sandbox is None:
             raise SandboxError("no [sandbox] section in the config")
         self.cfg, self.sb = config, config.sandbox
+        repo_id = hashlib.sha256(str(config.repo.resolve()).encode()).hexdigest()[:16]
+        self.repo_label = f"devagent.repo={repo_id}"  # reap() touches only this repo's leftovers
+
+    def reap(self) -> list[str]:
+        """Remove this repo's gate and postgres containers and networks left by a crash.
+
+        Safe because the run lock allows one orchestrator per repo (S3)."""
+        removed: list[str] = []
+        for kind in ("ps", "network"):
+            ls = ("ps", "-aq") if kind == "ps" else ("network", "ls", "-q")
+            ids = _docker(*ls, "--filter", f"label={self.repo_label}").stdout.split()
+            if not ids:
+                continue
+            fmt = "{{.Name}}"
+            names = _docker("inspect", "--format", fmt, *ids).stdout.split()
+            rm = ("rm", "-fv") if kind == "ps" else ("network", "rm")
+            if _docker(*rm, *ids).returncode == 0:
+                removed += [n.lstrip("/") for n in names]
+        return removed
 
     def workdir(self, worktree: Path) -> str:
         return WORKDIR
@@ -168,6 +200,9 @@ class DockerSandbox:
         env = env_file_in(worktree)
         if env:
             return f"env file {env} in the worktree: refusing to mount it"
+        planted = git_metadata_in(worktree)
+        if planted:
+            return f"git metadata at {planted} in the worktree: refusing to mount it"
         try:
             tag = self._tag(worktree)
         except (OSError, SandboxError) as e:
@@ -212,8 +247,13 @@ class DockerSandbox:
                 extra_env=extra,
                 user=f"{os.getuid()}:{os.getgid()}",
                 nm_volume=f"devagent-nm-{tag}" if self.sb.node_modules else None,
+                labels=(self.repo_label,),
             )
-            return _wait(cmd, f"devagent-gate-{suffix}", timeout_s, log)
+            code, why = _wait(cmd, f"devagent-gate-{suffix}", timeout_s, log)
+            planted = git_metadata_in(worktree)
+            if planted:  # host git must never run there now; the guard refuses it too
+                return LAUNCH_FAILED, f"the gate left git metadata at {planted}"
+            return code, why
         except SandboxError as e:
             return LAUNCH_FAILED, str(e)
         finally:
@@ -229,7 +269,10 @@ class DockerSandbox:
         if pg is None:
             raise SandboxError("the postgres service is not configured")
         net, host = f"devagent-net-{suffix}", f"devagent-pg-{suffix}"
-        if _docker("network", "create", "--internal", "--label", f"{GATE_LABEL}=1", net).returncode:
+        if _docker(
+            "network", "create", "--internal", "--label", f"{GATE_LABEL}=1",
+            "--label", self.repo_label, net,
+        ).returncode:  # fmt: skip
             raise SandboxError("cannot create the internal network")
         teardown.append(("network", "rm", net))
         init: list[str] = []
@@ -241,15 +284,17 @@ class DockerSandbox:
         owner = "uid=999,gid=999"
         started = _docker(
             "run", "-d", "--pull", "never", "--name", host, "--label", f"{GATE_LABEL}=1",
+            "--label", self.repo_label,
             "--network", net, "--read-only", "--user", PG_USER_ID,
             "--cap-drop", "ALL", "--security-opt", "no-new-privileges",
             "--memory", "1g", "--memory-swap", "1g", "--pids-limit", "256",
-            "--tmpfs", f"/var/lib/postgresql:rw,size=1024m,{owner}",
+            # the exact VOLUME path of the image, or Docker adds an on-disk anonymous volume (S2)
+            "--tmpfs", f"/var/lib/postgresql/data:rw,size=1024m,{owner}",
             "--tmpfs", f"/var/run/postgresql:rw,{owner}", "--tmpfs", f"{CTMP}:rw,{owner}",
             "--env", f"POSTGRES_USER={pg.user}", "--env", f"POSTGRES_PASSWORD={pg.user}",
             "--env", f"POSTGRES_DB={pg.database}", *init, pg.image,
         )  # fmt: skip
-        teardown.append(("rm", "-f", host))
+        teardown.append(("rm", "-fv", host))
         if started.returncode:
             raise SandboxError(f"postgres did not start: {started.stderr.strip()[:300]}")
         deadline = time.monotonic() + PG_READY_S
@@ -276,7 +321,7 @@ def _wait(cmd: list[str], name: str, timeout_s: int, log: Path) -> tuple[int | N
         try:
             return proc.wait(timeout=timeout_s), ""
         except subprocess.TimeoutExpired:
-            _docker("rm", "-f", name)  # the container, not only the client
+            _docker("rm", "-fv", name)  # the container, not only the client
             try:
                 os.killpg(proc.pid, signal.SIGKILL)
             except (ProcessLookupError, PermissionError):  # macOS: EPERM once the leader exited
@@ -288,7 +333,8 @@ def _wait(cmd: list[str], name: str, timeout_s: int, log: Path) -> tuple[int | N
 def build_image(
     dockerfile: bytes, files: Sequence[tuple[str, bytes]], image: str, log: Path
 ) -> str:
-    """Build `image:<content tag>` from a Dockerfile and manifest files; no repository code."""
+    """Build `image:<content tag>` from a Dockerfile and manifest files. Manifests can run code
+    at build time (lifecycle scripts, build backends), so callers pass the base branch's only."""
     ref = f"{image}:{image_tag(dockerfile, files)}"
     with tempfile.TemporaryDirectory(prefix="devagent-build-") as ctx:
         (Path(ctx) / "Dockerfile").write_bytes(dockerfile)
@@ -310,8 +356,10 @@ def build_image(
     return ref
 
 
-def build(cfg: Config, ref: str, log: Path) -> str:
-    """`devagent sandbox build`: the image from `ref`'s manifests, and its node_modules volume."""
+def build(cfg: Config, log: Path) -> str:
+    """`devagent sandbox build`: the image from the base branch's manifests (never an agent
+    branch's, review S4), and its node_modules volume."""
+    ref = cfg.base_branch
     if cfg.sandbox is None:
         raise SandboxError("no [sandbox] section in the config")
     sb = cfg.sandbox

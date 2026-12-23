@@ -31,6 +31,9 @@ class HostExecutor:
     def preflight(self, worktree: Path) -> str | None:
         return None
 
+    def reap(self) -> list[str]:
+        return []
+
     def run(
         self,
         argv: Sequence[str],

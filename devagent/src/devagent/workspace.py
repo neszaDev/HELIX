@@ -6,6 +6,7 @@ integration is a human action.
 
 from __future__ import annotations
 
+import os
 import re
 import subprocess
 from dataclasses import dataclass
@@ -33,6 +34,28 @@ class WorkspaceState:
     dirty: bool
     trailer_sha: str | None
     extra_commits: int  # commits on the branch beyond base that are not this task's commit
+
+
+# Host git never trusts config the worktree could have planted (review S1): hooks, fsmonitor
+# and submodule recursion are off, and the git dir is pinned, so nothing is discovered.
+SAFE_GIT = (
+    "-c", "core.fsmonitor=false", "-c", "core.hooksPath=/dev/null",
+    "-c", "submodule.recurse=false", "-c", "core.untrackedCache=false",
+)  # fmt: skip
+
+
+def git_metadata_in(worktree: Path) -> str | None:
+    """The first `.git` entry below the worktree other than its own root gitfile, if any."""
+    root = worktree / ".git"
+    if root.is_symlink() or (root.exists() and not root.is_file()):
+        return ".git"
+    for top, dirs, files in os.walk(worktree):
+        dirs.sort()
+        for name in sorted(dirs + files):
+            rel = (Path(top) / name).relative_to(worktree)
+            if rel.as_posix() != ".git" and any(p.casefold() == ".git" for p in rel.parts):
+                return rel.as_posix()
+    return None
 
 
 def slugify(text: str) -> str:
@@ -117,43 +140,75 @@ class Workspaces:
                 self._git("worktree", "prune")
                 self.root.mkdir(parents=True, exist_ok=True)
                 self._git("worktree", "add", "-q", str(path), branch)
-            elif self._git("rev-parse", "--abbrev-ref", "HEAD", cwd=path) != branch:
-                raise GitError(f"{path} exists but is not on {branch}")
-            return Workspace(path, branch, fork)
+            ws = Workspace(path, branch, fork)
+            self.guard(ws)  # on the branch, registered, nothing planted
+            return ws
         if path.exists():
             raise GitError(f"{path} exists but branch {branch} does not")
         self.root.mkdir(parents=True, exist_ok=True)
         self._git("worktree", "add", "-q", "-b", branch, str(path), base_sha)
         return Workspace(path, branch, base_sha)
 
-    def assert_own(self, ws: Workspace) -> None:
-        """Refuse a worktree whose git dir or branch is not the task's own (review C1)."""
-        if not (ws.path / ".git").is_file():
+    def _admin_dir(self, ws: Workspace) -> Path:
+        """The worktree's git dir, found from the main repo's own `.git`, never the worktree."""
+        common = Path(self._git("rev-parse", "--path-format=absolute", "--git-common-dir"))
+        want = ws.path.resolve() / ".git"
+        admin_root = common.resolve() / "worktrees"
+        for d in sorted(admin_root.iterdir()) if admin_root.is_dir() else []:
+            g = d / "gitdir"
+            if g.is_file() and Path(g.read_text().strip()) == want:
+                return d
+        raise GitError(f"{ws.path} is not a registered worktree of {self.repo}")
+
+    def guard(self, ws: Workspace) -> Path:
+        """Refuse a worktree that is not the task's own or holds planted git metadata (C1, S1).
+
+        Reads files only; no git command runs inside the worktree before this passes.
+        """
+        planted = git_metadata_in(ws.path)
+        if planted:
+            raise GitError(f"git metadata at {planted} in the worktree: refusing to run git there")
+        gitfile = ws.path / ".git"
+        if not gitfile.is_file():
             raise GitError(f"{ws.path} is not a linked worktree (its .git is not a gitfile)")
-        common = Path(
-            self._git("rev-parse", "--path-format=absolute", "--git-common-dir", cwd=ws.path)
-        ).resolve()
-        own = Path(self._git("rev-parse", "--absolute-git-dir", cwd=ws.path)).resolve()
-        main = Path(self._git("rev-parse", "--path-format=absolute", "--git-common-dir")).resolve()
-        head = self._git("symbolic-ref", "-q", "HEAD", cwd=ws.path, check=False)
-        if common != main or own == main or not own.is_relative_to(main / "worktrees"):
-            raise GitError(f"worktree {ws.path} points at a foreign git dir {own}")
-        if head != f"refs/heads/{ws.branch}":
-            raise GitError(f"worktree {ws.path} is on {head or 'a detached HEAD'}, not {ws.branch}")
+        admin = self._admin_dir(ws)
+        if gitfile.read_text().strip() != f"gitdir: {admin}":
+            raise GitError(f"the gitfile of {ws.path} points somewhere else")
+        head = (admin / "HEAD").read_text().strip()
+        if head != f"ref: refs/heads/{ws.branch}":
+            raise GitError(f"worktree {ws.path} is on {head!r}, not {ws.branch}")
+        return admin
+
+    def host_git(self, ws: Workspace) -> list[str]:
+        """`git` argv for host commands in `ws`: pinned git dir and work tree, unsafe config off."""
+        admin = self.guard(ws)
+        return ["git", *SAFE_GIT, f"--git-dir={admin}", f"--work-tree={ws.path}"]
+
+    def _wt(self, ws: Workspace, *args: str, check: bool = True, stdin: str | None = None) -> str:
+        proc = subprocess.run(
+            [*self.host_git(ws), *args],
+            cwd=ws.path,
+            capture_output=True,
+            text=True,
+            input=stdin,
+            env=child_env(),
+            check=False,
+        )
+        if check and proc.returncode != 0:
+            raise GitError(f"git {' '.join(args[:2])} failed: {proc.stderr.strip()[:500]}")
+        return proc.stdout.strip()
+
+    def assert_own(self, ws: Workspace) -> None:
+        self.guard(ws)
 
     def changed_files(self, ws: Workspace) -> list[ChangedFile]:
         """Everything that differs from the fork point: committed, staged, unstaged, untracked."""
-        self.assert_own(ws)
-        self._git("add", "-A", cwd=ws.path)
+        self._wt(ws, "add", "-A")
         out: list[ChangedFile] = []
-        raw = self._git(
-            "diff", "--cached", "--name-status", "--no-renames", "-z", ws.base_sha, cwd=ws.path
-        )
+        raw = self._wt(ws, "diff", "--cached", "--name-status", "--no-renames", "-z", ws.base_sha)
         parts = [p for p in raw.split("\0") if p]
         for status, path in zip(parts[0::2], parts[1::2], strict=True):
-            patch = self._git(
-                "diff", "--cached", "--no-renames", "-U0", ws.base_sha, "--", path, cwd=ws.path
-            )
+            patch = self._wt(ws, "diff", "--cached", "--no-renames", "-U0", ws.base_sha, "--", path)
             lines = tuple(
                 ln[1:]
                 for ln in patch.splitlines()
@@ -163,9 +218,8 @@ class Workspaces:
         return out
 
     def diff_text(self, ws: Workspace) -> str:
-        self.assert_own(ws)
-        self._git("add", "-A", cwd=ws.path)
-        return self._git("diff", "--cached", ws.base_sha, cwd=ws.path)
+        self._wt(ws, "add", "-A")
+        return self._wt(ws, "diff", "--cached", ws.base_sha)
 
     def audit_anchors(self) -> list[tuple[str, str]]:
         """(task id, `Devagent-Audit-Head`) of every agent commit; ORIENT checks this DB's."""
@@ -185,9 +239,8 @@ class Workspaces:
 
     def staged_tree(self, ws: Workspace) -> str:
         """Stage everything and return the tree id the task commit must hold."""
-        self.assert_own(ws)
-        self._git("add", "-A", cwd=ws.path)
-        return self._git("write-tree", cwd=ws.path)
+        self._wt(ws, "add", "-A")
+        return self._wt(ws, "write-tree")
 
     def commit_facts(self, sha: str) -> tuple[list[str], str]:
         parents, _, tree = self._git("show", "-s", "--format=%P%x09%T", sha).partition("\t")
@@ -207,31 +260,23 @@ class Workspaces:
         existing = self.find_task_commit(ws, task_id)
         if existing:
             return existing
-        self.assert_own(ws)
-        self._git("add", "-A", cwd=ws.path)
+        self._wt(ws, "add", "-A")
         staged = subprocess.run(
-            ["git", "diff", "--cached", "--quiet"], cwd=ws.path, env=child_env(), check=False
+            [*self.host_git(ws), "diff", "--cached", "--quiet"],
+            cwd=ws.path,
+            env=child_env(),
+            check=False,
         )
         if staged.returncode == 0:
             raise GitError("nothing to commit")
         body = f"{message}\n\nDevagent-Task: {task_id}\nDevagent-Audit-Head: {audit_head}\n"
-        proc = subprocess.run(
-            ["git", "commit", "-q", "-F", "-"],
-            cwd=ws.path,
-            input=body,
-            capture_output=True,
-            text=True,
-            env=child_env(),
-            check=False,
-        )
-        if proc.returncode != 0:
-            raise GitError(f"git commit failed: {proc.stderr.strip()[:500]}")
-        return self._git("rev-parse", "HEAD", cwd=ws.path)
+        self._wt(ws, "commit", "-q", "-F", "-", stdin=body)
+        return self._wt(ws, "rev-parse", "HEAD")
 
     def inspect(self, ws: Workspace, task_id: str) -> WorkspaceState:
         branch_sha = self.rev(f"refs/heads/{ws.branch}")
         exists = (ws.path / ".git").exists()
-        dirty = exists and self._git("status", "--porcelain", cwd=ws.path) != ""
+        dirty = exists and self._wt(ws, "status", "--porcelain") != ""
         trailer = self.find_task_commit(ws, task_id) if branch_sha else None
         total = (
             int(self._git("rev-list", "--count", f"{ws.base_sha}..{ws.branch}"))

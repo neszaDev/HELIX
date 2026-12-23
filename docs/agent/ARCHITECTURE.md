@@ -1,6 +1,6 @@
 # HELIX autonomous development agent: architecture
 
-Status: **APPROVED by the author on 2026-12-23, with the clarifications recorded in §11 (Decisions).** A0 is implemented and tested on branch `agent-a0` with the mock runtime only (evidence: `docs/PROGRESS.md`, 2026-12-23 devagent A0). The deviations in §13 were accepted by the author on 2026-12-23. A1 is implemented and tested on branch `agent-a1` (mock runtime only). A2 waits on the C3 decision in §14; A3 is not started.
+Status: **APPROVED by the author on 2026-12-23, with the clarifications recorded in §11 (Decisions).** A0 is implemented and tested on branch `agent-a0` with the mock runtime only (evidence: `docs/PROGRESS.md`, 2026-12-23 devagent A0). The deviations in §13 were accepted by the author on 2026-12-23. A1 is implemented and tested on branch `agent-a1` (mock runtime only). C3 is decided (§15): the container sandbox is implemented and tested on branch `agent-a2`. The rest of A2 and all of A3 are not started.
 
 Scope: a supervised autonomous development agent (Mode B) that works on the HELIX repository one task at a time. It is a development tool. It is not part of the HELIX product and it ships in no product image.
 
@@ -448,7 +448,7 @@ A fresh reviewer read `8646956..f6a270b` and probed it in temp repos. Each findi
 |---|---|---|
 | C1 | The Developer could overwrite the worktree's `.git` gitfile (`.GIT` on a case-insensitive disk), so `git add`/`commit` ran against the main checkout and committed to its branch. | Fixed: `Workspaces.assert_own` checks the git dir and branch before every add, diff and commit; any `.git` path component, in any case, is git metadata. |
 | C2 | `check_command` checked text before shell expansion: `~`, `$HOME`, globs and `git diff --no-index` could read `env/.env` or `~/.ssh`. | Fixed: `$ ~ * ? [ ] { } \` are refused and `--no-index` is denied. |
-| C3 | Allowlisted test runners and every gate execute code the Developer wrote, with the author's full user privileges (read `env/.env`, write `.claude/`, use the SSH agent, commit). The worktree is a directory, not a sandbox; AD-09's "isolated worktree" layer does not isolate. | **Open: needs the author's decision before A2** (see below). No effect in A0/A1: the mock runtime writes only scripted files. |
+| C3 | Allowlisted test runners and every gate execute code the Developer wrote, with the author's full user privileges (read `env/.env`, write `.claude/`, use the SSH agent, commit). The worktree is a directory, not a sandbox; AD-09's "isolated worktree" layer does not isolate. | **Decided 2026-12-23: container isolation (§15); implemented and tested in `b7f10ee`.** |
 | I1 | Path rules were case-sensitive on a case-insensitive disk (`.CLAUDE/`, `env/.ENV`, `Package.json`). | Fixed: matching is case-insensitive. |
 | I2 | The hook exited 1 (not a block) when it could not open its database. | Fixed: any hook error exits 2. |
 | I3 | A commit made by gate code with a forged `Devagent-Task` trailer was accepted as the task's commit. | Fixed: COMMIT refuses any commit ahead of base unless it is one clean task commit (the crash-after-commit case). |
@@ -458,7 +458,7 @@ A fresh reviewer read `8646956..f6a270b` and probed it in temp repos. Each findi
 | I7 | Time spent waiting for an approval or in PAUSED counted against the task timeout. | Fixed: the timeout clock restarts when the run leaves PAUSED, AWAITING_APPROVAL or BLOCKED. Each restart needs a human action, so the loop stays bounded. |
 | I8 | Redaction ate closing quotes and corrupted JSON before it was parsed back. | Fixed: redacted values stop at quotes, commas and semicolons. |
 | I9 | Audit anchors (`Devagent-Audit-Head`) were never checked, so a truncated audit tail went unnoticed. | Fixed: ORIENT checks every agent commit's anchor. Consequence: deleting `.devagent/state.db` while agent branches exist blocks ORIENT, by design. |
-| I10 | Gate scripts (`scripts/*.sh`, test configs) are writable by the Developer, so it controls those verdicts. | **Open, same class as C3.** |
+| I10 | Gate scripts (`scripts/*.sh`, test configs) are writable by the Developer, so it controls those verdicts. | **Contained by §15:** such a script now runs only in the sandbox, so it cannot reach the host. It can still bend its own verdict (for example by weakening a test), so verdict integrity rests on the Reviewer reading the diff. |
 | M1 | Redaction missed JSON keys, URL credentials and Basic auth. | Fixed. |
 | M2–M9 | Raw gate logs on disk until the gate ends; FIX feedback lost after a crash; reconcile BLOCKED without blocking the task; plan test paths not validated; `git worktree prune` scope; binary files and `.dockerignore` unchecked by the diff gate; duplicate gate rows after a VERIFY crash; approvals not tied to a plan version. | Deferred minors (recorded in PROGRESS). |
 
@@ -517,7 +517,75 @@ A second fresh reviewer read the A1 change plus the fixes above. Regression test
 
 - The orchestrator itself, its git operations, and `git diff --check` (a gate marked `host = true`; the loader allows only `git diff` there).
 - Nothing else. The Compose stack, smoke and Playwright gates need the host Docker socket, which a sandbox must not have, so devagent records them as SKIPPED ("needs the host Docker socket") and never runs them. A human runs them before merging.
+- `web-build` and `bundle-secrets` are SKIPPED too: `next/font/google` downloads the fonts during `next build`, which fails with no network (first sandbox probe, 2026-12-23: "Failed to fetch Overpass from Google Fonts"). `bundle-secrets` scans that build's output. Opening the network for one gate would let repository code reach the internet, so devagent does not do it. Moving the app to `next/font/local` would let both gates run; that is a product change for the author to decide.
 
 ### Separation from Claude Code permissions
 
 Claude Code sessions keep their own layers (tool allowlist, hook, `--permission-mode`). The Developer's Bash allowlist no longer includes test runners (`uv run pytest/ruff/mypy`, `pnpm test/lint/typecheck`, `pnpm exec …`): they would run repository code on the host. The Developer gets test feedback only from the orchestrator's sandboxed RED/VERIFY gates (deviation D15). Sandbox settings live in `devagent/config.toml` `[sandbox]` (a protected path) and are never visible to or changeable by a session.
+
+### Implementation (branch `agent-a2`, commits `b7f10ee`, `48b1d84`)
+
+- `devagent/src/devagent/sandbox.py`:
+  - `mount_refusal` refuses the main checkout or any directory holding it, a home directory or one holding it, anything not strictly under `worktree_root`, symlinks, and paths with a comma (the `--mount` separator).
+  - `env_file_in` refuses a worktree holding an env file or directory at any depth, in any case.
+  - `docker_run_argv` builds the flags above, plus `--rm --init --pull never` and a label for cleanup. Every `--env` is `NAME=value`, so no host value is copied.
+  - `DockerSandbox.preflight` checks the mount, env files, the image tag and the `node_modules` volume. `run` repeats the preflight, then starts the gate container. With `services = ["postgres"]` it first starts the database: read-only, uid 999, `--cap-drop ALL`, 1 GiB, 256 PIDs, its `init.sql` taken from the base branch, never from the worktree. Teardown happens in `finally`.
+  - `build_image` and `build` support `devagent sandbox build`.
+- `verify.run_gates(..., executor=)`:
+  - `unsupported` gates are SKIPPED with their reason;
+  - `host` gates run `git diff --no-ext-diff --no-textconv …` on the host;
+  - every other gate, its precheck included, goes to the executor. A preflight refusal makes the gate UNVERIFIED without running anything, and so do docker exit codes 125, 126 and 127.
+- `config.load_config` refuses:
+  - gates that run repository code when no `[sandbox]` section exists;
+  - a host gate that is not a plain `git diff`;
+  - unknown services;
+  - credential-like sandbox env names;
+  - invalid limits.
+- The orchestrator builds a `DockerSandbox` from the config. The only other executor, `HostExecutor`, lives in `devagent/tests/harness.py` for the in-process state-machine tests and is not importable from `src/`.
+- `devagent/config.toml`:
+  - no setup gates, because dependencies come from the image;
+  - the Postgres prechecks are gone, because the database is a service now;
+  - `pnpm_config_verify_deps_before_run = "false"`, because pnpm 11 otherwise tries to reinstall into the read-only volume;
+  - tmpfs mounts over `node_modules/.vite-temp`, `.vite` and `.cache`, where Vite writes.
+- D15 is implemented in `policy._ALLOWED`.
+
+### Evidence (2026-12-23)
+
+- devagent suite: 395 passed, ruff and mypy clean.
+- `tests/test_sandbox_docker.py` (17 tests) probes a real container from inside. The probes check:
+  - no route and no egress;
+  - uid and gid equal to the host user;
+  - no host variable or canary credential;
+  - exactly one host mount, at `/work`;
+  - no Docker or SSH socket, home directory or main checkout;
+  - a read-only root;
+  - CapEff, CapPrm and CapBnd all 0, and NoNewPrivs set;
+  - memory, swap, PID and CPU limits;
+  - removal on timeout;
+  - an env file, a stale manifest and a missing command each giving UNVERIFIED;
+  - Postgres reachable on the internal network while egress is not.
+- Mutation check: removing each boundary flag (`--network`, `--user`, `--read-only`, `--cap-drop`, `--pids-limit`, an inherited `--env`, an extra bind mount) made its test fail. The first read-only probe did not detect the mutation, because a non-root user cannot write `/etc` anyway, so it now asserts the root mount's `ro` flag.
+- Real HELIX gates through devagent: run `c421f794`, task `1176038e`, mock runtime, image `devagent-gates:77baf8dd2e9f7c57`, agent commit `f6ec6f2`.
+  - Passed (11): RED `api-new-tests` failed (exit 2) and then passed; `whitespace` (host); `api-pytest` against the service database (87 s); `api-ruff`, `api-format`, `api-mypy`; `web-vitest`, `web-lint`, `web-typecheck`.
+  - SKIPPED with their reasons (5): `web-build`, `bundle-secrets`, `stack-up`, `smoke`, `e2e`.
+  - No gate container or network was left behind.
+- The first task of that run (`baf72932`) is BLOCKED and stays recorded. Its web gates failed on the `npm_config_` spelling that pnpm 11 ignores; `48b1d84` fixed that.
+
+### Independent review of the sandbox (2026-12-24, fresh reviewer, diff `012d654..48b1d84`)
+
+| # | Severity | Finding | Status |
+|---|---|---|---|
+| S1 | CRITICAL | Code in the container could get code run on the host. It rewrote the worktree's `.git` gitfile, or planted a nested `.git`, with `core.fsmonitor`; the next host git command (`inspect`'s `git status`, the host gate, the Developer's git) ran it as the author. Reproduced here before the fix: `Workspaces.inspect` created a host-only marker file. | **Fixed.** The gitfile is bind-mounted read-only over itself. Nested `.git` entries are refused by the preflight, and a gate that leaves one ends UNVERIFIED. Every host git call in a worktree goes through `Workspaces.host_git`. First, `guard()` checks files only: no planted metadata, a gitfile that matches the admin dir registered in the main repo, and HEAD on the task branch. Then git runs with `--git-dir` and `--work-tree` pinned, and with fsmonitor, hooks and submodule recursion switched off (`workspace.SAFE_GIT`). A host gate without that pinned argv is UNVERIFIED. Developer sessions start only after `guard()`. Tests: `tests/test_review_sbx.py::test_s1_*`. |
+| S2 | MEDIUM | The pgvector image declares `VOLUME /var/lib/postgresql/data`, so every service run left an on-disk anonymous volume holding that run's data. | **Fixed.** The tmpfs is on that exact path, and removal uses `rm -fv`. Test `test_s2_postgres_service_leaves_no_volume`. The anonymous volumes already on the machine were not deleted: they cannot be told apart from volumes devagent did not create. |
+| S3 | MEDIUM | A crash left the gate container (with read-write access to the worktree), the postgres container and the network running. | **Fixed.** Every container and network carries `devagent.repo=<hash of the repo path>`. ORIENT calls `reap()`, which removes only this repo's leftovers and audits `sandbox_reaped`. Tests `test_s3_*`. |
+| S4 | LOW | `sandbox build --ref <agent branch>` would run manifest-controlled build code as root, with network. | **Fixed.** `--ref` was removed; the build reads only the base branch. Deferred: base images are pinned by tag, not digest. |
+| S5 | LOW | `*.env` and `.envrc` were not detected, and a comma in a config path reached `--mount`; docker rejected it only by accident. | **Fixed.** Tests `test_s5_*`. |
+
+The reviewer confirmed these hold (with probes):
+- no symlink escape;
+- no egress from the internal network;
+- the `node_modules` volume is read-only, so one task cannot poison it;
+- only the worktree is mounted, with no socket and no home directory;
+- uid 501, `CapEff` 0, `no-new-privileges`, a read-only root;
+- `--pull never` on every run;
+- `child_env` for the docker CLI.

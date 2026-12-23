@@ -12,7 +12,7 @@ import shutil
 import signal
 import subprocess
 import time
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Protocol
@@ -28,6 +28,8 @@ LAUNCH_ERRORS = {125: "the sandbox could not run the gate", 126: "not executable
 
 class Executor(Protocol):
     def workdir(self, worktree: Path) -> str: ...
+
+    def reap(self) -> list[str]: ...
 
     def preflight(self, worktree: Path) -> str | None: ...
 
@@ -108,7 +110,10 @@ def run_gates(
     tests: Sequence[str] = (),
     *,
     executor: Executor,
+    host_git: Callable[[], list[str]] | None = None,
 ) -> list[GateResult]:
+    """`host_git` gives the pinned `git` argv for host gates (review S1); without it they are
+    UNVERIFIED, so a host gate never discovers a git dir from the worktree."""
     log_dir.mkdir(parents=True, exist_ok=True)
     results: list[GateResult] = []
     refusal: list[str | None] = []  # the executor's preflight, asked once per call
@@ -124,7 +129,17 @@ def run_gates(
             results.append(_skip(gate, expect, "no planned test matches this gate"))
             continue
         if gate.host:  # config allows only `git diff` here; never an external diff or textconv
-            argv = [*argv[:2], "--no-ext-diff", "--no-textconv", *argv[2:]]
+            try:
+                git = host_git() if host_git else None
+            except Exception as e:  # GitError: planted metadata or a foreign gitfile
+                results.append(_skip(gate, expect, f"host git refused: {e}", "UNVERIFIED"))
+                continue
+            if git is None:
+                results.append(
+                    _skip(gate, expect, "no pinned git dir for this worktree", "UNVERIFIED")
+                )
+                continue
+            argv = [*git, argv[1], "--no-ext-diff", "--no-textconv", *argv[2:]]
         command = shlex.join(argv)
         run_dir = cwd / gate.cwd
         if not run_dir.is_dir():

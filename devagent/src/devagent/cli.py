@@ -250,13 +250,12 @@ def cmd_reconcile(args: argparse.Namespace) -> int:
 
 def cmd_sandbox_build(args: argparse.Namespace) -> int:
     cfg, store, _ = _setup(args)
-    ref = args.ref or cfg.base_branch
     log = cfg.state_dir / "sandbox-build.log"
     try:
-        image = build(cfg, ref, log)
+        image = build(cfg, log)
     except SandboxError as e:
         raise Refused(str(e)) from e
-    store.audit("operator", "sandbox_build", {"image": image, "ref": ref})
+    store.audit("operator", "sandbox_build", {"image": image, "ref": cfg.base_branch})
     print(image)
     return 0
 
@@ -315,7 +314,6 @@ def build_parser() -> argparse.ArgumentParser:
         dest="sandbox_cmd", required=True
     )
     sbb = sb.add_parser("build", help="build the gate image from the base branch's manifests")
-    sbb.add_argument("--ref", help="git ref to read the manifests from (default: base branch)")
     sbb.set_defaults(func=cmd_sandbox_build)
     hook = sub.add_parser("hook", help="Claude Code hook entry points").add_subparsers(
         dest="hook_cmd", required=True
