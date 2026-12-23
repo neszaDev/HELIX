@@ -12,7 +12,7 @@ Run from `devagent/` with `uv run --offline` (dev deps are installed offline):
 
 | Gate | Command |
 |---|---|
-| Tests | `uv run --offline pytest -q -p no:randomly` (267 at A0, 329 at A1, 424 with the sandbox and both reviews) |
+| Tests | `uv run --offline pytest -q -p no:randomly` (267 at A0, 329 at A1, 430 with the sandbox and three reviews) |
 | Lint / format | `uv run --offline ruff check .` · `uv run --offline ruff format --check .` |
 | Types | `uv run --offline mypy` (strict, `src`) |
 
@@ -58,6 +58,8 @@ CLI (the package is not installed, so set `PYTHONPATH=src`): `PYTHONPATH=src uv 
 - The macOS host disk is case-insensitive. A read-only mount on `/work/.git` did not cover `/work/.GIT`, which reached the same file, and a gate repointed the gitfile through it (second review R1). Every case alias is now mounted read-only too, and `DockerSandbox.run` compares the gitfile before and after, restores it and reports UNVERIFIED (commit `b8aafc4`).
 - A directory with `HEAD`, `objects/` and `refs/` is a git dir to git even without the name `.git`; `git_metadata_in` flags it (R2).
 - Host git also reads global and system config, whose filter drivers a planted `.gitattributes` can trigger. Host git in a worktree runs with that config switched off, and the commit identity is read from the main repo and passed explicitly (R3).
+- git treats a directory as a git dir when it has a `HEAD` that is a symlink (even a dangling one), or a `commondir` file. An inherited git config variable (set by `git -c`, a hook or an alias that launched devagent) can define filter drivers. Host git therefore runs without any `GIT_*` variable (`policy.host_git_env`), and both kinds of git dir are flagged (third verification V1, V3; commit `6ec8ed3`).
+- Docker's error for a missing container is lowercase (`no such object`). A case-sensitive check made every timeout look like a surviving container; the real-Docker timeout test caught it.
 - Each boundary test was checked by removing its docker flag. One probe (`touch /etc/x` as a non-root user) passed with `--read-only` removed; it now checks the root mount's `ro` flag.
 - Image `VOLUME` declarations win over a tmpfs on a parent path. The pgvector data dir needs its tmpfs on exactly `/var/lib/postgresql/data`, or each run leaves an on-disk volume (S2).
 - pnpm 11 reinstalls before `pnpm run` unless `pnpm_config_verify_deps_before_run=false`. The `npm_config_` spelling is ignored (commit `48b1d84`).

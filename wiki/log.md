@@ -14,3 +14,6 @@ Updated `devagent.md` (status, commands with `PYTHONPATH=src`, discovery, review
 
 ## [2026-12-24] ingest | devagent container sandbox and its review
 Updated `devagent.md` (status, commands, `sandbox.py`, sandbox lessons) from `docs/agent/ARCHITECTURE.md` §15, the commits `b7f10ee`, `48b1d84`, `32434f2` on `agent-a2`, and runs `c421f794` and `c238df95` in `.devagent/state.db`. Added the second-review lessons (R1 case alias, R2, R3) from commit `b8aafc4`.
+
+## [2026-12-24] ingest | devagent sandbox third verification
+Updated `devagent.md` (V1 symlinked HEAD and commondir, V3 inherited git variables) from commit `6ec8ed3`, `docs/agent/ARCHITECTURE.md` §15 and run `cc13136a`.

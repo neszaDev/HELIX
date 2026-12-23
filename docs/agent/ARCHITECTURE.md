@@ -1,6 +1,6 @@
 # HELIX autonomous development agent: architecture
 
-Status: **APPROVED by the author on 2026-12-23, with the clarifications recorded in §11 (Decisions).** A0 is implemented and tested on branch `agent-a0` with the mock runtime only (evidence: `docs/PROGRESS.md`, 2026-12-23 devagent A0). The deviations in §13 were accepted by the author on 2026-12-23. A1 is implemented and tested on branch `agent-a1` (mock runtime only). C3 is decided (§15): the container sandbox is implemented and tested on branch `agent-a2`. The rest of A2 and all of A3 are not started.
+Status: **APPROVED by the author on 2026-12-23, with the clarifications recorded in §11 (Decisions).** A0 is implemented and tested on branch `agent-a0` with the mock runtime only (evidence: `docs/PROGRESS.md`, 2026-12-23 devagent A0). The deviations in §13 were accepted by the author on 2026-12-23. A1 is implemented and tested on branch `agent-a1` (mock runtime only). C3 is decided (§15): the container sandbox is implemented, tested and independently verified three times on branch `agent-a2`. The rest of A2 and all of A3 are not started.
 
 Scope: a supervised autonomous development agent (Mode B) that works on the HELIX repository one task at a time. It is a development tool. It is not part of the HELIX product and it ships in no product image.
 
@@ -589,3 +589,33 @@ The reviewer confirmed these hold (with probes):
 - uid 501, `CapEff` 0, `no-new-privileges`, a read-only root;
 - `--pull never` on every run;
 - `child_env` for the docker CLI.
+
+### Second independent review (2026-12-24, fresh reviewer, re-verifying S1–S5)
+
+S2–S5 held. S1 did not fully hold. Each fix below was seen failing first (`devagent/tests/test_review_sbx.py::test_r*`) and is in commit `b8aafc4`.
+
+| # | Severity | Finding | Status |
+|---|---|---|---|
+| R1 | HIGH | The macOS host disk is case-insensitive. The read-only mount covered `/work/.git` but not `/work/.GIT`, so a gate rewrote the gitfile through the alias and reported PASS. `guard()` then blocked devagent, but a human running plain git in the worktree would have run a planted fsmonitor. Reproduced here: the gitfile became `gitdir: .x`. | **Fixed.** Every existing case alias of `.git` is mounted read-only too. `DockerSandbox.run` snapshots the gitfile, restores it if a gate changed it, and reports the gate UNVERIFIED. |
+| R2 | MEDIUM | Directories shaped like a bare repository (`HEAD`, `objects/`, `refs/`) were not detected as planted git metadata. | **Fixed** in `git_metadata_in`. |
+| R3 | MEDIUM | Host git in a worktree still read global and system config, whose filter drivers (for example git-lfs) a planted `.gitattributes` can trigger. | **Fixed.** Host git in a worktree runs with global and system config switched off. The commit identity is read from the main repository and passed on commits only (commit `b805351`, so gate command rows in the state DB carry no name or email). |
+| R4 | LOW | A container that survived `docker rm -fv` after a timeout gave FAIL, not UNVERIFIED. | **Fixed.** |
+| R5 | LOW | Refusals did not tell a human not to run git in the worktree. | **Fixed** for `guard()` and post-run refusals. |
+
+### Third verification (2026-12-24, fresh reviewer, diff `b8aafc4`)
+
+R1 and R3 held under real probes. The reviewer could not repoint the gitfile through any case alias, a rename, a hard link, a truncate or a directory swap. Unicode look-alike names became separate files. Nothing CRITICAL or HIGH was found. The residuals were fixed test-first (`test_v*`, commit `6ec8ed3`).
+
+| # | Severity | Finding | Status |
+|---|---|---|---|
+| V1 | MEDIUM | A git dir with a symlinked HEAD (even a dangling one) was not detected, and plain git in it ran a planted fsmonitor. A `commondir` admin dir was not detected either. | **Fixed** in `git_metadata_in`. |
+| V2 | LOW | With a wedged daemon, `rm` and `inspect` both failed, and the timeout still gave FAIL. | **Fixed.** A timed-out gate is UNVERIFIED unless docker confirms the container is gone. |
+| V3 | LOW | An inherited `GIT_CONFIG_PARAMETERS` (set when devagent is launched from `git -c`, a hook or an alias) could define a filter that a planted `.gitattributes` runs on the host. | **Fixed.** Host git runs without any `GIT_*` variable (`policy.host_git_env`). |
+| V4 | LOW | The preflight's planted-metadata refusal did not carry the warning. | **Fixed.** |
+| V5 | LOW | The author's email reached gate command rows. | **Fixed** in `b805351`, before the report arrived. |
+
+Known consequence, accepted: a global `core.excludesFile`, `commit.gpgsign` or `safe.directory` no longer applies to devagent's host git in a worktree. None is set on this machine. Elsewhere, globally ignored files could be staged or commits could be unsigned.
+
+Not checked by any reviewer: case-sensitive volumes, Linux hosts.
+
+Evidence on the final code (`6ec8ed3`): devagent pytest 430 passed; ruff, format and mypy clean. Real HELIX run `cc13136a` (task `bc4336b1`) gave RED api-new-tests FAIL, then PASS. All 11 runnable gates passed (api-pytest 77.6 s with postgres) and 7 were SKIPPED with their reasons. No gate container or network was left behind, the volume count stayed at 58, and no gate row carries an email.

@@ -661,6 +661,41 @@ Evidence: API pytest 251 pass, ruff and mypy clean (100 files); Vitest 183, lint
     - The subscription login expires 2027-01-01T12:08Z. The AD-04 preflight is to block near expiry, and the author must `/login` before then.
 - Not done: A2 and A3. Stopped at the C3 boundary (changing the gate execution model is a security-architecture change, ASK_FIRST).
 
+## 2026-12-24 · devagent A2 part 1: container isolation for agent-triggered execution (branch `agent-a2`, from `agent-a1`)
+
+- Request: the author approved Option 1, container isolation (C3, I10), and asked for test-first implementation, security tests, real HELIX gates through devagent, and no fallback to host execution. Decision and boundary: `docs/agent/ARCHITECTURE.md` §15.
+- Built (commits `b7f10ee`, `48b1d84`, `32434f2`, `b8aafc4`, `b805351`, `6ec8ed3`):
+  - `sandbox.py` (`DockerSandbox`) and `devagent/sandbox/Dockerfile`. Every gate that runs repository code runs in a container with:
+    - only the worktree mounted, with its gitfile and every case alias read-only;
+    - `--network none`, or an internal network with a throwaway pgvector for `api-pytest`;
+    - a non-root user, a read-only root, `--cap-drop ALL`, `no-new-privileges`, and memory, CPU and PID limits;
+    - the gate's timeout, `--pull never`, and a read-only `node_modules` volume seeded from an image built from the base branch's manifests.
+  - Refused, so the gate is UNVERIFIED (never a host fallback): the main checkout or a home directory, anything outside the worktree root, env files, planted git metadata, a stale image, or a docker launch error.
+  - Host exceptions: only a pinned `git diff` and devagent's own git, through `Workspaces.host_git`. That git runs with the git dir pinned, fsmonitor and hooks off, no global or system config, and no inherited `GIT_*` variables.
+  - The Developer's Bash allowlist no longer has a test runner (D15). The Claude Code permissions and the container's permissions are separate (§15).
+  - Web-build and bundle-secrets are SKIPPED: `next/font/google` needs the network. Stack-up, smoke and e2e are SKIPPED: they need the host Docker socket.
+- Reviews, all by fresh reviewers (tables in §15):
+  - first: S1 CRITICAL, S2–S3 MEDIUM, S4–S5 LOW;
+  - second: R1 HIGH (case-alias gitfile rewrite), R2–R3 MEDIUM, R4–R5 LOW;
+  - third: V1 MEDIUM, V2–V5 LOW.
+  - All were fixed with a regression test seen failing first (`devagent/tests/test_review_sbx.py`). The third check confirmed that R1 and R3 hold under real probes.
+- Tests:
+  - `devagent/tests/test_sandbox.py` (unit);
+  - `test_sandbox_docker.py`: real-Docker boundary tests. Each was checked by removing its flag and watching it fail.
+- Evidence (`cd devagent`, `uv run --offline …`, at `6ec8ed3`): pytest 430 passed; ruff all passed; `ruff format --check` clean; mypy no issues in 20 files.
+- Real HELIX gates through devagent, mock runtime, sandboxed:
+  - Runs `c421f794`, `c238df95`, `f56eb574` and `cc13136a` COMPLETED.
+  - In the last run, RED api-new-tests FAILED (exit 2) and then PASSED. whitespace, api-pytest (with postgres), api-ruff, api-format, api-mypy, web-vitest, web-lint and web-typecheck PASSED. Seven gates were SKIPPED with their reasons.
+  - No container or network was left, and the volume count was unchanged.
+  - The first run's task `baf72932` is BLOCKED by the pnpm verify-deps bug, fixed in `48b1d84`.
+- Deferred, with reasons:
+  - The base images are pinned by tag, not by digest.
+  - 35+ dangling anonymous volumes predate this work and cannot be attributed, so they were not deleted.
+  - Moving to `next/font/local` would let web-build run in the sandbox; that is a product decision for the author.
+  - git-lfs, case-sensitive volumes and Linux hosts are untested.
+  - A global `core.excludesFile`, `commit.gpgsign` or `safe.directory` no longer applies to devagent's host git.
+- Not done: the Claude Code runtime (`docs/agent/A2_PLAN.md` T1–T3) and A3.
+
 ## Definition of Done (master prompt §11)
 
 - [x] Product documentation exists (`PRODUCT.md`, `docs/PRD.md`)
