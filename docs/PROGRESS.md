@@ -610,6 +610,7 @@ Evidence: API pytest 251 pass, ruff and mypy clean (100 files); Vitest 183, lint
 - An agent eval case now passes only when its run completed or stopped at the approval gate; the row also stores the run's `error_code`. Test: `test_an_agent_case_whose_run_failed_does_not_pass` (RED then GREEN). Tool selection and tool execution keep their definitions.
 - Not fixed: `ans-018` in `df57d3a6` failed on a dropped connection to Groq (`APIConnectionError: Server disconnected`); provider calls run with `max_retries=0`, so a transient network error still fails the run.
 - Evidence: API pytest 255 pass, ruff and mypy clean (100 files). Not run against Groq yet; no Compose smoke (the stack is on the Groq override).
+- Agent-only suite: `run_eval --suite agent` (and the `agent` choice in `eval.yml`) runs just the 22 agent cases as `helix-agent`: no retrieval and no judge, so it fits one day's free quota. It shares the full suite's 2-hour stale window. Test: `test_an_agent_only_run_scores_just_the_agent_cases` (RED then GREEN). API pytest 256 pass, ruff and mypy clean, actionlint 0. The evaluations list shows "—" as the key metric for such a run (it looks for faithfulness, then recall@k).
 
 ## Definition of Done (master prompt §11)
 

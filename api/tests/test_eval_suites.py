@@ -319,3 +319,21 @@ def test_an_agent_case_whose_run_failed_does_not_pass() -> None:
     assert row["passed"] is False and row["details"]["error_code"] == "internal_error"
     done = Outcome(uuid.uuid4(), "COMPLETED", None, *good_call, "a", [], "", False)
     assert _score_agent(case, done)["passed"] is True
+
+
+async def test_an_agent_only_run_scores_just_the_agent_cases(
+    db: AsyncSession, demo: Any, app_settings: Settings
+) -> None:
+    run = await full(db, demo, app_settings, FakeChatModel(), limit=2, agent_only=True)
+    assert run.status == "COMPLETED", run.summary
+    assert run.dataset_name == "helix-agent" and run.dataset_version.startswith("1-")
+    categories = set(
+        await db.scalars(
+            select(EvaluationResult.category).where(EvaluationResult.evaluation_run_id == run.id)
+        )
+    )
+    assert categories == {"agent"}
+    assert run.summary["agent_cases"] == 2 and run.summary["answer_cases"] == 0
+    assert "recall_at_k" not in run.summary and "faithfulness" not in run.summary
+    judged = select(func.count()).where(LlmCall.purpose == "eval_judge")
+    assert await db.scalar(judged) == 0

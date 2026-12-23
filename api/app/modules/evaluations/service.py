@@ -49,7 +49,7 @@ async def _claim(
     """Claim the org's single eval slot: a RUNNING row, committed; 409 if one is running."""
     # The org row lock serialises the RUNNING check, so two clicks cannot start two runs.
     await db.execute(select(Organization.id).where(Organization.id == org_id).with_for_update())
-    full = EvaluationRun.dataset_name == "helix-full"
+    full = EvaluationRun.dataset_name.in_(("helix-full", "helix-agent"))
     stale = case((full, STALE_AFTER_FULL), else_=STALE_AFTER)
     await db.execute(
         update(EvaluationRun)
@@ -192,16 +192,19 @@ async def run_full_eval(
     user_id: uuid.UUID,
     pace_s: float = 0,
     limit: int | None = None,
+    agent_only: bool = False,
 ) -> EvaluationRun:
     """Retrieval, answer and agent suites as one `helix-full` run with every metric (AC10).
 
+    `agent_only` runs just the agent cases as `helix-agent`, so they fit one day's free quota.
     `limit` keeps the first N answer and agent cases (tests only).
     """
     retrieval = load_dataset("helix-core")
-    answer, agent = suites.load_cases(suites.ANSWER), suites.load_cases(suites.AGENT)
+    answer = [] if agent_only else suites.load_cases(suites.ANSWER)
+    agent = suites.load_cases(suites.AGENT)
     if limit is not None:
         answer, agent = answer[:limit], agent[:limit]
-    files = (DATASETS["helix-core"], suites.ANSWER, suites.AGENT)
+    files = (suites.AGENT,) if agent_only else (DATASETS["helix-core"], suites.ANSWER, suites.AGENT)
     version = "1-" + hashlib.sha256(b"".join(p.read_bytes() for p in files)).hexdigest()[:8]
     base = EvalConfig(
         chunk_size=settings.chunk_tokens,
@@ -212,12 +215,19 @@ async def run_full_eval(
     ).model_dump()
     llm = ",".join(f"{s.provider}/{s.model}" for s in slots)
     run = await _claim(
-        db, org_id, user_id, "helix-full", version, base | {"llm": llm, "judge": llm}
+        db,
+        org_id,
+        user_id,
+        "helix-agent" if agent_only else "helix-full",
+        version,
+        base | {"llm": llm, "judge": llm},
     )
     cache = await _judge_cache(db, org_id)
     await db.commit()  # no transaction left open while the suite runs
     try:
-        summary, rows = await run_in_threadpool(evaluate, retrieval, base)
+        summary, rows = (
+            ({}, []) if agent_only else await run_in_threadpool(evaluate, retrieval, base)
+        )
         suite_summary, suite_rows = await suites.run_suites(
             maker, settings, slots, org_id, user_id, answer, agent, cache, pace_s
         )

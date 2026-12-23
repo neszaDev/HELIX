@@ -2,9 +2,11 @@
 
 uv run python -m app.cli.run_eval --chunk-size 700 --overlap 100 [--top-k 5] [--threshold 0.35]
 uv run python -m app.cli.run_eval --suite full --pace-s 20 [--baseline]
+uv run python -m app.cli.run_eval --suite agent --pace-s 20
 
 `--suite full` adds the answer and agent suites: real agent runs through the configured free
 model (LLM_PROVIDER), plus the faithfulness judge. It stops cleanly when the quota runs out.
+`--suite agent` runs only the 22 agent cases (no retrieval, no judge), to fit one day's quota.
 """
 
 import argparse
@@ -36,11 +38,18 @@ async def main(args: argparse.Namespace) -> int:
     maker = make_sessionmaker(engine)
     async with maker() as db:
         demo = await seed_demo(db)
-        if args.suite == "full":
+        if args.suite in ("full", "agent"):
             await seed_business_data(db, demo.org.id)
             await seed_demo_documents(db, demo)
             run = await service.run_full_eval(
-                db, maker, s, build_slots(s), demo.org.id, demo.admin.id, args.pace_s
+                db,
+                maker,
+                s,
+                build_slots(s),
+                demo.org.id,
+                demo.admin.id,
+                args.pace_s,
+                agent_only=args.suite == "agent",
             )
         else:
             run = await service.run_retrieval_eval(db, demo.org.id, None, "helix-core", config)
@@ -51,9 +60,9 @@ async def main(args: argparse.Namespace) -> int:
     if run.status != "COMPLETED" and not (run.summary and run.summary.get("stopped")):
         print(f"evaluation {run.id} {run.status}", file=sys.stderr)
         return 1
-    if args.suite == "full":
+    if args.suite in ("full", "agent"):
         model = s.llm_model.replace("/", "_") or s.llm_provider
-        out = EVALS_DIR / "results" / f"full-v1-{model}-{date.today().isoformat()}.json"
+        out = EVALS_DIR / "results" / f"{args.suite}-v1-{model}-{date.today().isoformat()}.json"
     else:
         out = EVALS_DIR / "results" / f"retrieval-v1-c{config.chunk_size}-o{config.overlap}.json"
     out.parent.mkdir(exist_ok=True)
@@ -99,6 +108,6 @@ if __name__ == "__main__":
     p.add_argument("--top-k", type=int)
     p.add_argument("--threshold", type=float)
     p.add_argument("--baseline", action="store_true", help="mark this run as the baseline")
-    p.add_argument("--suite", choices=["retrieval", "full"], default="retrieval")
+    p.add_argument("--suite", choices=["retrieval", "full", "agent"], default="retrieval")
     p.add_argument("--pace-s", type=float, default=0, help="pause between agent cases (TPM)")
     sys.exit(asyncio.run(main(p.parse_args())))

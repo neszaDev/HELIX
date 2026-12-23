@@ -99,7 +99,10 @@ At 0.60, 58 of the 60 cases pass.
 docker compose exec api python -m app.cli.run_eval --suite retrieval
 
 # Full suite against Groq (needs GROQ_API_KEY in env/.env and LLM_PROVIDER=groq)
-docker compose exec api python -m app.cli.run_eval --suite full --pace-s 3
+docker compose exec api python -m app.cli.run_eval --suite full --pace-s 20
+
+# Only the 22 agent cases (no retrieval, no judge): fits one day's free quota
+docker compose exec api python -m app.cli.run_eval --suite agent --pace-s 20
 ```
 
 The result is written to `api/evals/results/` inside the container (copy it out with `docker compose cp`). It is also stored as an evaluation run and shown at `/evaluations`. In CI, the manual `Eval` workflow (`.github/workflows/eval.yml`) runs the same commands and uploads the JSON as an artifact.

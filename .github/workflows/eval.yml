@@ -6,9 +6,9 @@ on:
   workflow_dispatch:
     inputs:
       suite:
-        description: retrieval (no model calls) or full (answer + agent suites)
+        description: retrieval (no model calls), full (answer + agent suites) or agent (agent cases only)
         type: choice
-        options: [full, retrieval]
+        options: [full, agent, retrieval]
         default: full
       pace_s:
         description: seconds between agent cases, to stay under the free tokens-per-minute limit
