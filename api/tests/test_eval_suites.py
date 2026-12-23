@@ -13,7 +13,7 @@ from app.infrastructure.llm.guarded import GuardedModel
 from app.modules.agent.models import LlmCall
 from app.modules.auth.models import User
 from app.modules.evaluations.corpus import corpus_pages
-from app.modules.evaluations.judge import judge, parse_verdict
+from app.modules.evaluations.judge import JUDGE_MARKER, judge, parse_verdict
 from app.modules.evaluations.suites import (
     approval_compliance,
     citation_correctness,
@@ -215,6 +215,32 @@ async def test_suite_stops_on_quota_and_keeps_scored_cases(
     assert rows.count("retrieval") >= 40 and rows.count("answer") >= 1
     waiting = select(func.count()).where(AgentRun.status == "AWAITING_APPROVAL")
     assert await db.scalar(waiting) == 0
+
+
+class JudgeRateLimitedOnce(FakeChatModel):
+    tripped: bool = False
+
+    async def _astream(self, messages: Any, *args: Any, **kwargs: Any) -> Any:
+        if not self.tripped and JUDGE_MARKER in str(messages[0].content):
+            self.tripped = True
+            raise Provider429("1")  # a per-minute limit: the breaker reopens in a second
+        async for chunk in super()._astream(messages, *args, **kwargs):
+            yield chunk
+
+
+async def test_a_rate_limited_judge_waits_for_the_breaker_and_scores_the_case(
+    db: AsyncSession, demo: Any, app_settings: Settings
+) -> None:
+    chat = JudgeRateLimitedOnce()
+    run = await full(db, demo, app_settings, chat, limit=2)
+    assert chat.tripped
+    assert run.status == "COMPLETED" and run.summary["stopped"] is None, run.summary
+    judged = await db.scalars(
+        select(EvaluationResult.details).where(
+            EvaluationResult.evaluation_run_id == run.id, EvaluationResult.category == "answer"
+        )
+    )
+    assert all("judge_error" not in d for d in judged)
 
 
 def test_judge_rejects_a_boolean_score() -> None:

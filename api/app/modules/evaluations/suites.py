@@ -191,8 +191,9 @@ async def run_suites(
     cache: JudgeCache,
     pace_s: float = 0,
 ) -> tuple[dict[str, Any], list[dict[str, Any]]]:
-    """Score answer then agent cases one at a time; (summary, rows). Stops on quota: a case that
-    hits it waits for the breaker once (≤ 120 s), then the suite ends with what it scored."""
+    """Score answer then agent cases one at a time; (summary, rows). Stops on quota: a case or
+    its judge call that hits it waits for the breaker once (≤ 120 s), then the suite ends with
+    what it scored."""
     auth = AuthContext(user_id, org_id, "ADMIN", False, uuid.uuid4())
     async with maker() as db:
         conv = Conversation(
@@ -223,6 +224,12 @@ async def run_suites(
         latency = round((time.perf_counter() - started) * 1000)
         if kind == "answer":
             row = await _score_answer(judge_model, case, outcome, cache)
+            if row["details"].get("judge_error") == "quota_exceeded":
+                # The judge shares the breakers: wait out a short limit once, as a case does.
+                wait = await _breaker_wait(maker, slots)
+                if wait <= MAX_BREAKER_WAIT_S:
+                    await asyncio.sleep(wait + 1)
+                    row = await _score_answer(judge_model, case, outcome, cache)
             answers.append(row | {"latency_ms": latency})
             if row["details"].get("judge_error") == "quota_exceeded":
                 stopped = "quota_exceeded"
