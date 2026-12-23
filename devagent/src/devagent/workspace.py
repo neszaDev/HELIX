@@ -44,8 +44,17 @@ SAFE_GIT = (
 )  # fmt: skip
 
 
+WARN = "do not run git in this worktree until a human has checked it"
+
+
+def _bare_shaped(d: Path) -> bool:
+    # git's own test for a git dir: HEAD, objects/ and refs/ (review R2)
+    return (d / "HEAD").is_file() and (d / "objects").is_dir() and (d / "refs").is_dir()
+
+
 def git_metadata_in(worktree: Path) -> str | None:
-    """The first `.git` entry below the worktree other than its own root gitfile, if any."""
+    """The first git dir below the worktree other than its own root gitfile, if any: a `.git`
+    entry in any case, or a directory shaped like a bare repository."""
     root = worktree / ".git"
     if root.is_symlink() or (root.exists() and not root.is_file()):
         return ".git"
@@ -54,6 +63,8 @@ def git_metadata_in(worktree: Path) -> str | None:
         for name in sorted(dirs + files):
             rel = (Path(top) / name).relative_to(worktree)
             if rel.as_posix() != ".git" and any(p.casefold() == ".git" for p in rel.parts):
+                return rel.as_posix()
+            if name in dirs and _bare_shaped(Path(top) / name):
                 return rel.as_posix()
     return None
 
@@ -167,22 +178,37 @@ class Workspaces:
         """
         planted = git_metadata_in(ws.path)
         if planted:
-            raise GitError(f"git metadata at {planted} in the worktree: refusing to run git there")
+            raise GitError(f"git metadata at {planted} in the worktree: {WARN}")
         gitfile = ws.path / ".git"
         if not gitfile.is_file():
             raise GitError(f"{ws.path} is not a linked worktree (its .git is not a gitfile)")
         admin = self._admin_dir(ws)
         if gitfile.read_text().strip() != f"gitdir: {admin}":
-            raise GitError(f"the gitfile of {ws.path} points somewhere else")
+            raise GitError(f"the gitfile of {ws.path} points somewhere else: {WARN}")
         head = (admin / "HEAD").read_text().strip()
         if head != f"ref: refs/heads/{ws.branch}":
             raise GitError(f"worktree {ws.path} is on {head!r}, not {ws.branch}")
         return admin
 
+    def _identity(self) -> list[str]:
+        """The author's commit identity, read in the main repo, passed explicitly because host
+        git in a worktree reads no global config."""
+        out: list[str] = []
+        for key in ("user.name", "user.email"):
+            value = self._git("config", key, check=False)
+            if value:
+                out += ["-c", f"{key}={value}"]
+        return out
+
     def host_git(self, ws: Workspace) -> list[str]:
-        """`git` argv for host commands in `ws`: pinned git dir and work tree, unsafe config off."""
+        """argv for host git in `ws`: pinned git dir and work tree, unsafe config off, and no
+        global or system config, whose filter drivers a planted `.gitattributes` could invoke
+        (review R3)."""
         admin = self.guard(ws)
-        return ["git", *SAFE_GIT, f"--git-dir={admin}", f"--work-tree={ws.path}"]
+        return [
+            "env", "GIT_CONFIG_GLOBAL=/dev/null", "GIT_CONFIG_NOSYSTEM=1",
+            "git", *SAFE_GIT, *self._identity(), f"--git-dir={admin}", f"--work-tree={ws.path}",
+        ]  # fmt: skip
 
     def _wt(self, ws: Workspace, *args: str, check: bool = True, stdin: str | None = None) -> str:
         proc = subprocess.run(

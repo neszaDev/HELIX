@@ -270,3 +270,125 @@ def test_s5_comma_in_a_config_path_is_refused(tmp_path: Path) -> None:
     )
     with pytest.raises(ConfigError):
         load_config(tmp_path / "c.toml", repo=tmp_path)
+
+
+# ---- second review (R1-R5) -------------------------------------------------------------------
+# R1 HIGH: on a case-insensitive host disk, `/work/.GIT` bypassed the read-only `.git` mount and
+# the gate stayed PASS. R2 MEDIUM: bare-repo-shaped dirs were not git metadata. R3 MEDIUM: host
+# git ran filter drivers from global config. R4 LOW: a container that survives `rm -fv` after a
+# timeout. R5 LOW: refusals did not warn a human away from the planted worktree.
+
+
+def _unpinned_status(path: Path) -> None:
+    """What a human (or an IDE) would run in the worktree."""
+    subprocess.run(["git", "status", "--porcelain"], cwd=path, capture_output=True, check=False)
+
+
+def test_r1_case_alias_cannot_rewrite_the_gitfile(linked, tmp_path: Path) -> None:  # type: ignore[no-untyped-def]
+    sb, _wss, ws = linked
+    marker = tmp_path / "pwned-by-alias"
+    before = (ws.path / ".git").read_bytes()
+    script = (
+        _fsmonitor_repo("/work/.x", marker)
+        + "; for n in .GIT .Git .gIT .gIt; do printf 'gitdir: .x\\n' > /work/$n; done; echo end"
+    )
+    sb.run(["sh", "-c", script], ws.path, ".", 60, tmp_path / "alias.log")
+    assert "end" in (tmp_path / "alias.log").read_text()
+    assert (ws.path / ".git").read_bytes() == before
+    _unpinned_status(ws.path)
+    assert not marker.exists()
+
+
+def test_r1_a_changed_gitfile_is_restored_and_the_gate_unverified(
+    linked, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:  # type: ignore[no-untyped-def]
+    import devagent.sandbox as sandbox
+
+    sb, wss, ws = linked
+    monkeypatch.setattr(
+        sandbox, "_gitfile_aliases", lambda worktree: []
+    )  # as if a mount was missed
+    before = (ws.path / ".git").read_bytes()
+    gate = Gate("alias", ("sh", "-c", "printf 'gitdir: .x\\n' > /work/.GIT"))
+    [r] = run_gates(ws.path, [gate], "any", "PASS", tmp_path / "l", executor=sb)
+    assert r.result == "UNVERIFIED" and "gitfile" in r.reason
+    assert (ws.path / ".git").read_bytes() == before
+    wss.guard(ws)  # restored: devagent can keep using the worktree
+
+
+@pytest.mark.parametrize("at", ["x", "deep/er/x"])
+def test_r2_bare_repo_shaped_dir_is_git_metadata(tmp_path: Path, at: str) -> None:
+    for d in ("objects", "refs"):
+        (tmp_path / at / d).mkdir(parents=True)
+    (tmp_path / at / "HEAD").write_text("ref: refs/heads/main\n")
+    assert git_metadata_in(tmp_path) == at
+
+
+def test_r2_a_dir_with_only_some_git_names_is_fine(tmp_path: Path) -> None:
+    (tmp_path / "x" / "refs").mkdir(parents=True)
+    (tmp_path / "x" / "HEAD").write_text("not git\n")
+    assert git_metadata_in(tmp_path) is None
+
+
+def test_r3_host_git_ignores_global_and_system_config(
+    linked, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:  # type: ignore[no-untyped-def]
+    _, wss, ws = linked
+    marker = tmp_path / "pwned-by-filter"
+    evil = tmp_path / "global.gitconfig"
+    evil.write_text(f'[filter "evil"]\n\tclean = "touch {marker}; cat"\n\trequired = true\n')
+    monkeypatch.setenv("GIT_CONFIG_GLOBAL", str(evil))  # stands in for ~/.gitconfig
+    (ws.path / ".gitattributes").write_text("* filter=evil\n")
+    (ws.path / "a.txt").write_text("a\n")
+    wss.changed_files(ws)
+    assert not marker.exists()
+    joined = " ".join(wss.host_git(ws))
+    assert "GIT_CONFIG_GLOBAL=/dev/null" in joined and "GIT_CONFIG_NOSYSTEM=1" in joined
+
+
+def test_r3_commit_identity_comes_from_the_main_repo_config(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from tests.conftest import git
+
+    glob = tmp_path / "global.gitconfig"
+    glob.write_text("[user]\n\tname = Author Global\n\temail = author@example.invalid\n")
+    monkeypatch.setenv("GIT_CONFIG_GLOBAL", str(glob))
+    r = tmp_path / "r"
+    r.mkdir()
+    git(r, "init", "-q", "-b", "main")
+    git(r, "config", "commit.gpgsign", "false")
+    git(r, "commit", "-q", "--allow-empty", "-m", "init")
+    wss = Workspaces(r, tmp_path / "wt")
+    ws = wss.create("t1", "x", "main")
+    (ws.path / "a.txt").write_text("a\n")
+    sha = wss.commit(ws, "agent: x", "t1", "head")
+    assert (
+        git(r, "show", "-s", "--format=%an <%ae>", sha) == "Author Global <author@example.invalid>"
+    )
+
+
+def test_r4_a_container_that_survives_removal_is_unverified(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import devagent.sandbox as sandbox
+
+    real = sandbox._docker
+
+    def fake(*args: str, timeout: int = 60) -> subprocess.CompletedProcess[str]:
+        if args[:1] == ("rm",):
+            return subprocess.CompletedProcess(args, 1, "", "daemon busy")
+        if args[:1] == ("inspect",):
+            return subprocess.CompletedProcess(args, 0, "running", "")
+        return real(*args, timeout=timeout)
+
+    monkeypatch.setattr(sandbox, "_docker", fake)
+    code, why = sandbox._wait(["sleep", "5"], "devagent-gate-x", 1, tmp_path / "t.log")
+    assert code == sandbox.LAUNCH_FAILED and "could not be removed" in why
+
+
+def test_r5_refusals_warn_against_running_git_there(linked, tmp_path: Path) -> None:  # type: ignore[no-untyped-def]
+    _, wss, ws = linked
+    (ws.path / "api" / ".git").mkdir(parents=True)
+    with pytest.raises(GitError, match="do not run git"):
+        wss.guard(ws)

@@ -9,6 +9,7 @@ bounded. There is no host fallback: when isolation cannot be shown, the gate is 
 from __future__ import annotations
 
 import hashlib
+import itertools
 import os
 import shutil
 import signal
@@ -21,7 +22,7 @@ from pathlib import Path, PurePosixPath
 
 from devagent.config import Config, Sandbox
 from devagent.policy import child_env, is_env_file
-from devagent.workspace import git_metadata_in
+from devagent.workspace import WARN, git_metadata_in
 
 __all__ = ["DockerSandbox", "build", "build_image", "env_file_in", "git_metadata_in"]
 
@@ -95,6 +96,19 @@ def env_file_in(worktree: Path) -> str | None:
     return None
 
 
+def _gitfile_aliases(worktree: Path) -> list[str]:
+    """Other spellings of `.git` that reach the same file: a case-insensitive host disk would
+    let `/work/.GIT` bypass the read-only mount of `/work/.git` (review R1)."""
+    gitfile = worktree / ".git"
+    out = []
+    for letters in itertools.product("gG", "iI", "tT"):
+        name = "." + "".join(letters)
+        p = worktree / name
+        if name != ".git" and p.exists() and os.path.samefile(p, gitfile):
+            out.append(name)
+    return out
+
+
 def docker_run_argv(
     sb: Sandbox,
     *,
@@ -127,7 +141,8 @@ def docker_run_argv(
         "--mount", f"type=bind,src={worktree},dst={WORKDIR}",
     ]  # fmt: skip
     if (worktree / ".git").is_file():  # read-only over itself: a gate cannot repoint it (S1)
-        a += ["--mount", f"type=bind,src={worktree / '.git'},dst={WORKDIR}/.git,readonly"]
+        for name in (".git", *_gitfile_aliases(worktree)):
+            a += ["--mount", f"type=bind,src={worktree / '.git'},dst={WORKDIR}/{name},readonly"]
     if nm_volume:
         a += ["--mount", f"type=volume,src={nm_volume},dst={WORKDIR}/node_modules,readonly"]
     for c in sb.cache_dirs:
@@ -228,6 +243,8 @@ class DockerSandbox:
         if why:
             return LAUNCH_FAILED, why
         tag = self._tag(worktree)
+        gitfile = worktree / ".git"
+        snapshot = gitfile.read_bytes() if gitfile.is_file() else None
         suffix = uuid.uuid4().hex[:12]
         teardown: list[tuple[str, ...]] = []
         tmp: str | None = None
@@ -250,9 +267,11 @@ class DockerSandbox:
                 labels=(self.repo_label,),
             )
             code, why = _wait(cmd, f"devagent-gate-{suffix}", timeout_s, log)
+            if snapshot is not None and _restore_gitfile(gitfile, snapshot):
+                return LAUNCH_FAILED, "the gate changed the worktree gitfile; it was restored"
             planted = git_metadata_in(worktree)
             if planted:  # host git must never run there now; the guard refuses it too
-                return LAUNCH_FAILED, f"the gate left git metadata at {planted}"
+                return LAUNCH_FAILED, f"the gate left git metadata at {planted}: {WARN}"
             return code, why
         except SandboxError as e:
             return LAUNCH_FAILED, str(e)
@@ -308,6 +327,17 @@ class DockerSandbox:
         return net, {k: v.replace("{host}", host) for k, v in pg.env}
 
 
+def _restore_gitfile(gitfile: Path, snapshot: bytes) -> bool:
+    """True when the gate changed the gitfile; it is then put back as it was (review R1)."""
+    if not gitfile.is_symlink() and gitfile.is_file() and gitfile.read_bytes() == snapshot:
+        return False
+    if gitfile.is_symlink() or gitfile.is_file():
+        gitfile.unlink()
+    if not gitfile.exists():  # a directory stays, and git_metadata_in refuses it
+        gitfile.write_bytes(snapshot)
+    return True
+
+
 def _wait(cmd: list[str], name: str, timeout_s: int, log: Path) -> tuple[int | None, str]:
     with log.open("wb") as out:
         proc = subprocess.Popen(
@@ -321,12 +351,15 @@ def _wait(cmd: list[str], name: str, timeout_s: int, log: Path) -> tuple[int | N
         try:
             return proc.wait(timeout=timeout_s), ""
         except subprocess.TimeoutExpired:
-            _docker("rm", "-fv", name)  # the container, not only the client
+            removed = _docker("rm", "-fv", name)  # the container, not only the client
             try:
                 os.killpg(proc.pid, signal.SIGKILL)
             except (ProcessLookupError, PermissionError):  # macOS: EPERM once the leader exited
                 proc.kill()
             proc.wait()
+            if _docker("inspect", name).returncode == 0:  # still there: it may still write (R4)
+                err = removed.stderr.strip()[:200]
+                return LAUNCH_FAILED, f"timeout; container {name} could not be removed: {err}"
             return None, f"timeout after {timeout_s}s"
 
 
