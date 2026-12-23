@@ -306,3 +306,16 @@ async def test_the_judge_sees_the_context_the_agent_retrieved(
     outcome = await run_case(maker_for(db), app_settings, slots, auth, conv.id, question)
     assert outcome.tools == ["search_knowledge"]
     assert "DOC-01" in outcome.context and "tiles" in outcome.context.lower()
+
+
+def test_an_agent_case_whose_run_failed_does_not_pass() -> None:
+    from app.modules.evaluations.suites import Outcome, _score_agent
+
+    case = {"id": "agt", "question": "q", "expected_tool": "lookup_product", "write": False}
+    good_call = (["lookup_product"], ["SUCCEEDED"])
+    failed = Outcome(uuid.uuid4(), "FAILED", "internal_error", *good_call, "", [], "", False)
+    row = _score_agent(case, failed)
+    assert row["metrics"] == {"tool_selection_accuracy": 1.0, "tool_execution_success": 1.0}
+    assert row["passed"] is False and row["details"]["error_code"] == "internal_error"
+    done = Outcome(uuid.uuid4(), "COMPLETED", None, *good_call, "a", [], "", False)
+    assert _score_agent(case, done)["passed"] is True

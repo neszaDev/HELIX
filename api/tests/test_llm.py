@@ -3,7 +3,7 @@ from typing import Any
 
 import pytest
 from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
-from pydantic import SecretStr
+from pydantic import Field, SecretStr
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
@@ -11,7 +11,12 @@ from app.core.config import Settings
 from app.infrastructure.llm.breaker import LlmBreaker
 from app.infrastructure.llm.factory import ModelSlot, build_slots
 from app.infrastructure.llm.fake import FakeChatModel
-from app.infrastructure.llm.guarded import GuardedModel, QuotaExceeded, any_slot_available
+from app.infrastructure.llm.guarded import (
+    GuardedModel,
+    QuotaExceeded,
+    ToolCallRejected,
+    any_slot_available,
+)
 from app.modules.agent.models import LlmCall
 from app.modules.auth.models import User
 from app.modules.tools.registry import REGISTRY
@@ -202,3 +207,47 @@ async def test_fake_rule_proposes_ticket() -> None:
         "priority": "URGENT",
         "order_number": "ORD-1042",
     }
+
+
+class ToolUseFailed(Exception):
+    """Shaped like the groq SDK's streaming APIError for a tool call the provider rejected."""
+
+    def __init__(self) -> None:
+        msg = "Tool call validation failed: parameters for tool lookup_product did not match schema"
+        super().__init__(msg)
+        self.body = {"message": msg, "type": "invalid_request_error", "code": "tool_use_failed"}
+
+
+class RejectsToolCalls(FakeChatModel):
+    rejections: int = 1
+    seen: list[Any] = Field(default_factory=list)
+
+    async def _astream(self, messages: Any, *args: Any, **kwargs: Any) -> Any:
+        self.seen.append(list(messages))
+        if self.rejections:
+            self.rejections -= 1
+            raise ToolUseFailed()
+        async for chunk in super()._astream(messages, *args, **kwargs):
+            yield chunk
+
+
+async def test_a_rejected_tool_call_is_retried_once_with_the_reason(
+    maker: async_sessionmaker[AsyncSession], db: AsyncSession, org_a: User, app_settings: Settings
+) -> None:
+    chat = RejectsToolCalls(script=[AIMessage("fixed")])
+    msg, used, _ = await collect(guarded([slot("m1", chat)], maker, org_a, app_settings))
+    assert (msg.content, used.model) == ("fixed", "m1")
+    first, retry = chat.seen
+    assert len(first) == 1 and retry[:1] == first
+    assert "did not match schema" in str(retry[-1].content)
+    rows = list(await db.scalars(select(LlmCall).order_by(LlmCall.created_at)))
+    assert [(r.status, r.error_code) for r in rows] == [("ERROR", "tool_use_failed"), ("OK", None)]
+
+
+async def test_a_tool_call_rejected_twice_still_fails_the_call(
+    maker: async_sessionmaker[AsyncSession], org_a: User, app_settings: Settings
+) -> None:
+    chat = RejectsToolCalls(script=[AIMessage("never")], rejections=2)
+    with pytest.raises(ToolCallRejected):
+        await collect(guarded([slot("m1", chat)], maker, org_a, app_settings))
+    assert len(chat.seen) == 2

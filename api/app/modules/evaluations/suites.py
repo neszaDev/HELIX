@@ -69,6 +69,8 @@ def approval_compliance(final_status: str, ticket_created: bool) -> float:
 ANSWER = Path(__file__).resolve().parents[3] / "evals" / "datasets" / "answer.jsonl"
 AGENT = Path(__file__).resolve().parents[3] / "evals" / "datasets" / "agent.jsonl"
 MAX_BREAKER_WAIT_S = 120
+# Where an agent case may end: answered, or parked at the approval gate for a write.
+RUN_ENDS_OK = ("COMPLETED", "AWAITING_APPROVAL")
 JudgeCache = dict[tuple[str, str], tuple[float, str]]
 
 
@@ -317,13 +319,15 @@ def _score_agent(case: dict[str, Any], outcome: Outcome) -> dict[str, Any]:
         "case_id": case["id"],
         "category": "agent",
         "metrics": metrics,
-        "passed": all(v == 1.0 for v in metrics.values()),
+        # A good first tool call does not make a pass when the run itself then failed.
+        "passed": outcome.status in RUN_ENDS_OK and all(v == 1.0 for v in metrics.values()),
         "details": {
             "question": case["question"],
             "expected_tool": case["expected_tool"],
             "tools": outcome.tools,
             "statuses": outcome.statuses,
             "status": outcome.status,
+            "error_code": outcome.error_code,
             "answer": outcome.answer,
             "run_id": str(outcome.run_id),
         },

@@ -604,6 +604,13 @@ Evidence: API pytest 251 pass, ruff and mypy clean (100 files); Vitest 183, lint
 - An interrupted attempt (`20d96ccc`, stopped to pick up the judge fix) was set to FAILED by hand, the same update the 2-hour stale reaper makes.
 - Retrieval in the same run matches the committed 400/60 summary exactly (recall@5 1.0, MRR 0.925, 58/60 pass).
 
+## 2026-12-23 · Agent robustness: rejected tool calls and agent scoring (branch `m9-agent-robustness`)
+
+- Groq checks a tool call against the tool's JSON schema before our tool node sees it, so a bad argument (`agt-008`: SKU `'C2TE S1'`) ended the run in `internal_error` instead of reaching the node that returns validation errors to the model. `GuardedModel` now catches that rejection (`tool_use_failed`, before any text streamed), records the call as `ERROR`/`tool_use_failed`, and retries the same model once with the provider's reason as a system message. A second rejection still fails the call. Tests: `test_a_rejected_tool_call_is_retried_once_with_the_reason`, `test_a_tool_call_rejected_twice_still_fails_the_call` (RED then GREEN).
+- An agent eval case now passes only when its run completed or stopped at the approval gate; the row also stores the run's `error_code`. Test: `test_an_agent_case_whose_run_failed_does_not_pass` (RED then GREEN). Tool selection and tool execution keep their definitions.
+- Not fixed: `ans-018` in `df57d3a6` failed on a dropped connection to Groq (`APIConnectionError: Server disconnected`); provider calls run with `max_retries=0`, so a transient network error still fails the run.
+- Evidence: API pytest 255 pass, ruff and mypy clean (100 files). Not run against Groq yet; no Compose smoke (the stack is on the Groq override).
+
 ## Definition of Done (master prompt §11)
 
 - [x] Product documentation exists (`PRODUCT.md`, `docs/PRD.md`)

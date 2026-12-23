@@ -81,12 +81,12 @@ At 0.60, 58 of the 60 cases pass.
   - Faithfulness 1.0 is over the 19 judged answerable cases. The 4 unanswerable cases are scored on citations only (none cited, so each scores 1).
   - The model slots: 20b was rate limited for most of the run, so the fallback `openai/gpt-oss-120b` made 60 of the 64 agent calls and 19 of the 20 judge calls. The results file's `llm` field lists the configured slots, not the model that answered.
   - Agent cases `agt-001`–`agt-008` (order lookups and product lookups) all chose the expected tool. None reached a write, so approval gate compliance was not measured.
-  - `agt-008` is scored as passed, but its run ended in `internal_error`: its first `lookup_product` call succeeded, then Groq rejected the model's next tool call because the SKU argument `'C2TE S1'` failed the tool's pattern. The agent metrics read the tool calls, not the run's final status, so this case overstates success.
+  - `agt-008` is scored as passed, but its run ended in `internal_error`: its first `lookup_product` call succeeded, then Groq rejected the model's next tool call because the SKU argument `'C2TE S1'` failed the tool's pattern. When this run was scored, a case passed on its tool calls alone, so this case overstated success. Since 2026-12-23 an agent case passes only if its run completed or stopped at the approval gate, and a tool call the provider rejects is sent back to the model once with the reason (see PROGRESS). The committed file keeps the scoring it was produced with.
 
 ## 5. Limits
 
 - **No complete real-model run yet.** The free quota has ended every full run. `df57d3a6` covered the whole answer suite but only 8 of 22 agent cases, and none of the approval-gate cases. Run `eval.yml` (or the CLI with `--pace-s 20`) with fresh quota to finish the agent suite.
-- **Agent metrics ignore the run's final status.** A run that fails after a good tool call still scores 1.0 (see `agt-008` above).
+- **Agent metrics describe tool calls, not whole runs.** Tool selection and tool execution can be 1.0 for a run that later failed; only the case's pass/fail reflects the run's end (since 2026-12-23).
 - **Small, easy corpus.** One chunk per page saturates recall@5 at 1.0, which is why 700/100 and 400/60 tie. Dataset v2 needs longer, harder documents before chunking can be compared meaningfully.
 - **Threshold tuned on its own test set.** 0.60 was chosen and reported on the same 60 cases, so expect it to do worse on new questions.
 - **Same-family judge.** The judge is the same model family as the agent, and may favour its own phrasing. No human agreement study has been done.

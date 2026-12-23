@@ -11,7 +11,13 @@ from datetime import timedelta
 from typing import Any
 
 from fastapi import HTTPException
-from langchain_core.messages import AIMessage, AIMessageChunk, BaseMessage, message_chunk_to_message
+from langchain_core.messages import (
+    AIMessage,
+    AIMessageChunk,
+    BaseMessage,
+    SystemMessage,
+    message_chunk_to_message,
+)
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core.config import Settings
@@ -27,6 +33,24 @@ OnToken = Callable[[str], Awaitable[None]]
 
 class QuotaExceeded(Exception):
     """Every configured free model is rate limited, or the global daily cap is spent."""
+
+
+class ToolCallRejected(Exception):
+    """The provider rejected the model's tool call against the tool's schema, before any text."""
+
+
+REJECTED = (
+    "The provider rejected your last tool call: {reason}. Call the tool again with arguments "
+    "that match its schema, or answer without it."
+)
+
+
+def _tool_use_failed(exc: BaseException) -> str | None:
+    """The provider's reason when it refused a tool call that broke the schema (Groq), else None."""
+    body = getattr(exc, "body", None)
+    if isinstance(body, dict) and body.get("code") == "tool_use_failed":
+        return str(body.get("message") or exc)
+    return None
 
 
 def _status_429(exc: BaseException) -> str | None:
@@ -97,6 +121,50 @@ class GuardedModel:
                     raise QuotaExceeded("global daily LLM call cap reached") from None
                 raise
 
+    async def _attempt(
+        self,
+        slot: ModelSlot,
+        messages: list[BaseMessage],
+        schemas: list[dict[str, Any]],
+        on_token: OnToken,
+    ) -> AIMessage | None:
+        """One streamed call on one slot; None when that slot is rate limited."""
+        await self._count_global()
+        started = time.perf_counter()
+        acc: AIMessageChunk | None = None
+        try:
+            model = slot.chat.bind_tools(schemas) if schemas else slot.chat
+            async for chunk in model.astream(messages):
+                assert isinstance(chunk, AIMessageChunk)
+                if isinstance(chunk.content, str) and chunk.content:
+                    await on_token(chunk.content)
+                acc = chunk if acc is None else acc + chunk
+        except Exception as exc:
+            retry_after = _status_429(exc)
+            if retry_after is None or acc is not None:
+                reason = _tool_use_failed(exc)
+                code = "tool_use_failed" if reason else type(exc).__name__[:50]
+                await self._record(slot, started, "ERROR", error_code=code)
+                if reason and acc is None:
+                    raise ToolCallRejected(reason) from exc
+                raise
+            async with self.maker() as db:
+                await trip(db, slot, open_until(retry_after), "rate_limited")
+            await self._record(slot, started, "QUOTA", error_code="rate_limited")
+            log.warning("llm rate limited provider=%s model=%s", slot.provider, slot.model)
+            return None
+        message = message_chunk_to_message(acc or AIMessageChunk(content=""))
+        assert isinstance(message, AIMessage)
+        usage = message.usage_metadata
+        await self._record(
+            slot,
+            started,
+            "OK",
+            input_tokens=usage["input_tokens"] if usage else 0,
+            output_tokens=usage["output_tokens"] if usage else 0,
+        )
+        return message
+
     async def call(
         self, messages: list[BaseMessage], tools: Sequence[Tool], on_token: OnToken
     ) -> tuple[AIMessage, ModelSlot]:
@@ -104,35 +172,13 @@ class GuardedModel:
             available = await closed_slots(db, self.slots)
         schemas = tool_schemas(tools)
         for slot in available:
-            await self._count_global()
-            started = time.perf_counter()
-            acc: AIMessageChunk | None = None
             try:
-                model = slot.chat.bind_tools(schemas) if schemas else slot.chat
-                async for chunk in model.astream(messages):
-                    assert isinstance(chunk, AIMessageChunk)
-                    if isinstance(chunk.content, str) and chunk.content:
-                        await on_token(chunk.content)
-                    acc = chunk if acc is None else acc + chunk
-            except Exception as exc:
-                retry_after = _status_429(exc)
-                if retry_after is None or acc is not None:
-                    await self._record(slot, started, "ERROR", error_code=type(exc).__name__[:50])
-                    raise
-                async with self.maker() as db:
-                    await trip(db, slot, open_until(retry_after), "rate_limited")
-                await self._record(slot, started, "QUOTA", error_code="rate_limited")
-                log.warning("llm rate limited provider=%s model=%s", slot.provider, slot.model)
-                continue
-            message = message_chunk_to_message(acc or AIMessageChunk(content=""))
-            assert isinstance(message, AIMessage)
-            usage = message.usage_metadata
-            await self._record(
-                slot,
-                started,
-                "OK",
-                input_tokens=usage["input_tokens"] if usage else 0,
-                output_tokens=usage["output_tokens"] if usage else 0,
-            )
-            return message, slot
+                message = await self._attempt(slot, messages, schemas, on_token)
+            except ToolCallRejected as exc:
+                # The provider checks arguments before our tool node can return the error to the
+                # model; tell the model why, once. A second rejection fails the call.
+                retry = [*messages, SystemMessage(REJECTED.format(reason=exc))]
+                message = await self._attempt(slot, retry, schemas, on_token)
+            if message is not None:
+                return message, slot
         raise QuotaExceeded("every configured model is rate limited")
