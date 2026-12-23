@@ -140,11 +140,15 @@ def cmd_loop(args: argparse.Namespace) -> int:
     cfg, store, ws = _setup(args)
     code = 0
     for runs in range(args.max_runs):
-        _refuse_live_run(store)  # a PAUSED or BLOCKED run is resumed by a human, never restarted
-        if not store.verify_audit_chain().ok:
-            raise Refused("audit integrity check failed; see `devagent status`")
-        if not ws.repo_clean():  # never stashed, reset or committed: a human decides
-            raise Refused("main checkout has uncommitted changes to tracked files")
+        try:
+            _refuse_live_run(store)  # a PAUSED or BLOCKED run is resumed by a human
+            if not store.verify_audit_chain().ok:
+                raise Refused("audit integrity check failed; see `devagent status`")
+            if not ws.repo_clean():  # never stashed, reset or committed: a human decides
+                raise Refused("main checkout has uncommitted changes to tracked files")
+        except Refused as e:  # every stop is audited (A3 L5)
+            _loop_stop(store, str(e), runs, 2)
+            raise
         if not args.no_discover:
             found, excluded = discover(ws, cfg.discovery_ref)
             enqueue(store, found, excluded)
@@ -174,17 +178,30 @@ def cmd_prune(args: argparse.Namespace) -> int:
     """Delete artifact files older than --before (dry run unless --apply). Never database
     rows, the audit log, worktrees or branches; never a live run's artifacts (R7, A3)."""
     cfg = _config(args)
+    if args.before > time.time():  # a future date would take today's live evidence (A3 M2)
+        raise Refused("--before must not be in the future")
     root = cfg.state_dir / "artifacts"
     if root.is_symlink():
         raise Refused(f"{root} is a symlink; refusing to prune")
-    live: set[str] = set()
-    if (cfg.state_dir / "state.db").exists():
-        store = Store.open(cfg.state_dir / "state.db")
-        live = {
-            r["id"]
-            for r in store.db.execute("select id, state from agent_runs")
-            if State(r["state"]) not in TERMINAL
-        }
+    if not (cfg.state_dir / "state.db").exists():  # nothing devagent made: create nothing (L7)
+        print("prune: no devagent state; nothing to prune")
+        return 0
+    lock = acquire_lock(cfg.state_dir / "run.lock")  # never while a run writes artifacts (M2)
+    try:
+        return _prune(args, cfg, root)
+    finally:
+        release(lock)
+
+
+def _prune(args: argparse.Namespace, cfg: Config, root: Path) -> int:
+    store = Store.open(cfg.state_dir / "state.db")
+    live = {
+        r["id"]
+        for r in store.db.execute("select id, state from agent_runs")
+        if State(r["state"]) not in TERMINAL
+    }
+    # plans, diffs and reports are the evidence commits link to: only logs and transcripts go (M3)
+    evidence = {str(Path(r[0])) for r in store.db.execute("select path from artifacts")}
     old: list[tuple[Path, int]] = []
     for top, dirs, files in os.walk(root):  # never follows directory symlinks
         if Path(top) == root:
@@ -192,7 +209,11 @@ def cmd_prune(args: argparse.Namespace) -> int:
         for name in files:
             p = Path(top) / name
             st = p.lstat()
-            if stat.S_ISREG(st.st_mode) and st.st_mtime < args.before:  # symlinks are skipped
+            if (
+                stat.S_ISREG(st.st_mode)  # symlinks are skipped
+                and st.st_mtime < args.before
+                and str(p) not in evidence
+            ):
                 old.append((p, st.st_size))
     size = sum(n for _, n in old)
     if args.apply:
@@ -201,13 +222,14 @@ def cmd_prune(args: argparse.Namespace) -> int:
         for top, _dirs, _files in os.walk(root, topdown=False):
             if Path(top) != root and not any(Path(top).iterdir()):
                 Path(top).rmdir()
-        Store.open(cfg.state_dir / "state.db").audit(
+        store.audit(
             "operator",
             "prune",
             {
                 "before": date.fromtimestamp(args.before).isoformat(),
                 "files": len(old),
                 "bytes": size,
+                "runs": sorted({p.relative_to(root).parts[0] for p, _ in old}),
             },
         )
     verb = "removed" if args.apply else "would be removed (dry run; pass --apply)"

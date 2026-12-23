@@ -52,7 +52,7 @@ class Halt(Exception):
         self.state, self.reason, self.resume_state = state, reason, resume_state
 
 
-DIFF_CHARS = 60_000  # shortcut: a larger diff is cut; the Reviewer sees the cut, raise if it bites
+DIFF_CHARS = 60_000  # a larger diff is never cut: the task blocks for a human review (A3 M1)
 
 
 def _tail(log_path: str | None, chars: int = 2048) -> str:
@@ -193,7 +193,8 @@ class Orchestrator:
         self, run: sqlite3.Row, attempt_id: str | None, kind: str, name: str, text: str
     ) -> Path:
         path = self._dir(run) / name
-        path.write_text(redact_json_text(text))
+        # JSON keeps its structure; text (a patch, a report) keeps every line as it is (A3 L6)
+        path.write_text(redact_json_text(text) if name.endswith(".json") else redact(text))
         self.store.add_artifact(run["id"], attempt_id, kind, path)
         return path
 
@@ -557,6 +558,14 @@ class Orchestrator:
         diff = self._write_artifact(
             run, aid, "diff", f"diff-{aid[:8]}.patch", self.workspaces.diff_text(ws)
         )
+        diff_text = diff.read_text(errors="replace")
+        if len(diff_text) > DIFF_CHARS:
+            self.store.end_attempt(aid, "BLOCKED")
+            raise Halt(
+                S.BLOCKED,
+                f"diff too large to review inline ({len(diff_text)} > {DIFF_CHARS} characters);"
+                " a human reviews it",
+            )
         work = [a for a in self._attempts(run) if a["phase"] in ("GREEN", "FIX")][-1]
         red = self._attempts(run, "RED")
         gates = [
@@ -587,7 +596,7 @@ class Orchestrator:
                 "task": {"title": task["title"], "body": task["body"]},
                 "diff_path": str(diff),
                 # inline: the Reviewer's file tools cannot leave the worktree (A2 T3)
-                "diff": diff.read_text(errors="replace")[:DIFF_CHARS],
+                "diff": diff_text,
                 "gates": gates,
                 "red": red_gates,
             },

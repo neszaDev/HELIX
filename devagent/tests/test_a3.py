@@ -115,9 +115,10 @@ def test_loop_discovers_work_and_still_stops_at_max_runs(
 ) -> None:
     seed(repo, env_file=False)
     c = cli(tasks_per_run=1)
-    out = c("loop", "--runtime", "mock", "--script", str(c.script), "--max-runs", "1")
-    assert out.returncode in (0, 3), out.stderr
-    assert c.q("select count(*) from agent_runs")[0][0] == 1
+    out = c("loop", "--runtime", "mock", "--script", str(c.script), "--max-runs", "2")
+    assert out.returncode == 0, out.stderr
+    assert _stops(c) == ["max runs reached (2)"]
+    assert [r[0] for r in c.q("select state from agent_runs")] == ["COMPLETED", "COMPLETED"]
     assert c.q("select count(*) from tasks where source is not null")[0][0] > 1
 
 
