@@ -52,6 +52,15 @@ class Halt(Exception):
         self.state, self.reason, self.resume_state = state, reason, resume_state
 
 
+DIFF_CHARS = 60_000  # shortcut: a larger diff is cut; the Reviewer sees the cut, raise if it bites
+
+
+def _tail(log_path: str | None, chars: int = 2048) -> str:
+    if not log_path or not Path(log_path).is_file():
+        return ""
+    return redact(Path(log_path).read_text(errors="replace")[-chars:])
+
+
 class Orchestrator:
     def __init__(
         self,
@@ -556,7 +565,12 @@ class Orchestrator:
         ]
         red_gates = (
             [
-                {"gate": g["gate"], "result": g["result"], "log": g["log_path"]}
+                {
+                    "gate": g["gate"],
+                    "result": g["result"],
+                    "log": g["log_path"],
+                    "log_tail": _tail(g["log_path"]),
+                }
                 for g in self.store.gates_for(red[-1]["id"])
             ]
             if red
@@ -572,6 +586,8 @@ class Orchestrator:
             {
                 "task": {"title": task["title"], "body": task["body"]},
                 "diff_path": str(diff),
+                # inline: the Reviewer's file tools cannot leave the worktree (A2 T3)
+                "diff": diff.read_text(errors="replace")[:DIFF_CHARS],
                 "gates": gates,
                 "red": red_gates,
             },

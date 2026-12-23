@@ -84,3 +84,15 @@ def test_at9_claude_runtime_drives_a_session_through_the_cli(
     [(status, ext)] = c.q("select status, external_session_id from agent_sessions")
     assert status == "OK" and ext == call["argv"][call["argv"].index("--session-id") + 1]
     assert json.loads(run["config_json"])["claude_bin"] == str(fake.bin)
+
+
+def test_reviewer_gets_the_diff_and_red_logs_inline(env_factory: Callable[..., Any]) -> None:
+    """A2 T3 finding: the Reviewer's file tools are confined to the worktree, so artifact
+    paths outside it were unreadable (the hook denied them in run 48440db5)."""
+    env = env_factory()
+    env.store.add_task("Task one", "do it")
+    env.orch.runtime = rec = Recording(env.runtime)
+    env.go()
+    [review] = [a for a in rec.seen if a.role == "reviewer"]
+    assert "diff --git" in review.inputs["diff"]
+    assert review.inputs["red"] and all("log_tail" in g for g in review.inputs["red"])
