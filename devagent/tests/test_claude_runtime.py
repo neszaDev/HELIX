@@ -257,15 +257,6 @@ def test_fix_resumes_the_developer_session(fake: Fake, tmp_path: Path) -> None:
     assert _arg(call["argv"], "--resume") == "dev-1" and "--session-id" not in call["argv"]
 
 
-def test_rejected_resume_starts_one_fresh_session(fake: Fake, tmp_path: Path) -> None:
-    out = {"phase": "FIX", "files_changed": [], "tests_touched": [], "notes": "n"}
-    fake.plan({"session": [{"no_result": True, "exit": 1}, {"output": out}]})
-    res = _rt(fake, tmp_path).run(_a(tmp_path, "developer", "FIX", resume_session_id="gone"))
-    first, second = fake.calls()
-    assert "--resume" in first["argv"] and "--session-id" in second["argv"]
-    assert res.status is SessionStatus.OK
-
-
 def _hook_command(tmp_path: Path, rt: ClaudeCodeRuntime, task_id: str) -> str:
     wt = tmp_path / "wt"
     wt.mkdir(exist_ok=True)

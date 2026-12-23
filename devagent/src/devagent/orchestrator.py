@@ -272,6 +272,8 @@ class Orchestrator:
                 and retries < lim.transient_retries
             ):
                 retries += 1
+                # a rejected resume looks like any ERROR: the retry starts a fresh session (M3)
+                inputs = {k: v for k, v in inputs.items() if k != "resume_session_id"}
                 continue
             if status is SessionStatus.USAGE_LIMIT:
                 raise Halt(S.PAUSED, "runtime reported a usage limit", State(run["state"]))

@@ -55,6 +55,8 @@ def decide(tool: str, inp: dict[str, Any], worktree: Path, approved: set[str]) -
         if not isinstance(cmd, str):
             return Decision(False, "Bash: missing command", Tier.NEVER)
         return check_command(cmd)
+    if tool == "StructuredOutput":  # the session's final answer; it touches nothing (M4)
+        return Decision(True, "structured output")
     return Decision(False, f"tool {tool!r} is not permitted", Tier.NEVER)
 
 

@@ -102,8 +102,15 @@ def main() -> int:
             events.append({"type": "rate_limit_event", "rate_limit_info": step["rate_limit"]})
         if not step.get("no_result"):
             events.append({**_result(step.get("output"), sid), **step.get("result", {})})
+    if step.get("orphan_pid_file"):  # a child the session leaves running after it exits
+        import subprocess
+
+        child = subprocess.Popen(["sleep", "60"])
+        Path(step["orphan_pid_file"]).write_text(str(child.pid))
     for e in events:
         print(json.dumps(e) if not isinstance(e, str) else e, flush=True)
+        if isinstance(e, dict) and e.get("type") == step.get("stall_after"):
+            time.sleep(60)  # only a caller that stops at this event finishes in time
     if step.get("sleep_s"):
         time.sleep(float(step["sleep_s"]))
     return int(step.get("exit", 0))

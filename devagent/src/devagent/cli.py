@@ -52,12 +52,16 @@ def _repo(args: argparse.Namespace) -> Path:
     return Path(out.stdout.strip())
 
 
-def _setup(args: argparse.Namespace) -> tuple[Config, Store, Workspaces]:
+def _config(args: argparse.Namespace) -> Config:
     repo = _repo(args)
-    cfg = load_config(
+    return load_config(
         Path(args.config) if args.config else repo / "devagent" / "config.toml", repo=repo
     )
-    return cfg, Store.open(cfg.state_dir / "state.db"), Workspaces(repo, cfg.worktree_root)
+
+
+def _setup(args: argparse.Namespace) -> tuple[Config, Store, Workspaces]:
+    cfg = _config(args)
+    return cfg, Store.open(cfg.state_dir / "state.db"), Workspaces(cfg.repo, cfg.worktree_root)
 
 
 def _runtime(kind: str, script: str | None, cfg: Config, claude_bin: str | None) -> Runtime:
@@ -89,8 +93,8 @@ def _pick_run(store: Store, run_id: str | None) -> Any:
 
 
 def cmd_start(args: argparse.Namespace) -> int:
+    runtime = _runtime(args.runtime, args.script, _config(args), args.claude_bin)  # before state
     cfg, store, ws = _setup(args)
-    runtime = _runtime(args.runtime, args.script, cfg, args.claude_bin)  # before any run
     lock = acquire_lock(cfg.state_dir / "run.lock")
     try:
         latest = store.latest_run()

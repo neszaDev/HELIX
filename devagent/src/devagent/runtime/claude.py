@@ -10,6 +10,7 @@ import signal
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import uuid
 from collections.abc import Callable, Mapping
@@ -35,6 +36,8 @@ BASH_ALLOWED = tuple(
 ENV_NAMES = frozenset({"PATH", "HOME", "USER", "LOGNAME", "SHELL", "LANG", "TERM", "TMPDIR"})
 EXPIRY_MARGIN_S = 24 * 3600  # stay clear of the CLI's expiry prompt, which offers Console billing
 AUTH_TIMEOUT_S = 30
+EXIT_GRACE_S = 10  # after its result event the CLI exits; then its group is killed
+HOOK_TIMEOUT_S = 60  # the hook takes well under a second; the CLI's timeout handling is unverified
 SRC = Path(__file__).resolve().parents[2]  # .../devagent/src, for the hook's PYTHONPATH
 
 
@@ -121,6 +124,62 @@ def _environment_problem(init: dict[str, Any] | None, role: str) -> str | None:
     return None
 
 
+def _limit_problem(info: Any) -> str | None:
+    info = info if isinstance(info, dict) else {}
+    if info.get("isUsingOverage"):
+        return "the session drew on overage (paid usage)"
+    if info.get("status") != "allowed":  # unknown values count as a limit, never as allowed
+        return (
+            f"usage limit {str(info.get('status'))[:40]!r}, "
+            f"{str(info.get('rateLimitType'))[:20]}, resets at {info.get('resetsAt')}"
+        )
+    return None
+
+
+def early_stop(line: str, role: str) -> tuple[SessionStatus, str] | None:
+    """A stream line that must stop the session at once (review M2): a wrong session
+    environment in the init event, or a usage limit or overage in a rate-limit event."""
+    try:
+        e = json.loads(line)
+    except json.JSONDecodeError:
+        return None
+    if not isinstance(e, dict):
+        return None
+    if e.get("type") == "system" and e.get("subtype") == "init":
+        problem = _environment_problem(e, role)
+        if problem:
+            return SessionStatus.AUTH_BLOCKED, f"session environment check failed: {problem}"
+    if e.get("type") == "rate_limit_event":
+        why = _limit_problem(e.get("rate_limit_info"))
+        if why:
+            return SessionStatus.USAGE_LIMIT, why
+    return None
+
+
+def _is_result(line: str) -> bool:
+    try:
+        e = json.loads(line)
+    except json.JSONDecodeError:
+        return False
+    return isinstance(e, dict) and e.get("type") == "result"
+
+
+def _kill_group(proc: subprocess.Popen[bytes]) -> None:
+    try:
+        os.killpg(proc.pid, signal.SIGKILL)  # the group: SIGTERM may be ignored
+    except (ProcessLookupError, PermissionError):
+        if proc.returncode is None:
+            proc.kill()
+
+
+def _feed(stream: Any, data: bytes) -> None:
+    try:
+        stream.write(data)
+        stream.close()
+    except OSError:
+        pass  # the session stopped reading: its exit status and stream tell the rest
+
+
 def classify(
     timed_out: bool,
     exit_code: int | None,
@@ -132,14 +191,9 @@ def classify(
     if timed_out:
         return SessionStatus.TIMEOUT, "session timed out; process group killed"
     for info in limits:
-        info = info if isinstance(info, dict) else {}
-        if info.get("isUsingOverage"):
-            return SessionStatus.USAGE_LIMIT, "the session drew on overage (paid usage)"
-        if info.get("status") != "allowed":  # unknown values count as a limit, never as allowed
-            return SessionStatus.USAGE_LIMIT, (
-                f"usage limit {str(info.get('status'))[:40]!r}, "
-                f"{str(info.get('rateLimitType'))[:20]}, resets at {info.get('resetsAt')}"
-            )
+        why = _limit_problem(info)
+        if why:
+            return SessionStatus.USAGE_LIMIT, why
     if result is None:
         return SessionStatus.ERROR, f"stream ended without a result (exit {exit_code})"
     if result.get("api_error_status") in (401, 403):
@@ -193,14 +247,23 @@ class ClaudeCodeRuntime:
     def settings(self, a: Assignment, cwd: Path) -> dict[str, Any]:
         hook = shlex.join(
             [
-                "env", f"PYTHONPATH={SRC}", sys.executable, "-m", "devagent", "hook", "pretooluse",
+                # -P: never import from the cwd, which is the worktree (review C1)
+                "env", f"PYTHONPATH={SRC}", sys.executable, "-P", "-m", "devagent",
+                "hook", "pretooluse",
                 "--worktree", str(cwd), "--db", str(self.db), "--task", a.task_id,
             ]
         )  # fmt: skip
         command = f"{hook} || exit 2"  # a hook that cannot run denies (exit 2), never allows
         return {
             "hooks": {
-                "PreToolUse": [{"matcher": "*", "hooks": [{"type": "command", "command": command}]}]
+                "PreToolUse": [
+                    {
+                        "matcher": "*",
+                        "hooks": [
+                            {"type": "command", "command": command, "timeout": HOOK_TIMEOUT_S}
+                        ],
+                    }
+                ]
             }
         }
 
@@ -226,9 +289,8 @@ class ClaudeCodeRuntime:
         if why:
             return SessionResult(SessionStatus.AUTH_BLOCKED, None, detail=why)
         resume = a.inputs.get("resume_session_id")
+        # A failed resume is an ERROR; the orchestrator's one retry starts fresh (review M3).
         res = self._once(a, resume if isinstance(resume, str) and resume else None)
-        if resume and res.status is SessionStatus.ERROR:  # the CLI may not know the session
-            res = self._once(a, None)
         after = self.auth_preflight(self.now())
         if after:
             return SessionResult(
@@ -246,35 +308,61 @@ class ClaudeCodeRuntime:
             d = Path(tmp)
             cwd = a.worktree.resolve() if a.worktree else (d / "empty")
             cwd.mkdir(exist_ok=True)
+            conf = self.settings(a, cwd)
             settings = d / "settings.json"
-            settings.write_text(json.dumps(self.settings(a, cwd)))
+            settings.write_text(json.dumps(conf))
             sid = str(uuid.uuid4())
-            stream, errors = d / "stream.jsonl", d / "stderr.txt"
-            timed_out, code = False, None
-            with stream.open("wb") as out, errors.open("wb") as err:
+            argv = self.build_argv(a, settings, sid, resume_id)
+            # L8: the exact launch and hook config stay with the transcript
+            head = json.dumps({"type": "devagent_settings", "argv": argv, "settings": conf})
+            lines: list[str] = []
+            stopped: tuple[SessionStatus, str] | None = None
+            timer_fired = threading.Event()
+            errors = d / "stderr.txt"
+            with errors.open("wb") as err:
                 proc = subprocess.Popen(
-                    self.build_argv(a, settings, sid, resume_id),
+                    argv,
                     cwd=cwd,
                     stdin=subprocess.PIPE,
-                    stdout=out,
+                    stdout=subprocess.PIPE,
                     stderr=err,
                     env=claude_env(),
                     start_new_session=True,
                 )
+
+                def on_timeout() -> None:
+                    timer_fired.set()
+                    _kill_group(proc)
+
+                timer = threading.Timer(a.timeout_s, on_timeout)
+                timer.start()
+                threading.Thread(target=_feed, args=(proc.stdin, _prompt(a).encode())).start()
                 try:
-                    proc.communicate(_prompt(a).encode(), timeout=a.timeout_s)
-                    code = proc.returncode
-                except subprocess.TimeoutExpired:
-                    timed_out = True
+                    assert proc.stdout is not None
+                    for raw in proc.stdout:
+                        line = raw.decode(errors="replace").rstrip("\n")
+                        lines.append(line)
+                        if stopped is None:
+                            stopped = early_stop(line, a.role)
+                            if stopped:
+                                _kill_group(proc)
+                        if _is_result(line):  # a child may hold stdout open: stop reading (L7)
+                            break
                     try:
-                        os.killpg(proc.pid, signal.SIGKILL)  # the group: SIGTERM may be ignored
-                    except (ProcessLookupError, PermissionError):
-                        proc.kill()
-                    proc.communicate()
-            text = stream.read_text(errors="replace")
+                        code: int | None = proc.wait(timeout=EXIT_GRACE_S)
+                    except subprocess.TimeoutExpired:
+                        code = None
+                finally:
+                    timer.cancel()
+                    _kill_group(proc)  # L7: whatever the session left running
+            timed_out = timer_fired.is_set()
+            text = "\n".join(lines) + "\n"
             stderr = errors.read_text(errors="replace").strip()
         init, result, limits = parse_stream(text)
-        status, detail = classify(timed_out, code, init, result, limits, a.role)
+        if stopped and not timed_out:
+            status, detail = stopped
+        else:
+            status, detail = classify(timed_out, code, init, result, limits, a.role)
         if status is SessionStatus.ERROR and stderr:
             detail = f"{detail}: {redact(stderr[-200:])}"
         result = result or {}
@@ -289,6 +377,6 @@ class ClaudeCodeRuntime:
             output,
             external if isinstance(external, str) else (resume_id or sid),
             usage,
-            text,
+            f"{head}\n{text}",
             detail,
         )

@@ -26,6 +26,13 @@ class Tier(StrEnum):
 
 _RANK = {Tier.DO_FREELY: 0, Tier.ASK_FIRST: 1, Tier.NEVER: 2}
 
+# Claude Code memory files, loaded by later sessions in the same worktree: a Developer that
+# edits one could instruct the Reviewer (A2 review M5, D17). Kept apart from the approved
+# PROTECTED list and checked everywhere it is. `*` also matches `/`.
+MEMORY_FILES = (
+    "CLAUDE.md", "*/CLAUDE.md", "CLAUDE.local.md", "*/CLAUDE.local.md",
+    "AGENTS.md", "*/AGENTS.md", "*/.claude/*",
+)  # fmt: skip
 # Approved by the author 2026-12-23 (Q4): changes here need an approval naming the path.
 PROTECTED: tuple[str, ...] = (".claude/**", ".devagent/**", "devagent/**")
 SECURITY_BOUNDARY = ("api/app/core/security.py", "api/app/modules/auth/**", "src/proxy.ts")
@@ -133,7 +140,8 @@ def check_path(
     if _is_git_meta(rel):
         return Decision(False, "git metadata is managed by the orchestrator", Tier.NEVER)
     if rel not in approved and match_any(
-        rel, (*PROTECTED, *SECURITY_BOUNDARY, *DEPENDENCY_MANIFESTS, *ALWAYS_ASK_INFRA)
+        rel,
+        (*PROTECTED, *MEMORY_FILES, *SECURITY_BOUNDARY, *DEPENDENCY_MANIFESTS, *ALWAYS_ASK_INFRA),
     ):
         return Decision(False, f"{rel} needs an approval that names this path", Tier.ASK_FIRST)
     return Decision(True, f"{op} inside worktree")
@@ -220,7 +228,7 @@ def classify(plan: Mapping[str, Any]) -> tuple[Tier, list[str]]:
         if is_env_file(f):
             tier = _max(tier, Tier.NEVER)
             reasons.append(f"env file: {f}")
-        elif match_any(f, PROTECTED):
+        elif match_any(f, (*PROTECTED, *MEMORY_FILES)):
             tier = _max(tier, Tier.ASK_FIRST)
             reasons.append(f"protected path: {f}")
         elif match_any(f, (*SECURITY_BOUNDARY, *DEPENDENCY_MANIFESTS, *ALWAYS_ASK_INFRA)):
@@ -247,7 +255,7 @@ def diff_gate(
             continue
         if p in approved:
             continue
-        if match_any(p, PROTECTED):
+        if match_any(p, (*PROTECTED, *MEMORY_FILES)):
             out.append(Violation(p, Tier.ASK_FIRST, "protected path"))
         elif match_any(p, (*SECURITY_BOUNDARY, *DEPENDENCY_MANIFESTS, *ALWAYS_ASK_INFRA)):
             out.append(Violation(p, Tier.ASK_FIRST, "security, dependency or deployment path"))

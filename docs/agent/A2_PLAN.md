@@ -70,3 +70,30 @@ Status: written 2026-12-23 under the author's continuous-execution authorization
 - **Usage limits (T1):** taken from a real stream-json sample captured on 2026-12-24, one trivial restricted session with no tools. Every session emits `rate_limit_event.rate_limit_info`: `status`, `rateLimitType`, `resetsAt`, `isUsingOverage`, and overage fields. Only `status == "allowed"` without overage counts as allowed. Every other value is USAGE_LIMIT. A sample of a real rejection has not been captured.
 - **Expiry margin (T1):** a session needs the login to stay valid for 24 hours past its deadline. This keeps sessions clear of the CLI's expiry prompt, which offers a Console sign-in. With the current login (expires 2027-01-01T12:08Z), sessions stop from 2026-12-31T12:08Z, and the author must `/login` before then.
 - **AT-9 (T2):** the A0 test "claude runtime refused" now checks that the runtime is refused when its login preflight fails. The plan asked for this change.
+- **D17 (review M5):** Claude Code memory files (`CLAUDE.md`, `CLAUDE.local.md`, `AGENTS.md` at any depth, and nested `.claude/`) need an approval that names the path. This applies to writes, plans and the commit-time diff gate. The rule is a separate `MEMORY_FILES` list. The author-approved `PROTECTED` list (Q4) is unchanged.
+
+## Independent review of the Claude runtime (2026-12-24, fresh reviewer, diff `3732746..b8bb73b`)
+
+Verdict FAIL. All findings were fixed with a regression test seen failing first (`devagent/tests/test_review_a2.py`), and each key fix was mutation-checked.
+
+| # | Severity | Finding | Status |
+|---|---|---|---|
+| C1 | CRITICAL | The hook ran `python -m devagent` with the worktree as its cwd. `-m` puts the cwd first on `sys.path`, so a `json.py` written by the Developer ran as host code and the hook allowed everything. Reproduced by the reviewer. | **Fixed:** `python -P`. A test plants `json.py`, `argparse.py` and `sqlite3/` in the cwd. |
+| M2 | MEDIUM | The init check and the overage check ran only after the session had ended. | **Fixed:** the stream is read live, and the process group is killed at the first bad init or rate-limit event. |
+| M3 | MEDIUM | The runtime's own resume fallback ran on any ERROR. It was not counted against `sessions_per_run`, and it dropped the first transcript. | **Fixed:** the runtime starts one session per call. The orchestrator's single retry drops `resume_session_id`, so every CLI session is a counted row. |
+| M4 | MEDIUM | The hook denied `StructuredOutput`, which would break every session if the CLI hooks that tool. | **Fixed:** allowed. Whether the CLI hooks it is checked in T3. |
+| M5 | MEDIUM | `CLAUDE.md` and `AGENTS.md` were writable by the Developer and loaded by the Reviewer. | **Fixed** (D17). |
+| M6 | MEDIUM | The hook had no timeout. | **Partly fixed:** an explicit 60 s timeout. How the CLI treats a hook timeout is **unverified**. If it fails open, the permission layer (`dontAsk` with the role allowlist) and the commit-time diff gate still apply. |
+| L7 | LOW | Children left after a normal exit survived. | **Fixed:** reading stops at the result event, then the group is killed after a 10 s grace. |
+| L8 | LOW | The hook config was not kept as evidence. | **Fixed:** the transcript's first line holds the argv and the settings. |
+| L9 | LOW | A refused claude start created `state.db`. | **Fixed:** the runtime is checked before any state is opened. |
+
+The reviewer confirmed these hold:
+- hook quoting;
+- fail-closed exits for a missing DB, garbage input and a missing interpreter;
+- the environment allowlist;
+- the auth check, with no email in its messages;
+- the stream cannot be spoofed by model text;
+- FIX resume is scoped to the current iteration.
+
+The real stream sample contains no account email.
