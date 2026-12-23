@@ -608,9 +608,16 @@ Evidence: API pytest 251 pass, ruff and mypy clean (100 files); Vitest 183, lint
 
 - Groq checks a tool call against the tool's JSON schema before our tool node sees it, so a bad argument (`agt-008`: SKU `'C2TE S1'`) ended the run in `internal_error` instead of reaching the node that returns validation errors to the model. `GuardedModel` now catches that rejection (`tool_use_failed`, before any text streamed), records the call as `ERROR`/`tool_use_failed`, and retries the same model once with the provider's reason as a system message. A second rejection still fails the call. Tests: `test_a_rejected_tool_call_is_retried_once_with_the_reason`, `test_a_tool_call_rejected_twice_still_fails_the_call` (RED then GREEN).
 - An agent eval case now passes only when its run completed or stopped at the approval gate; the row also stores the run's `error_code`. Test: `test_an_agent_case_whose_run_failed_does_not_pass` (RED then GREEN). Tool selection and tool execution keep their definitions.
-- Not fixed: `ans-018` in `df57d3a6` failed on a dropped connection to Groq (`APIConnectionError: Server disconnected`); provider calls run with `max_retries=0`, so a transient network error still fails the run.
+- `ans-018` in `df57d3a6` failed on a dropped connection to Groq (`APIConnectionError: Server disconnected`); fixed in the resilience entry below.
 - Evidence: API pytest 255 pass, ruff and mypy clean (100 files). Not run against Groq yet; no Compose smoke (the stack is on the Groq override).
 - Agent-only suite: `run_eval --suite agent` (and the `agent` choice in `eval.yml`) runs just the 22 agent cases as `helix-agent`: no retrieval and no judge, so it fits one day's free quota. It shares the full suite's 2-hour stale window. Test: `test_an_agent_only_run_scores_just_the_agent_cases` (RED then GREEN). API pytest 256 pass, ruff and mypy clean, actionlint 0. The evaluations list shows "—" as the key metric for such a run (it looks for faithfulness, then recall@k).
+
+## 2026-12-23 · Resilience: dropped connections, agent-only key metric (branch `m9-resilience`)
+
+- Before changes, on `b5ea6e0` (the agent-robustness merge) with the fake model: Compose SMOKE PASSED, Playwright 33/33.
+- A dropped or refused provider connection (`APIConnectionError`, httpx `ConnectError`/`RemoteProtocolError`, matched by exact name) before any text reached the user now retries the same model once; the failed call is recorded as `ERROR`/`APIConnectionError`. A second drop, a timeout (`APITimeoutError`), or a drop after text streamed still fails the call. This was `ans-018` in `df57d3a6`. Tests: `test_a_dropped_connection_is_retried_once`, `test_a_second_drop_or_a_timeout_still_fails_the_call` (RED then GREEN).
+- The evaluations list's key metric falls back to tool selection, so an agent-only run no longer shows "—". `keyMetric` moved to `EvalScoreboard.tsx` (Vitest, RED then GREEN).
+- Evidence after: API pytest 258 pass, ruff and mypy clean; Vitest 185, lint, typecheck, build, bundle scan clean; containers rebuilt, SMOKE PASSED, Playwright 33/33; detector `[]`. Not exercised against Groq.
 
 ## Definition of Done (master prompt §11)
 

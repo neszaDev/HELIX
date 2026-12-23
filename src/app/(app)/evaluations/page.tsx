@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 
 import { RunSign } from "@/components/agent/RunSign";
-import { METRICS } from "@/components/eval/EvalScoreboard";
+import { keyMetric } from "@/components/eval/EvalScoreboard";
 import { RunEvalButton } from "@/components/eval/RunEvalButton";
 import { Forbidden, unlessForbidden } from "@/components/Forbidden";
 import { serverApi } from "@/lib/api/server";
@@ -21,13 +21,6 @@ export type EvalRun = {
   started_at: string;
   completed_at: string | null;
 };
-
-function keyMetric(summary: Record<string, unknown>): string {
-  const hit = ["faithfulness", "recall_at_k"].find((k) => typeof summary[k] === "number");
-  if (!hit) return "—";
-  const label = METRICS.find(([k]) => k === hit)?.[1];
-  return `${label} ${(summary[hit] as number).toFixed(2)}`;
-}
 
 const STARTED = new Intl.DateTimeFormat("en-GB", {
   day: "numeric",

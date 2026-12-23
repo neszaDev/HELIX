@@ -53,6 +53,11 @@ def _tool_use_failed(exc: BaseException) -> str | None:
     return None
 
 
+# A connection that dropped or was refused (groq/openai SDKs, httpx). Matched by exact name, so
+# the SDKs' timeout subclass is not retried: a timeout already spent the whole request budget.
+DROPPED = frozenset({"APIConnectionError", "ConnectError", "RemoteProtocolError"})
+
+
 def _status_429(exc: BaseException) -> str | None:
     """Retry-After ('' when absent) for a rate-limit error, else None."""
     if getattr(exc, "status_code", None) != 429:
@@ -171,14 +176,29 @@ class GuardedModel:
         async with self.maker() as db:
             available = await closed_slots(db, self.slots)
         schemas = tool_schemas(tools)
+        streamed = False
+
+        async def tap(token: str) -> None:
+            nonlocal streamed
+            streamed = True
+            await on_token(token)
+
         for slot in available:
             try:
-                message = await self._attempt(slot, messages, schemas, on_token)
+                message = await self._attempt(slot, messages, schemas, tap)
             except ToolCallRejected as exc:
                 # The provider checks arguments before our tool node can return the error to the
                 # model; tell the model why, once. A second rejection fails the call.
                 retry = [*messages, SystemMessage(REJECTED.format(reason=exc))]
-                message = await self._attempt(slot, retry, schemas, on_token)
+                message = await self._attempt(slot, retry, schemas, tap)
+            except Exception as exc:
+                # A dropped connection before any text reached the user: try the same model once.
+                if streamed or type(exc).__name__ not in DROPPED:
+                    raise
+                log.warning(
+                    "llm connection dropped provider=%s model=%s", slot.provider, slot.model
+                )
+                message = await self._attempt(slot, messages, schemas, tap)
             if message is not None:
                 return message, slot
         raise QuotaExceeded("every configured model is rate limited")

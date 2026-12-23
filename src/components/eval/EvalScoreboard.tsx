@@ -19,6 +19,14 @@ export type Scores = Record<string, unknown>;
 const num = (v: unknown): v is number => typeof v === "number";
 export const present = (summary: Scores) => METRICS.filter(([k]) => num(summary[k]));
 
+/** The one figure a run list shows: answer quality, else retrieval, else agent (agent-only runs). */
+export function keyMetric(summary: Scores): string {
+  const hit = ["faithfulness", "recall_at_k", "tool_selection_accuracy"].find((k) => num(summary[k]));
+  if (!hit) return "—";
+  const label = METRICS.find(([k]) => k === hit)?.[1];
+  return `${label} ${(summary[hit] as number).toFixed(2)}`;
+}
+
 export function signed(d: number): string {
   if (Math.abs(d) < 0.005) return "0.00";
   return `${d > 0 ? "+" : "−"}${Math.abs(d).toFixed(2)}`;

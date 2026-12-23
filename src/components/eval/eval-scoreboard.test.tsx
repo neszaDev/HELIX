@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 
 import { Forbidden } from "@/components/Forbidden";
 
-import { EvalScoreboard } from "./EvalScoreboard";
+import { EvalScoreboard, keyMetric } from "./EvalScoreboard";
 
 const summary = {
   faithfulness: 0.9,
@@ -51,5 +51,14 @@ describe("Forbidden", () => {
     render(<Forbidden />);
     expect(screen.getByText("Admins only.")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Back to Chat" })).toHaveAttribute("href", "/chat");
+  });
+});
+
+describe("keyMetric", () => {
+  it("picks faithfulness, then recall, then tool selection, else a dash", () => {
+    expect(keyMetric({ faithfulness: 1, recall_at_k: 0.9 })).toBe("Faithfulness 1.00");
+    expect(keyMetric({ recall_at_k: 0.9 })).toBe("Recall@k 0.90");
+    expect(keyMetric({ tool_selection_accuracy: 1, agent_cases: 5 })).toBe("Tool selection 1.00");
+    expect(keyMetric({ stopped: "quota_exceeded" })).toBe("—");
   });
 });

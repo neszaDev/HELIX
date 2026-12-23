@@ -251,3 +251,51 @@ async def test_a_tool_call_rejected_twice_still_fails_the_call(
     with pytest.raises(ToolCallRejected):
         await collect(guarded([slot("m1", chat)], maker, org_a, app_settings))
     assert len(chat.seen) == 2
+
+
+class APIConnectionError(Exception):
+    """Named like the groq and openai SDKs' error for a dropped or refused connection."""
+
+
+class APITimeoutError(APIConnectionError):
+    """The SDKs' timeout subclasses the connection error; a timeout is not retried."""
+
+
+class DropsConnection(FakeChatModel):
+    drops: int = 1
+    error: type[Exception] = APIConnectionError
+    calls: int = 0
+
+    async def _astream(self, messages: Any, *args: Any, **kwargs: Any) -> Any:
+        self.calls += 1
+        if self.drops:
+            self.drops -= 1
+            raise self.error("Connection error.")
+        async for chunk in super()._astream(messages, *args, **kwargs):
+            yield chunk
+
+
+async def test_a_dropped_connection_is_retried_once(
+    maker: async_sessionmaker[AsyncSession], db: AsyncSession, org_a: User, app_settings: Settings
+) -> None:
+    chat = DropsConnection(script=[AIMessage("back")])
+    msg, used, _ = await collect(guarded([slot("m1", chat)], maker, org_a, app_settings))
+    assert (msg.content, used.model, chat.calls) == ("back", "m1", 2)
+    rows = list(await db.scalars(select(LlmCall).order_by(LlmCall.created_at)))
+    assert [(r.status, r.error_code) for r in rows] == [
+        ("ERROR", "APIConnectionError"),
+        ("OK", None),
+    ]
+
+
+async def test_a_second_drop_or_a_timeout_still_fails_the_call(
+    maker: async_sessionmaker[AsyncSession], org_a: User, app_settings: Settings
+) -> None:
+    twice = DropsConnection(script=[AIMessage("never")], drops=2)
+    with pytest.raises(APIConnectionError):
+        await collect(guarded([slot("m1", twice)], maker, org_a, app_settings))
+    assert twice.calls == 2
+    slow = DropsConnection(script=[AIMessage("never")], error=APITimeoutError)
+    with pytest.raises(APITimeoutError):
+        await collect(guarded([slot("m1", slow)], maker, org_a, app_settings))
+    assert slow.calls == 1
