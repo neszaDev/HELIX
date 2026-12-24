@@ -46,9 +46,16 @@ CLI (the package is not installed, so set `PYTHONPATH=src`): `PYTHONPATH=src uv 
 - Tests need `tests/__init__.py` and `pythonpath = ["src", "."]` so `tests.harness` imports.
 - A0's independent review found real holes the 267 tests missed (`docs/agent/ARCHITECTURE.md` §14): a Developer edit to the worktree's `.git` gitfile redirected commits to the main checkout, and shell expansion (`~`, `$HOME`, globs, `--no-index`) let allowlisted commands read outside the worktree. Probe the permission layer with hostile inputs; happy-path tests do not find these.
 - Allowlisted test commands ran code the Developer wrote with the author's privileges. Since C3, gates run only in the container sandbox (ARCHITECTURE §15), and the Developer's allowlist has no test runner (D15).
-- Discovery reads `discovery_ref` (`HEAD` in the repo config), because the brief is on the devagent branch, not the base. Brief §9 items are split on `;` outside parentheses.
+- Discovery reads `discovery_ref` (`HEAD` in the repo config), so it follows the checkout; the brief has also been on the base branch since merge `e288098`. Brief §9 items are split on `;` outside parentheses.
 - A crash between two transactions (selection committed, transition not) is the window recovery misses. `DEVAGENT_FAULT=mid_tx:<STATE>` kills inside the transition write to test it.
 
+
+## Lessons from the discovery audit (2026-12-24)
+
+- A required gate reported SKIPPED (unsupported) used to count as met, so a task could reach COMPLETED with its web build never run (finding N1, 20 SKIPPED web RED gates in `state.db`). `verify.met` now returns UNVERIFIED for any required gate not run; a gate outside the change class has `required=False`.
+- The Planner chose the change class, and the class picked the gates: a plan that said "api" while editing `src/` skipped every web gate. VERIFY now takes the class from the diff paths (`policy.diff_class`); unknown paths make it `mixed`, which needs every gate (`tests/test_n1_gates.py`).
+- The `stack-up` gate named `-p helix`, the author's own stack (N2). `load_config` now refuses any compose gate without `-p helix-e2e`; `stack-up` and `smoke` apply only to `mixed` diffs (commit `1fa9bf3`).
+- API tests defaulted to `localhost:5432` and drop databases there (N4). See [[dev-loop]] for the `TEST_PG` guard.
 
 ## Lessons from the sandbox (A2, 2026-12-24)
 
@@ -63,7 +70,7 @@ CLI (the package is not installed, so set `PYTHONPATH=src`): `PYTHONPATH=src uv 
 - Each boundary test was checked by removing its docker flag. One probe (`touch /etc/x` as a non-root user) passed with `--read-only` removed; it now checks the root mount's `ro` flag.
 - Image `VOLUME` declarations win over a tmpfs on a parent path. The pgvector data dir needs its tmpfs on exactly `/var/lib/postgresql/data`, or each run leaves an on-disk volume (S2).
 - pnpm 11 reinstalls before `pnpm run` unless `pnpm_config_verify_deps_before_run=false`. The `npm_config_` spelling is ignored (commit `48b1d84`).
-- `next/font/google` fetches fonts during `next build`, so `web-build` and `bundle-secrets` cannot run offline. They are SKIPPED with that reason, not given network.
+- `next/font/google` fetches fonts during `next build`, so `web-build` and `bundle-secrets` cannot run offline. They are SKIPPED with that reason, not given network. Since N1 (commit `3ef6058`) a SKIPPED gate the change class requires makes the task UNVERIFIED (BLOCKED), so web tasks block until the build runs offline.
 - Docker Desktop caches bind paths. A directory deleted and recreated at the same path can fail to mount ("bind source path does not exist"), so use a new path.
 
 ## Lessons from the Claude runtime (A2, 2026-12-24)

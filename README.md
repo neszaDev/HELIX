@@ -80,7 +80,7 @@ Sign in with **Demo employee** or **Demo admin**, or register your own workspace
 
 | Layer | Command | Count (2026-12-22) |
 |---|---|---|
-| API unit and integration (Postgres) | `cd api && uv run pytest` | 249 |
+| API unit and integration (Postgres) | `cd api && TEST_PG=postgresql+psycopg://helix:helix@localhost:15432 uv run pytest` (an isolated Postgres; the suite refuses the default :5432) | 268 |
 | Web unit (Vitest + Testing Library) | `pnpm test` | 180 |
 | End to end (Playwright, against Compose): journey, auth, knowledge, runs, evaluations, SSE reconnect, axe on every route | `pnpm e2e` | 30 |
 | Compose smoke | `scripts/smoke_compose.sh` | 16 checks |

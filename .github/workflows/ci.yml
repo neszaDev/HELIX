@@ -32,6 +32,7 @@ jobs:
         working-directory: api
     env:
       DATABASE_URL: postgresql+psycopg://helix:helix@localhost:5432/helix
+      TEST_PG: postgresql+psycopg://helix:helix@localhost:5432  # the job's own service; CI=true allows :5432
     steps:
       - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v10

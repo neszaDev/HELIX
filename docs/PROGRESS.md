@@ -769,6 +769,34 @@ Evidence: API pytest 251 pass, ruff and mypy clean (100 files); Vitest 183, lint
   - `/login` is not needed yet. devagent refuses sessions whose deadline falls within a day of expiry: from 2026-12-31T11:38Z for a 30-minute session.
   - A3 loop recovery after a kill -9 is now tested (`docs/agent/A3_PLAN.md`). devagent: 520 passed.
 
+## 2026-12-24 · devagent gate hardening and an isolated API test target (branch `m9-e2e-isolation`)
+
+Findings from the read-only discovery report of 2026-12-24 (N1–N6), fixed test-first. No product behaviour changed.
+- N1, commit `3ef6058`. Before: a required gate reported SKIPPED (unsupported) counted as met, and the Planner's claimed change class chose the gates. `state.db` shows the web RED gate SKIPPED 20 times and `web-build`, `bundle-secrets`, `stack-up`, `smoke` and `e2e` SKIPPED 10 times each, with every task still DONE (none of those was a web task). Now:
+  - a required gate that did not run makes the task UNVERIFIED, which blocks it;
+  - VERIFY takes the class from the diff's paths (`policy.diff_class`), and an unknown path makes it `mixed`, which needs every gate;
+  - the task report gives the reason for each non-PASS gate.
+  - Tests: `devagent/tests/test_n1_gates.py`, 16 tests, seen RED first.
+- N2, commit `1fa9bf3`. The `stack-up` gate named `-p helix`, the author's own stack. `load_config` now refuses any compose gate without `-p helix-e2e`. `stack-up` and `smoke` apply only to `mixed` diffs and stay unsupported, because the sandbox has no Docker socket. 4 new config tests.
+- Ruling (N2): the in-sandbox e2e gate (N8a, not built yet) is the functional check for API and web changes, and `e2e` stays required for both. Consequence: API and web tasks are BLOCKED until N8a works, and cannot complete today.
+- N4. API tests defaulted to `localhost:5432`, the developer's database, where they drop and recreate `helix_test` and `helix_migrate_test`. Now:
+  - `pg_target` in `api/tests/conftest.py` refuses a missing `TEST_PG`;
+  - it refuses loopback or `host.docker.internal` on `:5432`, unless `CI=true`;
+  - `recreate_database` refuses any name that does not end in `_test`;
+  - CI's API job sets `TEST_PG` for its own service.
+  - Tests: `api/tests/test_pg_target.py`, 10 tests, seen RED first.
+- N5 and N6. The brief's §6 commands (DB query, stack, rebuild, Postgres for tests) now target `helix-e2e`. Fixed the stale Vitest count in brief §1 (185 → 194), the `discovery_ref` comments, the README API row and wiki `dev-loop.md` / `devagent.md`.
+- Gates:
+  - devagent: 541 passed; ruff, format and mypy clean.
+  - API pytest: 268 passed against `helix-e2e-db-1` on `:15432`; ruff, format and mypy clean.
+  - Refusals checked by hand: with no `TEST_PG`, and with `TEST_PG` on `localhost:5432`, the suite stops at collection with the guard message.
+  - actionlint: clean. gitleaks: no leaks in the staged changes.
+  - The developer's `helix-*` containers were not touched.
+- Limits:
+  - The `.claude/CLAUDE.md` API command has no `TEST_PG`. It is protected, so the author must update it; until then the command fails closed.
+  - The CI change is checked by actionlint only, because nothing is pushed.
+  - None of this is on `m9-deploy-readiness`, the base the agent's worktrees are cut from (N3). That merge needs the author's approval.
+
 ## Definition of Done (master prompt §11)
 
 - [x] Product documentation exists (`PRODUCT.md`, `docs/PRD.md`)

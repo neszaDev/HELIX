@@ -29,3 +29,6 @@ Updated `dev-loop.md` (E2E row, the trap that sent e2e SQL to the default stack)
 
 ## [2026-12-24] ingest | merge e288098 and task-branch archive
 No page change needed beyond `dev-loop.md`; the merge and archive are recorded in the 2026-12-24 PROGRESS entry (merge `e288098`, archive in `.devagent/archive/` and `../Customer_support.archive/`).
+
+## [2026-12-24] ingest | gate hardening N1, N2, N4
+Updated `devagent.md` (new section on the discovery audit; SKIPPED gates; discovery_ref) from commits `3ef6058` and `1fa9bf3`, and `dev-loop.md` (API and Stack rows, `TEST_PG` guard) from `api/tests/conftest.py` and the 2026-12-24 PROGRESS entry.

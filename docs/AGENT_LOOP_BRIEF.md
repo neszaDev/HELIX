@@ -33,7 +33,7 @@ Extracted 2026-12-23 from the repository at commit `8646956` (branch `m9-deploy-
 
 - Milestones M0–M9 (bootstrap, DB/auth, ingestion, RAG, agent core, approval, frontend, chat UI, evaluation/dashboard, QA/deploy prep) are all accepted by the author on local evidence. Post-M9 fix rounds are merged.
 - 112 commits. No git remote. Not deployed.
-- Latest measured gates (2026-12-23): API pytest 258 pass; Vitest 185 pass; Playwright 33/33; Compose smoke passed; ruff, mypy, lint, typecheck, build, bundle secret scan, gitleaks, actionlint and the design detector all clean.
+- Latest measured gates (2026-12-23): API pytest 258 pass; Vitest 194 pass; Playwright 33/33; Compose smoke passed; ruff, mypy, lint, typecheck, build, bundle secret scan, gitleaks, actionlint and the design detector all clean.
 - The one unchecked Definition of Done item: "Evaluation dataset runs successfully". No real-model run has completed every suite; the free Groq quota stops them (details in §8).
 
 ---
@@ -121,23 +121,23 @@ Milestone-scale work additionally used: a written plan in `docs/superpowers/plan
 
 ## 6. Commands and gates (exact)
 
-Run from the repo root unless the command `cd`s.
+Run from the repo root unless the command `cd`s. Every `docker compose` command below runs on the isolated `helix-e2e` project: export `COMPOSE_PROJECT_NAME=helix-e2e COMPOSE_FILE=docker-compose.yml:docker/compose.e2e.yml` first (full list in the header of `docker/compose.e2e.yml`). Never run Compose on the default `helix` project: it is the author's own stack, and `docker compose config` there reads `env/.env`.
 
 | Gate | Command | Notes |
 |---|---|---|
-| Postgres for API tests | `docker compose up -d db` | Tests create their own `helix_test` DB, so they can run during e2e |
-| API | `cd api && uv run pytest -q && uv run ruff check . && uv run ruff format --check . && uv run mypy app` | Autofix first: `uv run ruff check --fix -q . ; uv run ruff format -q .` |
+| Postgres for API tests | `docker compose up -d --wait db` (helix-e2e: port 15432) | Tests drop and recreate `helix_test` and `helix_migrate_test`, so they can run during e2e |
+| API | `cd api && TEST_PG=postgresql+psycopg://helix:helix@localhost:15432 uv run pytest -q && uv run ruff check . && uv run ruff format --check . && uv run mypy app` | `TEST_PG` is required; the suite refuses a missing value and the developer's `:5432` (only CI may use it). Autofix first: `uv run ruff check --fix -q . ; uv run ruff format -q .` |
 | Web | `pnpm test && pnpm lint && pnpm typecheck && API_ORIGIN=http://localhost:8000 pnpm build` | |
 | Bundle secrets | `scripts/check_bundle_secrets.sh` | After a build |
-| Stack | `docker compose up -d --build --wait` then `scripts/smoke_compose.sh` | Default model is `fake` |
+| Stack | `docker compose up -d --build --wait` then `SMOKE_WEB_URL=http://localhost:13000 SMOKE_API_URL=http://localhost:18000 scripts/smoke_compose.sh` | helix-e2e; the override forces the `fake` model. End with `docker compose down -v` |
 | E2E | `pnpm e2e` | Needs the isolated `helix-e2e` stack (`docker/compose.e2e.yml`, variables in its header) and a prior smoke run against it (it records the replay showcase). The suite refuses any other target. About 1 minute for 33 tests |
-| Rebuild one service | `docker compose up -d --build --wait web` (or `api`) | Containers run built images; forgetting this tests old code |
+| Rebuild one service | `docker compose up -d --build --wait web` (or `api`), helix-e2e | Containers run built images; forgetting this tests old code |
 | Workflows | `docker run --rm -v "$PWD:/repo" -w /repo rhysd/actionlint:latest -color` | Needs a git repo |
 | Secrets in history | `docker run --rm -v "$PWD:/repo" zricethezav/gitleaks:latest git /repo --redact --exit-code 1` | |
 | Design detector | impeccable plugin: `scripts/impeccable detect --json src/app src/components` | Expect `[]` |
 | Screenshots | `node scripts/capture_screens.mjs` | Writes to git-ignored `.impeccable/review/` |
 | API types | `scripts/gen_api_types.sh` | Regenerates `src/lib/api/schema.d.ts`; never hand-edit it |
-| DB query | `docker compose exec -T db psql -U helix -d helix -Atc "<sql>"` | |
+| DB query | `docker compose exec -T db psql -U helix -d helix -Atc "<sql>"` | helix-e2e only; never the developer's `helix-db-1` |
 
 ---
 

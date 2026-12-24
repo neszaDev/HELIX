@@ -1,6 +1,7 @@
 import os
-from collections.abc import AsyncIterator, Iterator
+from collections.abc import AsyncIterator, Iterator, Mapping
 from pathlib import Path
+from urllib.parse import urlsplit
 
 import pytest
 from alembic import command
@@ -16,13 +17,36 @@ from app.infrastructure.db import make_engine, make_sessionmaker
 from app.main import create_app
 from app.modules.auth.models import Organization, User
 
-PG = os.environ.get("TEST_PG", "postgresql+psycopg://helix:helix@localhost:5432")
+DEV_HOSTS = {"localhost", "127.0.0.1", "::1", "host.docker.internal"}
+
+
+def pg_target(env: Mapping[str, str]) -> str:
+    """The server the suite may drop databases on (N4). Explicit only, and never the
+    developer's own Postgres on the default port; CI's throwaway service is the exception."""
+    url = env.get("TEST_PG", "")
+    if not url:
+        raise pytest.UsageError(
+            "set TEST_PG to an isolated Postgres, e.g. the helix-e2e project: "
+            "TEST_PG=postgresql+psycopg://helix:helix@localhost:15432"
+        )
+    u = urlsplit(url)
+    if u.hostname in DEV_HOSTS and (u.port or 5432) == 5432 and env.get("CI") != "true":
+        raise pytest.UsageError(
+            f"TEST_PG points at the developer database ({u.hostname}:5432); "
+            "use the helix-e2e project on :15432"
+        )
+    return url
+
+
+PG = pg_target(os.environ)
 TEST_DB = "helix_test"
 TEST_URL = f"{PG}/{TEST_DB}"
 API_DIR = Path(__file__).resolve().parents[1]
 
 
 def recreate_database(name: str) -> str:
+    if not name.endswith("_test"):
+        raise ValueError(f"refusing to drop {name!r}: only *_test databases are recreated")
     admin = create_engine(f"{PG}/helix", isolation_level="AUTOCOMMIT")
     with admin.connect() as conn:
         conn.execute(text(f'DROP DATABASE IF EXISTS "{name}" WITH (FORCE)'))
