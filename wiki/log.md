@@ -74,3 +74,6 @@ Updated `evaluations.md` (verdicts cached by `judge_key`: version, case, judge p
 
 ## [2026-12-24] ingest | retrieval dataset v2
 Updated `evaluations.md` (v2 suite and command; traps: version covers the corpus, committed c400 file is pinned by a test, unreadable Thai queries, NFKC evidence, top-5 vs top-10 metrics, small Kanok pool, platform-specific scores) from `api/app/modules/evaluations/benchmark.py`, `api/evals/README.md` and the PROGRESS entry "Retrieval dataset v2".
+
+## [2026-12-25] ingest | retrieval v2 review fixes
+Updated `evaluations.md` (v2 traps: all three result files checked on every platform, `CODE_FILES` import check, unreadable and all-case blocks, measured platform drift, strict test skipped off Linux aarch64) from `api/app/modules/evaluations/benchmark.py`, `api/tests/test_retrieval_benchmark.py`, `api/evals/README.md` and the PROGRESS entry "Retrieval v2 review fixes".

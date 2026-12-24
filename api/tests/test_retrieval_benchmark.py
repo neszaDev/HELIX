@@ -1,16 +1,23 @@
 """Retrieval dataset v2: label validation, metric maths, determinism and the DB pin."""
 
+import ast
+import importlib.metadata
 import json
+import math
+import platform
 import re
 import shutil
+import uuid
 from pathlib import Path
 
+import anyio
 import numpy as np
 import pytest
 from sqlalchemy import update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import get_settings
+from app.infrastructure import embeddings
 from app.modules.auth.models import User
 from app.modules.documents import service as documents
 from app.modules.documents.models import Document
@@ -22,10 +29,13 @@ from app.modules.evaluations.metrics import (
     precision_at_k,
     recall_at_k,
 )
-from app.modules.rag.retrieve import retrieve
+from app.modules.evaluations.runner import SWEEP
+from app.modules.rag.retrieve import Retrieved, retrieve
+from app.modules.tools import search_knowledge as knowledge
 
 CASES = benchmark.load_cases()
 DOCS = benchmark.load_manifest()
+CONFIGS = [(200, 30), (400, 60), (700, 100)]  # every committed result file
 
 
 # --- dataset validation -----------------------------------------------------------------
@@ -169,22 +179,120 @@ def test_checksum_covers_dataset_manifest_and_corpus(
     assert benchmark.checksum() != first
 
 
-def test_model_fingerprint_covers_model_files_not_cache_metadata(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    snap = tmp_path / "models--x" / "snapshots" / "rev"
-    snap.mkdir(parents=True)
-    (snap / "model.onnx").write_bytes(b"weights")
-    meta = tmp_path / "models--x" / "files_metadata.json"
-    meta.write_text("{}")
-    monkeypatch.setattr(benchmark, "get_settings", lambda: type("S", (), {"models_dir": tmp_path}))
-    first = benchmark.fingerprint()["model_sha256"]
-    meta.write_text('{"downloaded_at": 1}')  # cache bookkeeping differs between downloads
-    (tmp_path / ".locks").mkdir()
-    (tmp_path / ".locks" / "a.lock").write_text("")
-    assert benchmark.fingerprint()["model_sha256"] == first
-    (snap / "model.onnx").write_bytes(b"weights2")
-    assert benchmark.fingerprint()["model_sha256"] != first
+def _app_imports(rel: str) -> set[str]:
+    """App modules a file imports, as paths relative to APP_DIR."""
+    found = set()
+    for node in ast.walk(ast.parse((benchmark.APP_DIR / rel).read_text())):
+        names = [a.name for a in node.names] if isinstance(node, ast.Import) else []
+        if isinstance(node, ast.ImportFrom):
+            assert node.level == 0, (rel, "relative import")  # none in app/; resolve if added
+            names = [node.module or ""]
+        for name in names:
+            if name.startswith("app."):
+                found.add(name.removeprefix("app.").replace(".", "/") + ".py")
+    return found
+
+
+def test_code_fingerprint_covers_every_app_module_the_benchmark_imports() -> None:
+    """CODE_FILES is exactly the app import closure of benchmark.py, in sorted order."""
+    assert list(benchmark.CODE_FILES) == sorted(benchmark.CODE_FILES)  # hashed in this order
+    closure, todo = set(), ["modules/evaluations/benchmark.py"]
+    while todo:
+        rel = todo.pop()
+        if rel in closure:
+            continue
+        closure.add(rel)
+        if rel != "cli/seed.py":  # only PAGE_BREAK reaches the benchmark; its DB imports do not
+            todo.extend(_app_imports(rel))
+    assert closure == set(benchmark.CODE_FILES)
+
+
+def test_code_fingerprint_changes_with_any_hashed_file(tmp_path: Path) -> None:
+    for rel in benchmark.CODE_FILES:
+        (tmp_path / rel).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy(benchmark.APP_DIR / rel, tmp_path / rel)
+    first = benchmark.code_fingerprint(tmp_path)
+    assert first == benchmark.code_fingerprint()
+    for rel in benchmark.CODE_FILES:
+        original = (tmp_path / rel).read_bytes()
+        (tmp_path / rel).write_bytes(original + b"\n")
+        assert benchmark.code_fingerprint(tmp_path) != first, rel
+        (tmp_path / rel).write_bytes(original)
+
+
+def _snapshot(root: Path, rev: str, blobs: Path) -> Path:
+    snap = root / "models--x" / "snapshots" / rev
+    (snap / "onnx").mkdir(parents=True)
+    (snap / "onnx" / "model.onnx").symlink_to(blobs / "w")  # HF snapshots link into blobs/
+    (snap / "tokenizer.json").symlink_to(blobs / "t")
+    return snap
+
+
+def test_model_fingerprint_hashes_the_loaded_snapshot_only(tmp_path: Path) -> None:
+    root = tmp_path / "models"
+    blobs = root / "models--x" / "blobs"
+    blobs.mkdir(parents=True)
+    (blobs / "w").write_bytes(b"weights")
+    (blobs / "t").write_bytes(b"tokens")
+    snap = _snapshot(root, "rev1", blobs)
+    first = benchmark.model_fingerprint(snap, root)
+    # Cache bookkeeping, other revisions and other models are not what the model loaded.
+    (root / "models--x" / "files_metadata.json").write_text('{"downloaded_at": 1}')
+    (root / ".locks").mkdir()
+    old = root / "models--x" / "snapshots" / "rev0"
+    old.mkdir()
+    (old / "model.onnx").write_bytes(b"old weights")
+    (root / "models--y" / "snapshots" / "r").mkdir(parents=True)
+    (root / "models--y" / "snapshots" / "r" / "model.onnx").write_bytes(b"other model")
+    assert benchmark.model_fingerprint(snap, root) == first
+    # Paths are relative to the snapshot: the same bytes under a new revision hash the same.
+    assert benchmark.model_fingerprint(_snapshot(root, "rev2", blobs), root) == first
+    # A nested file is hashed, through its link.
+    (blobs / "w").write_bytes(b"weights2")
+    assert benchmark.model_fingerprint(snap, root) != first
+    (blobs / "w").write_bytes(b"weights")
+    (snap / "onnx" / "extra.bin").write_bytes(b"x")
+    assert benchmark.model_fingerprint(snap, root) != first
+    (snap / "onnx" / "extra.bin").unlink()
+    # A linked directory or a dangling link would be skipped by the walk: refuse both.
+    (blobs / "sub").mkdir()
+    (snap / "linked").symlink_to(blobs / "sub")
+    with pytest.raises(RuntimeError, match="not a regular file"):
+        benchmark.model_fingerprint(snap, root)
+    (snap / "linked").unlink()
+    (snap / "dangling.json").symlink_to(blobs / "missing")
+    with pytest.raises(RuntimeError, match="not a regular file"):
+        benchmark.model_fingerprint(snap, root)
+
+
+def test_model_fingerprint_fails_clearly(tmp_path: Path) -> None:
+    root = tmp_path / "models"
+    with pytest.raises(RuntimeError, match="not a directory"):
+        benchmark.model_fingerprint(root / "missing", root)
+    (root / "empty").mkdir(parents=True)
+    with pytest.raises(RuntimeError, match="no files"):
+        benchmark.model_fingerprint(root / "empty", root)
+    outside = tmp_path / "outside.onnx"
+    outside.write_bytes(b"x")
+    (root / "empty" / "model.onnx").symlink_to(outside)
+    with pytest.raises(RuntimeError, match="outside the model cache"):
+        benchmark.model_fingerprint(root / "empty", root)
+
+
+def test_model_fingerprint_uses_the_snapshot_the_model_loaded() -> None:
+    snap = embeddings.model_dir()
+    # Resolved on both sides: the model cache may itself be a link.
+    assert snap.resolve().is_relative_to(get_settings().models_dir.resolve())
+    assert snap.parent.name == "snapshots"
+    assert snap.name == (snap.parent.parent / "refs" / "main").read_text().strip()
+
+
+def test_versions_come_from_the_running_environment() -> None:
+    v = benchmark.versions()
+    assert {"fastembed", "numpy", "onnxruntime", "pypdf", "tokenizers"} <= set(benchmark.VERSIONED)
+    assert set(v) == {"python", *benchmark.VERSIONED}
+    assert v["python"] == platform.python_version()
+    assert all(v[p] == importlib.metadata.version(p) for p in benchmark.VERSIONED)
 
 
 def test_dataset_shape() -> None:
@@ -291,6 +399,7 @@ def test_no_answer_scoring() -> None:
 def test_summaries_keep_metric_families_apart() -> None:
     pos = {
         "doc_recall@1": 1.0,
+        "doc_recall@5": 1.0,
         "best_score": 0.7,
         "relevant_best_score": 0.7,
         "grounded": True,
@@ -312,9 +421,11 @@ def test_summaries_keep_metric_families_apart() -> None:
     ]
     s = benchmark.summarize(rows)
     assert s["positives"]["cases"] == 1 and s["positives"]["doc_recall@1"] == 1.0
+    assert s["positives"]["found@5"] == 1 and s["positives"]["missed@5"] == 0
     assert s["positives"]["min_pool_chunks"] == 8 and s["positives"]["small_pool"] is True
     assert s["no_answer"] == {
         "cases": 1,
+        "false_positives": 1,
         "false_positive_rate": 1.0,
         "accuracy": 0.0,
         "mean_best_score": 0.65,
@@ -323,45 +434,261 @@ def test_summaries_keep_metric_families_apart() -> None:
     assert s["hidden_answer"]["cases"] == 1
     assert s["hidden_answer"]["false_positive_rate"] == 0.0
     assert s["hard_negatives"] == {"cases": 0, "outranked_rate": None}
-    assert s["unreadable_queries"] == {"cases": 2, "distinct_encodings": 1}
+    unreadable = s["unreadable_queries"]
+    assert {k: unreadable[k] for k in ("cases", "answerable", "unanswerable")} == {
+        "cases": 2,
+        "answerable": 1,
+        "unanswerable": 1,
+    }
+    assert unreadable["distinct_encodings"] == 1
+    assert unreadable["positives"]["cases"] == 1
+    # An unreadable no-answer query that is answered is a false positive, reported, not dropped.
+    assert unreadable["no_answer"]["false_positives"] == 1
+    assert unreadable["no_answer"]["false_positive_rate"] == 1.0
+    # all_cases pools readable and unreadable rows, under its own label.
+    every = s["all_cases"]
+    assert every["cases"] == 5
+    assert every["positives"]["cases"] == 2
+    assert every["no_answer"]["cases"] == 2 and every["no_answer"]["false_positives"] == 2
+    assert every["hidden_answer"]["cases"] == 1
 
 
 # --- the benchmark run ------------------------------------------------------------------
+
+
+POSITIVE = benchmark.Case(
+    "v2-ex-998",
+    "exact_match",
+    "en",
+    "bricklore",
+    "q",
+    (benchmark.Label("d1", 2, "fact"),),
+    (),
+    (),
+    "n",
+)
+ABSENT = benchmark.Case("v2-na-997", "no_answer", "en", "bricklore", "q", (), (), (), "n")
+
+
+@pytest.mark.parametrize(
+    ("score", "kept"),
+    [(0.6, True), (math.nextafter(0.6, 0.0), False), (math.nextafter(0.6, 1.0), True)],
+    ids=["equal", "just-below", "just-above"],
+)
+def test_threshold_boundary_matches_search_knowledge(
+    score: float, kept: bool, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A chunk scoring exactly the threshold is kept (>=), as search_knowledge keeps it."""
+    hit = [benchmark.Hit("d1", None, "fact", score)]
+    m = benchmark.score_case(POSITIVE, hit, threshold=0.6)["metrics"]
+    assert m["grounded"] is kept and m["kept_doc_recall@5"] == float(kept)
+    assert benchmark.score_case(ABSENT, hit, threshold=0.6)["metrics"]["false_positive"] is kept
+    row = benchmark.threshold_sweep([score], [score], [0.6])[0]
+    assert row["positive_grounded"] == float(kept) and row["negative_rejected"] == float(not kept)
+
+    async def fake_retrieve(*_: object) -> list[Retrieved]:
+        return [Retrieved(uuid.uuid4(), uuid.uuid4(), "DOC-01", None, "d1", "fact", score)]
+
+    monkeypatch.setattr(knowledge, "retrieve", fake_retrieve)
+    settings = get_settings().model_copy(update={"similarity_threshold": 0.6})
+    found = anyio.run(knowledge.search_knowledge, None, uuid.uuid4(), "q", settings)
+    assert (not found.insufficient) is kept
+
+
+def test_threshold_inputs_are_raw_scores() -> None:
+    """0.59996 is shown as 0.6 but stays below a 0.6 threshold everywhere, the sweep included."""
+    hit = [benchmark.Hit("d1", None, "fact", 0.59996)]
+    assert benchmark.best_scores(POSITIVE, hit) == (0.59996, 0.59996)
+    assert benchmark.best_scores(ABSENT, []) == (0.0, 0.0)
+    assert benchmark.score_case(POSITIVE, hit, 0.6)["metrics"]["relevant_best_score"] == 0.6
+    assert benchmark.score_case(POSITIVE, hit, 0.6)["metrics"]["grounded"] is False
+    assert benchmark.threshold_sweep([0.59996], [], [0.6])[0]["positive_grounded"] == 0.0
+
+
+def test_empty_and_small_retrieval_pools() -> None:
+    nothing = benchmark.score_case(POSITIVE, [], threshold=0.6)["metrics"]
+    assert all(nothing[f"doc_recall@{k}"] == 0.0 for k in benchmark.KS)
+    assert nothing["mrr@10"] == 0.0 and nothing["ndcg@10"] == 0.0
+    assert nothing["chunk_precision@5"] == 0.0 and nothing["grounded"] is False
+    one = benchmark.score_case(POSITIVE, [benchmark.Hit("d1", None, "fact", 0.7)], 0.6)["metrics"]
+    assert one["doc_recall@1"] == 1.0 and one["chunk_precision@5"] == 1.0  # 1 of 1 returned
+    # A pool smaller than the depth returns only what is visible.
+    scores = np.array([0.2, 0.9], dtype=np.float32)
+    assert benchmark.rank(scores, np.array([True, False]), benchmark.DEPTH) == [0]
+
+
+def test_chance_baseline_uses_the_case_tenants_visible_pool() -> None:
+    case = benchmark.Case(
+        "v2-md-998",
+        "multi_doc",
+        "en",
+        "bricklore",
+        "q",
+        (benchmark.Label("d1", 2, "a"), benchmark.Label("d2", 1, "b")),
+        (),
+        (),
+        "n",
+    )
+    pool = {"d1": 2, "d2": 1, "x": 5}  # 8 visible chunks
+    # recall@k of d1 = 1 - C(6,k)/C(8,k); of d2 = 1 - C(7,k)/C(8,k); the mean over both.
+    assert benchmark.chance_metrics(case, pool) == {
+        "chance_doc_recall@1": 0.1875,  # (2/8 + 1/8) / 2
+        "chance_doc_recall@3": 0.5089,  # (1 - 20/56 + 1 - 35/56) / 2
+        "chance_doc_recall@5": 0.7589,  # (1 - 6/56 + 1 - 21/56) / 2
+        "chance_doc_recall@10": 1.0,  # k beyond the pool of 8
+    }
+    # A relevant document with no visible chunk, or an empty pool, has no chance at all.
+    assert benchmark.chance_metrics(case, {})["chance_doc_recall@10"] == 0.0
+    assert benchmark.chance_metrics(case, {"d1": 1})["chance_doc_recall@1"] == 0.5  # (1 + 0) / 2
+
+
+def _positive_row(category: str, language: str, tenant: str, recall: float) -> dict[str, object]:
+    metrics = {
+        "doc_recall@1": recall,
+        "doc_recall@5": recall,
+        "best_score": 0.7,
+        "relevant_best_score": 0.7,
+        "grounded": True,
+        "hard_negative_outranks": None,
+    }
+    return {
+        "category": category,
+        "language": language,
+        "tenant": tenant,
+        "known_tokens": 1,
+        "metrics": metrics,
+    }
+
+
+def test_groups_split_rows_by_category_language_and_tenant() -> None:
+    rows = [
+        _positive_row("exact_match", "en", "bricklore", 1.0),
+        _positive_row("semantic", "th", "kanok", 0.0),
+        _positive_row("semantic", "en", "kanok", 0.5),
+    ]
+    g = benchmark.groups(rows)
+    assert list(g) == ["by_category", "by_language", "by_tenant"]
+    assert list(g["by_category"]) == ["exact_match", "semantic"]
+    assert g["by_category"]["semantic"]["positives"]["cases"] == 2
+    assert g["by_category"]["semantic"]["positives"]["doc_recall@1"] == 0.25
+    assert g["by_language"]["en"]["positives"]["doc_recall@1"] == 0.75
+    assert g["by_language"]["th"]["positives"]["doc_recall@1"] == 0.0
+    assert g["by_tenant"]["kanok"]["positives"]["cases"] == 2
+    assert g["by_tenant"]["bricklore"]["positives"]["doc_recall@1"] == 1.0
 
 
 def test_benchmark_is_reproducible_and_isolated() -> None:
     s = get_settings()
     first = benchmark.run(s.chunk_tokens, s.chunk_overlap, s.similarity_threshold)
     second = benchmark.run(s.chunk_tokens, s.chunk_overlap, s.similarity_threshold)
-    assert json.dumps(first) == json.dumps(second)
-    assert first["dataset"]["version"] == benchmark.version()
+    assert benchmark.result_text(first) == benchmark.result_text(second)
     iso = first["summary"]["isolation"]
     assert iso["filtered_foreign_hits"] == 0
     assert iso["unfiltered_foreign_cases"] > 0  # the filter has work to do in this corpus
     assert len(first["cases"]) == len(CASES)
     families = ("positives", "no_answer", "hidden_answer", "unreadable_queries")
     assert sum(first["summary"][f]["cases"] for f in families) == len(CASES)
+    assert first["summary"]["all_cases"]["cases"] == len(CASES)
     pos = first["summary"]["positives"]
     assert all(0 < pos[f"chance_doc_recall@{k}"] <= 1 for k in benchmark.KS)
-    # The committed result was written by another process. The quantized ONNX model embeds
-    # slightly differently per platform (macOS arm64 vs Linux aarch64: ~1e-4), which flips
-    # near-tied ranks, so scores and metrics are compared only on the result's own platform.
-    committed = json.loads(
-        (benchmark.EVALS_DIR / "results" / "retrieval-v2-c400-o60.json").read_text()
-    )
-    committed["config"].pop("embedding_model")
-    assert first["config"]["platform"] == benchmark.platform_tag()
-    assert committed["dataset"] == first["dataset"]
-    same = ("platform", "code_sha256", "model_sha256", "chunks", "chunk_size", "overlap")
-    assert {k: committed["config"][k] for k in same if k != "platform"} == {
-        k: first["config"][k] for k in same if k != "platform"
+
+
+def vars_of(label: benchmark.Label) -> dict[str, object]:
+    return {"doc": label.doc, "grade": label.grade}
+
+
+def _committed(size: int, overlap: int) -> dict[str, object]:
+    result: dict[str, object] = json.loads(benchmark.result_path(size, overlap).read_text())
+    return result
+
+
+@pytest.mark.parametrize(("size", "overlap"), CONFIGS)
+def test_committed_result_matches_this_benchmark(size: int, overlap: int) -> None:
+    """Every platform: a committed result whose inputs, code, model or settings went stale fails."""
+    s = get_settings()
+    committed = _committed(size, overlap)
+    assert committed["dataset"] == {
+        "name": benchmark.NAME,
+        "version": benchmark.version(),
+        "sha256": benchmark.checksum(),
+        "cases": len(CASES),
+        "documents": len(DOCS),
     }
-    labels = ("case_id", "category", "language", "tenant", "query", "expected", "query_tokens")
-    assert [{k: c[k] for k in labels} for c in committed["cases"]] == [
-        {k: c[k] for k in labels} for c in first["cases"]
+    config = dict(committed["config"])  # type: ignore[call-overload]
+    versions, here = config.pop("versions"), benchmark.versions()
+    assert config == {
+        "chunk_size": size,
+        "overlap": overlap,
+        "threshold": s.similarity_threshold,
+        "depth": benchmark.DEPTH,
+        "top_k": s.top_k,
+        "sweep": SWEEP,
+        "chunks": len(benchmark.benchmark_index(size, overlap).index.chunks),
+        "embedding_model": s.embedding_model,
+        "code_sha256": benchmark.code_fingerprint(),
+        "model_sha256": benchmark.model_fingerprint(embeddings.model_dir(), s.models_dir),
+        "platform": benchmark.RESULTS_PLATFORM,
+    }
+    assert benchmark.TOP_K == s.top_k
+    # uv.lock pins the libraries; .python-version pins 3.12 only, so the patch release is
+    # compared by the strict test on the results platform.
+    assert {k: v for k, v in versions.items() if k != "python"} == {
+        k: v for k, v in here.items() if k != "python"
+    }
+    assert versions["python"].rsplit(".", 1)[0] == here["python"].rsplit(".", 1)[0]
+
+
+@pytest.mark.parametrize(("size", "overlap"), CONFIGS)
+def test_committed_summaries_reconcile_with_their_cases(size: int, overlap: int) -> None:
+    """Every platform: each summary is what its own case rows add up to. The sweep and the
+    isolation counters need raw scores, so the strict test checks those."""
+    committed = _committed(size, overlap)
+    cases: list[dict[str, object]] = committed["cases"]  # type: ignore[assignment]
+    summary: dict[str, object] = committed["summary"]  # type: ignore[assignment]
+    assert {k: v for k, v in summary.items() if k not in ("isolation", "threshold_sweep")} == (
+        benchmark.summarize(cases)
+    )
+    groups = {k: committed[k] for k in ("by_category", "by_language", "by_tenant")}
+    assert groups == benchmark.groups(cases)
+    # Each row is this dataset's case, with this tokenizer's tokens.
+    assert [
+        (c["case_id"], c["category"], c["language"], c["tenant"], c["query"], c["expected"])
+        for c in cases
+    ] == [
+        (c.id, c.category, c.language, c.tenant, c.query, [vars_of(x) for x in c.relevant])
+        for c in CASES
     ]
-    if committed["config"]["platform"] == first["config"]["platform"]:
-        assert committed == first
+    assert [c["query_tokens"] for c in cases] == [embeddings.query_tokens(c.query) for c in CASES]
+    # Each row's doc metrics follow from its own ranking.
+    for c in cases:
+        expected, metrics = c["expected"], c["metrics"]
+        ranked = [h["doc"] for h in c["retrieved"]]
+        if expected:
+            relevant = [e["doc"] for e in expected]
+            for k in benchmark.KS:
+                recall = round(recall_at_k(ranked, relevant, k), 4)
+                assert metrics[f"doc_recall@{k}"] == recall, c["case_id"]
+        assert metrics["best_score"] == (c["retrieved"][0]["score"] if ranked else 0.0)
+    # The sweep row at the run's threshold agrees with the readable families.
+    threshold = committed["config"]["threshold"]  # type: ignore[index]
+    row = next(r for r in summary["threshold_sweep"] if r["threshold"] == threshold)  # type: ignore[attr-defined]
+    pos, absent = summary["positives"], (summary["no_answer"], summary["hidden_answer"])
+    assert row["positive_grounded"] == pos["grounded_rate"]  # type: ignore[index]
+    negatives = sum(f["cases"] for f in absent)  # type: ignore[index]
+    rejected = 1 - sum(f["false_positives"] for f in absent) / negatives  # type: ignore[index]
+    assert row["negative_rejected"] == round(rejected, 4)
+    assert summary["isolation"]["filtered_foreign_hits"] == 0  # type: ignore[index]
+
+
+@pytest.mark.skipif(
+    benchmark.platform_tag() != benchmark.RESULTS_PLATFORM,
+    reason=f"committed scores come from {benchmark.RESULTS_PLATFORM} (the devagent-gates image);"
+    " the quantized model scores differ slightly elsewhere, so the strict check runs there only",
+)
+@pytest.mark.parametrize(("size", "overlap"), CONFIGS)
+def test_committed_scores_reproduce_exactly(size: int, overlap: int) -> None:
+    fresh = benchmark.run(size, overlap, get_settings().similarity_threshold)
+    assert benchmark.result_text(fresh) == benchmark.result_path(size, overlap).read_text()
 
 
 @pytest.mark.anyio

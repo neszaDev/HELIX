@@ -23,12 +23,12 @@ Results land in `/app/evals/results/` inside the container; copy out with `docke
 
 ## Retrieval v2 traps
 
-- The v2 version hashes the dataset, manifest and every corpus file; editing a corpus document changes it. `test_benchmark_is_reproducible_and_isolated` compares a fresh run with the committed `retrieval-v2-c400-o60.json`, so regenerate that file after any change to the dataset, corpus or scoring code.
-- Thai queries mostly encode as `[UNK]` with `bge-small-en-v1.5`; such rows are `unreadable_queries` and excluded from every other family. Do not read Thai quality off the positives (PROGRESS 2026-12-24, retrieval dataset v2).
+- The v2 version hashes the dataset, manifest and every corpus file; editing a corpus document changes it. `test_committed_result_matches_this_benchmark` checks all three committed `retrieval-v2-c*.json` on every platform (dataset, settings, `code_sha256` over `benchmark.CODE_FILES`, `model_sha256`, library versions), so regenerate all three after any change to the dataset, corpus, settings, those files or `uv.lock`. A new app import in a hashed file must join `CODE_FILES` (a test parses the imports).
+- Thai queries mostly encode as `[UNK]` with `bge-small-en-v1.5`; such rows are `unreadable_queries`, left out of the headline (readable) families and reported in their own block; `summary.all_cases` pools both, labelled. Quote both when citing a headline (PROGRESS 2026-12-25, retrieval v2 review fixes).
 - Evidence matching applies NFKC to the evidence (documents are NFKC'd at ingestion; Thai SARA AM splits). Product queries are not normalised.
 - `grounded`, `relevant_best_score` and `kept_doc_recall@5` look at the top 5; recall, MRR and nDCG rank to 10.
 - The Kanok tenant has 8 chunks, fewer than the depth: compare its numbers with `chance_doc_recall@k`.
-- Scores are platform-specific: the quantized bge model gives slightly different vectors on macOS arm64 and Linux aarch64, which flips near ties (one case per metric at 400/60). The committed v2 results come from the `devagent-gates` image; regenerate them there, not on the host. `model_sha256` hashes only `snapshots/` files, so it matches across machines with the same weights.
+- Scores are platform-specific: macOS arm64 differs from Linux aarch64 by up to 1.3e-3 per score and in 30 of 178 top-10 rankings, with the same model, libraries and text. The committed v2 results come from the `devagent-gates` image (`benchmark.RESULTS_PLATFORM`); regenerate them there with only `api/evals/results` writable, never on the host. `test_committed_scores_reproduce_exactly` runs only there and shows as 3 SKIPPED elsewhere: a skip is not a pass. `model_sha256` hashes the loaded snapshot by relative path, so it matches across machines with the same weights.
 
 ## Slots and stuck runs
 

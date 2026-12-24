@@ -6,11 +6,9 @@ No database, no network, no LLM: the local embedding model and the frozen corpus
 """
 
 import argparse
-import json
 
 from app.core.config import get_settings
 from app.modules.evaluations import benchmark
-from app.modules.evaluations.runner import EVALS_DIR
 
 
 def main(args: argparse.Namespace) -> int:
@@ -19,16 +17,19 @@ def main(args: argparse.Namespace) -> int:
     overlap = s.chunk_overlap if args.overlap is None else args.overlap
     threshold = s.similarity_threshold if args.threshold is None else args.threshold
     report = benchmark.run(size, overlap, threshold)
-    report["config"]["embedding_model"] = s.embedding_model
-    out = EVALS_DIR / "results" / f"retrieval-v2-c{size}-o{overlap}.json"
-    out.write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\n")
-    pos, neg = report["summary"]["positives"], report["summary"]["no_answer"]
+    out = benchmark.result_path(size, overlap)
+    out.write_text(benchmark.result_text(report))
+    summary = report["summary"]
     print(f"{report['dataset']['name']} {report['dataset']['version']} c{size} o{overlap} -> {out}")
-    print(
-        f"doc_recall@1/5/10 {pos['doc_recall@1']}/{pos['doc_recall@5']}/{pos['doc_recall@10']}"
-        f"  evidence_recall@5 {pos['evidence_recall@5']}  mrr@10 {pos['mrr@10']}"
-        f"  ndcg@5 {pos['ndcg@5']}  no_answer_fpr {neg['false_positive_rate']}"
-    )
+    for label, family in (("readable", summary), ("all cases", summary["all_cases"])):
+        pos, neg = family["positives"], family["no_answer"]
+        print(
+            f"{label} ({pos['cases']} answerable): doc_recall@1/5/10 {pos['doc_recall@1']}/"
+            f"{pos['doc_recall@5']}/{pos['doc_recall@10']}  mrr@10 {pos['mrr@10']}"
+            f"  no_answer_fpr {neg['false_positive_rate']}"
+            f" ({neg['false_positives']}/{neg['cases']})"
+        )
+    print(f"unreadable queries (left out of 'readable'): {summary['unreadable_queries']['cases']}")
     return 0
 
 

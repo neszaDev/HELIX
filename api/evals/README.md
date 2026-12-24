@@ -70,7 +70,10 @@ any real enterprise workload and its numbers are not a claim about one.
 by `app.cli.pdf.text_pdf` before extraction, so they go through the PDF path. Every Kanok document
 starts with the synthetic-document disclaimer in English and Thai. Documents 26 and 27 are long
 so that chunk sizes of 400 and 700 tokens give different chunk sets
-(`test_chunk_sizes_above_400_tokens_still_differ`).
+(`test_chunk_sizes_above_400_tokens_still_differ`). Only those two differ: the other 33
+documents chunk identically at 400/60 and 700/100, 22 of 35 are identical at 200/30 and 400/60,
+and every Kanok document is one chunk in all three settings (8 chunks in its pool). So the three
+settings are close by construction, and the Kanok numbers rest on a pool smaller than the depth.
 
 ### Cases
 
@@ -118,8 +121,15 @@ and queries are unique; the file is canonical.
 
 `version = "2-" + sha256[:8]`, where the sha256 covers the case file, the manifest and every
 corpus file (each hashed as name, length, bytes). One changed corpus byte changes the version
-(`test_checksum_covers_dataset_manifest_and_corpus`). Each result also records `code_sha256` (extraction, normalising,
-chunking, embedding, PDF rendering and the benchmark code) `model_sha256` (the files under each model's `snapshots/`, not the cache bookkeeping) and `platform` (OS and CPU).
+(`test_checksum_covers_dataset_manifest_and_corpus`). Each result's `config` also records:
+
+| Field | What it is |
+|---|---|
+| `threshold`, `depth`, `top_k`, `sweep`, `chunk_size`, `overlap`, `chunks`, `embedding_model` | the settings the run used |
+| `code_sha256` | every app module the benchmark imports (`benchmark.CODE_FILES`, sorted: PDF rendering, the seed page break, settings, embedding, extraction, normalising, chunking, the eval runner, metrics and the benchmark), each hashed as path and bytes |
+| `model_sha256` | every file of the snapshot the embedding model was loaded from, recursively, by path relative to the snapshot, links followed but kept inside the model cache; not other revisions, other models or cache bookkeeping |
+| `platform` | OS and CPU (`platform.system()-platform.machine()`) |
+| `versions` | Python and the score-relevant libraries (fastembed, numpy, onnxruntime, pypdf, tokenizers), read from the running environment |
 
 ### Metrics
 
@@ -139,14 +149,22 @@ chunking, embedding, PDF rendering and the benchmark code) `model_sha256` (the f
 | `hard_negative_outranks` | a hard negative ranks above every relevant document |
 | `chance_doc_recall@k` | expected `doc_recall@k` of a random ranking of the tenant's searchable chunks |
 | `false_positive` (no-answer) | best score ≥ threshold: the product would answer instead of saying "not in the knowledge base" |
+| `found@5`, `missed@5` (counts) | answerable cases with at least one, or no, relevant document in the top 5 |
 | `lure_top1` (no-answer) | the top hit is one of the case's hard negatives |
 
-Raw scores are compared with the threshold before rounding. Summary families are kept apart:
-`positives`, `no_answer`, `hidden_answer` (metadata cases with no relevant document),
-`hard_negatives`, and `unreadable_queries`: queries whose tokens are all `[UNK]` for the
-embedding model. Those are excluded from every other family, because their ranking does not
-depend on the query. `threshold_sweep` compares grounded positives with rejected no-answer and
-hidden-answer cases for thresholds 0.30–0.80. `isolation.unfiltered_foreign_cases` counts cases
+Raw scores meet the threshold (`>=`, as in `search_knowledge`), in the per-case flags and in the
+sweep; the 4-decimal scores in the file are for display. Summary means are over the rounded
+per-case metrics, so each summary can be recomputed from the file's own case rows
+(`test_committed_summaries_reconcile_with_their_cases`).
+
+Summary families are kept apart: `positives`, `no_answer`, `hidden_answer` (metadata cases with
+no relevant document) and `hard_negatives` cover **readable** queries only; these are the
+headline numbers. `unreadable_queries` covers queries whose tokens are all `[UNK]` for the
+embedding model (24, all Thai), with their own `positives`, `no_answer` and `hidden_answer`
+outcomes, `answerable`/`unanswerable` counts and the number of distinct encodings.
+`all_cases` repeats the families over readable and unreadable queries together, labelled as
+such. `threshold_sweep` compares grounded readable positives with rejected readable no-answer
+and hidden-answer cases for thresholds 0.30–0.80. `isolation.unfiltered_foreign_cases` counts cases
 whose top 10 would include another tenant's or a non-`READY` chunk if the filters were removed.
 
 ### How it runs
@@ -163,7 +181,19 @@ cd api && uv run --offline python -m app.cli.run_benchmark --chunk-size 400 --ov
 ```
 
 The output has no timestamps, so a rerun on the same inputs and platform writes the same file
-(`test_benchmark_is_reproducible_and_isolated`). The quantized model's scores differ slightly between
-platforms (macOS arm64 vs Linux aarch64), which flips near-tied ranks; the committed results come
-from the Linux sandbox image, and on another platform the test checks only the inputs and labels.
-To regenerate them there, run the CLI in the `devagent-gates` image with no network.
+(`test_benchmark_is_reproducible_and_isolated`).
+
+**Platforms.** The committed results come from Linux aarch64, in the `devagent-gates` image with
+no network (`benchmark.RESULTS_PLATFORM`). Scores are not bit-identical across platforms: the same
+model files, library versions and text give scores that differ by up to 1.3e-3 on macOS arm64
+(median 2e-4), and 29–30 of 178 cases change their top-10 order. The tests are split:
+
+| Test | Where it runs | What it checks |
+|---|---|---|
+| `test_committed_result_matches_this_benchmark[*]` | every platform, all three files | dataset version and checksum, every `config` field above against this checkout's settings, code, loaded model and libraries (Python to major.minor; the patch release is not pinned by `.python-version`) |
+| `test_committed_summaries_reconcile_with_their_cases[*]` | every platform, all three files | each summary and group equals what its case rows add up to |
+| `test_committed_scores_reproduce_exactly[*]` | Linux aarch64 only; **reported as SKIPPED elsewhere** | a fresh run is byte-identical to each committed file |
+
+So on macOS, or on the GitHub `ubuntu-latest` (x86_64) runner, a score change from an unhashed
+cause shows up as 3 skipped tests, not as a pass. To regenerate the files, run the CLI in the
+`devagent-gates` image with no network and only `api/evals/results` writable.

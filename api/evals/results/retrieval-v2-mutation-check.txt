@@ -1,0 +1,170 @@
+Retrieval dataset v2: mutation check (2026-12-25, branch product-retrieval-dataset-v2)
+
+Each mutation was applied to a fresh copy of api/ (the worktree was never changed). The
+benchmark tests then ran against the copy, and their JUnit result lists the failing tests. The DB
+pin (test_in_memory_benchmark_matches_db_retrieval) was deselected; it needs Postgres and checks
+the search, not these mutations. "target" is the test written to catch that mutation; the other
+failures listed are extra detectors (mostly the code hash in config).
+
+Part 1: macOS host (Darwin arm64, Python 3.12.14), where the strict score test is SKIPPED.
+Command: api/.venv/bin/python mutate.py <worktree> <out>   (mutate.py: the harness, kept with the
+session's scratch files; each "change:" line below is the exact edit it made)
+
+$ python mutate.py <worktree> <scratch>/mutations-host.txt
+platform: darwin
+
+== baseline (no mutation)
+   imports: <scratch>/mut/baseline/api/app/modules/evaluations/benchmark.py
+   tests=46 passed=43 failed=0 errors=0 skipped=3
+   failed: []
+   skipped: ['test_committed_scores_reproduce_exactly[200-30]', 'test_committed_scores_reproduce_exactly[400-60]', 'test_committed_scores_reproduce_exactly[700-100]']
+
+== threshold: default threshold changed
+   change: app/core/config.py: 'similarity_threshold: float = 0.60' -> 'similarity_threshold: float = 0.65'
+   tests=46 passed=40 failed=3 errors=0 skipped=3
+   failed: ['test_committed_result_matches_this_benchmark[200-30]', 'test_committed_result_matches_this_benchmark[400-60]', 'test_committed_result_matches_this_benchmark[700-100]']
+   skipped: ['test_committed_scores_reproduce_exactly[200-30]', 'test_committed_scores_reproduce_exactly[400-60]', 'test_committed_scores_reproduce_exactly[700-100]']
+   target test_committed_result_matches_this_benchmark: FAILED (caught)
+
+== sweep-grid: threshold sweep grid changed
+   change: app/modules/evaluations/runner.py: 'for i in range(11)]' -> 'for i in range(10)]'
+   tests=46 passed=40 failed=3 errors=0 skipped=3
+   failed: ['test_committed_result_matches_this_benchmark[200-30]', 'test_committed_result_matches_this_benchmark[400-60]', 'test_committed_result_matches_this_benchmark[700-100]']
+   skipped: ['test_committed_scores_reproduce_exactly[200-30]', 'test_committed_scores_reproduce_exactly[400-60]', 'test_committed_scores_reproduce_exactly[700-100]']
+   target test_committed_result_matches_this_benchmark: FAILED (caught)
+
+== code-input-missing: a score-relevant file left out of the code fingerprint
+   change: app/modules/evaluations/benchmark.py: '    "modules/ingestion/chunk.py",\n' -> ''
+   tests=46 passed=39 failed=4 errors=0 skipped=3
+   failed: ['test_code_fingerprint_covers_every_app_module_the_benchmark_imports', 'test_committed_result_matches_this_benchmark[200-30]', 'test_committed_result_matches_this_benchmark[400-60]', 'test_committed_result_matches_this_benchmark[700-100]']
+   skipped: ['test_committed_scores_reproduce_exactly[200-30]', 'test_committed_scores_reproduce_exactly[400-60]', 'test_committed_scores_reproduce_exactly[700-100]']
+   target test_code_fingerprint_covers_every_app_module_the_benchmark_imports: FAILED (caught)
+
+== version-missing: a library left out of the versions block
+   change: app/modules/evaluations/benchmark.py: '"onnxruntime", "pypdf", "tokenizers")' -> '"onnxruntime", "tokenizers")'
+   tests=46 passed=39 failed=4 errors=0 skipped=3
+   failed: ['test_versions_come_from_the_running_environment', 'test_committed_result_matches_this_benchmark[200-30]', 'test_committed_result_matches_this_benchmark[400-60]', 'test_committed_result_matches_this_benchmark[700-100]']
+   skipped: ['test_committed_scores_reproduce_exactly[200-30]', 'test_committed_scores_reproduce_exactly[400-60]', 'test_committed_scores_reproduce_exactly[700-100]']
+   target test_versions_come_from_the_running_environment: FAILED (caught)
+
+== version-changed: a library version differs from the one the results were made with
+   change: evals/results/retrieval-v2-c400-o60.json: versions.numpy -> 2.5.4
+   tests=46 passed=42 failed=1 errors=0 skipped=3
+   failed: ['test_committed_result_matches_this_benchmark[400-60]']
+   skipped: ['test_committed_scores_reproduce_exactly[200-30]', 'test_committed_scores_reproduce_exactly[400-60]', 'test_committed_scores_reproduce_exactly[700-100]']
+   target test_committed_result_matches_this_benchmark: FAILED (caught)
+
+== model-fp-not-recursive: model fingerprint skips nested files
+   change: app/modules/evaluations/benchmark.py: 'snapshot.rglob("*")' -> 'snapshot.glob("*")'
+   tests=46 passed=39 failed=4 errors=0 skipped=3
+   failed: ['test_model_fingerprint_hashes_the_loaded_snapshot_only', 'test_committed_result_matches_this_benchmark[200-30]', 'test_committed_result_matches_this_benchmark[400-60]', 'test_committed_result_matches_this_benchmark[700-100]']
+   skipped: ['test_committed_scores_reproduce_exactly[200-30]', 'test_committed_scores_reproduce_exactly[400-60]', 'test_committed_scores_reproduce_exactly[700-100]']
+   target test_model_fingerprint_hashes_the_loaded_snapshot_only: FAILED (caught)
+
+== model-fp-wrong: committed model fingerprint differs from the loaded model
+   change: evals/results/retrieval-v2-c700-o100.json: model_sha256 -> 000…
+   tests=46 passed=42 failed=1 errors=0 skipped=3
+   failed: ['test_committed_result_matches_this_benchmark[700-100]']
+   skipped: ['test_committed_scores_reproduce_exactly[200-30]', 'test_committed_scores_reproduce_exactly[400-60]', 'test_committed_scores_reproduce_exactly[700-100]']
+   target test_committed_result_matches_this_benchmark: FAILED (caught)
+
+== stale-after-code-change: code changed, only 400/60 regenerated (200/30 and 700/100 stale)
+   change: metrics.py: comment appended; only retrieval-v2-c400-o60.json given the new code_sha256
+   tests=46 passed=41 failed=2 errors=0 skipped=3
+   failed: ['test_committed_result_matches_this_benchmark[200-30]', 'test_committed_result_matches_this_benchmark[700-100]']
+   skipped: ['test_committed_scores_reproduce_exactly[200-30]', 'test_committed_scores_reproduce_exactly[400-60]', 'test_committed_scores_reproduce_exactly[700-100]']
+   target test_committed_result_matches_this_benchmark[200-30]: FAILED (caught)
+
+== stale-200: 200/30 case metric no longer matches its summary
+   change: evals/results/retrieval-v2-c200-o30.json: cases[0].metrics.doc_recall@1 flipped
+   tests=46 passed=42 failed=1 errors=0 skipped=3
+   failed: ['test_committed_summaries_reconcile_with_their_cases[200-30]']
+   skipped: ['test_committed_scores_reproduce_exactly[200-30]', 'test_committed_scores_reproduce_exactly[400-60]', 'test_committed_scores_reproduce_exactly[700-100]']
+   target test_committed_summaries_reconcile_with_their_cases[200-30]: FAILED (caught)
+
+== stale-700: 700/100 case metric no longer matches its summary
+   change: evals/results/retrieval-v2-c700-o100.json: cases[0].metrics.doc_recall@1 flipped
+   tests=46 passed=42 failed=1 errors=0 skipped=3
+   failed: ['test_committed_summaries_reconcile_with_their_cases[700-100]']
+   skipped: ['test_committed_scores_reproduce_exactly[200-30]', 'test_committed_scores_reproduce_exactly[400-60]', 'test_committed_scores_reproduce_exactly[700-100]']
+   target test_committed_summaries_reconcile_with_their_cases[700-100]: FAILED (caught)
+
+== boundary-gt: threshold compared with > instead of >=
+   change: app/modules/evaluations/benchmark.py: '>= threshold' -> '> threshold' (x3)
+   tests=46 passed=39 failed=4 errors=0 skipped=3
+   failed: ['test_threshold_boundary_matches_search_knowledge[equal]', 'test_committed_result_matches_this_benchmark[200-30]', 'test_committed_result_matches_this_benchmark[400-60]', 'test_committed_result_matches_this_benchmark[700-100]']
+   skipped: ['test_committed_scores_reproduce_exactly[200-30]', 'test_committed_scores_reproduce_exactly[400-60]', 'test_committed_scores_reproduce_exactly[700-100]']
+   target test_threshold_boundary_matches_search_knowledge[equal]: FAILED (caught)
+
+== chance-pool: chance baseline pool off by one chunk
+   change: app/modules/evaluations/benchmark.py: '    total = sum(pool.values())\n' -> '    total = sum(pool.values()) + 1\n'
+   tests=46 passed=39 failed=4 errors=0 skipped=3
+   failed: ['test_chance_baseline_uses_the_case_tenants_visible_pool', 'test_committed_result_matches_this_benchmark[200-30]', 'test_committed_result_matches_this_benchmark[400-60]', 'test_committed_result_matches_this_benchmark[700-100]']
+   skipped: ['test_committed_scores_reproduce_exactly[200-30]', 'test_committed_scores_reproduce_exactly[400-60]', 'test_committed_scores_reproduce_exactly[700-100]']
+   target test_chance_baseline_uses_the_case_tenants_visible_pool: FAILED (caught)
+
+== grouping: groups summarize all rows instead of the group's
+   change: app/modules/evaluations/benchmark.py: '{v: summarize([r for r in rows if r[field] == v]) for v in values}' -> '{v: summarize(rows) for v in values}'
+   tests=46 passed=36 failed=7 errors=0 skipped=3
+   failed: ['test_groups_split_rows_by_category_language_and_tenant', 'test_committed_result_matches_this_benchmark[200-30]', 'test_committed_result_matches_this_benchmark[400-60]', 'test_committed_result_matches_this_benchmark[700-100]', 'test_committed_summaries_reconcile_with_their_cases[200-30]', 'test_committed_summaries_reconcile_with_their_cases[400-60]', 'test_committed_summaries_reconcile_with_their_cases[700-100]']
+   skipped: ['test_committed_scores_reproduce_exactly[200-30]', 'test_committed_scores_reproduce_exactly[400-60]', 'test_committed_scores_reproduce_exactly[700-100]']
+   target test_groups_split_rows_by_category_language_and_tenant: FAILED (caught)
+
+== unreadable-no-answer-dropped: unreadable no-answer rows dropped from their outcomes
+   change: app/modules/evaluations/benchmark.py: '            **_families(unreadable),\n' -> '            **_families([r for r in unreadable if "grounded" in r["metrics"]]),\n'
+   tests=46 passed=36 failed=7 errors=0 skipped=3
+   failed: ['test_summaries_keep_metric_families_apart', 'test_committed_result_matches_this_benchmark[200-30]', 'test_committed_result_matches_this_benchmark[400-60]', 'test_committed_result_matches_this_benchmark[700-100]', 'test_committed_summaries_reconcile_with_their_cases[200-30]', 'test_committed_summaries_reconcile_with_their_cases[400-60]', 'test_committed_summaries_reconcile_with_their_cases[700-100]']
+   skipped: ['test_committed_scores_reproduce_exactly[200-30]', 'test_committed_scores_reproduce_exactly[400-60]', 'test_committed_scores_reproduce_exactly[700-100]']
+   target test_summaries_keep_metric_families_apart: FAILED (caught)
+
+== score-drift: one committed retrieved score shifted by 1e-4 (only the strict test sees it)
+   change: evals/results/retrieval-v2-c400-o60.json: cases[0].retrieved[0].score + 0.0001
+   tests=46 passed=42 failed=1 errors=0 skipped=3
+   failed: ['test_committed_summaries_reconcile_with_their_cases[400-60]']
+   skipped: ['test_committed_scores_reproduce_exactly[200-30]', 'test_committed_scores_reproduce_exactly[400-60]', 'test_committed_scores_reproduce_exactly[700-100]']
+   target test_committed_scores_reproduce_exactly[400-60]: NOT caught
+
+== code-root-missing: benchmark.py left out of the code fingerprint, then a scoring change
+   change: benchmark.py removed from CODE_FILES; ndcg@5 computed at 4; all three files given the new code_sha256
+   tests=46 passed=42 failed=1 errors=0 skipped=3
+   failed: ['test_code_fingerprint_covers_every_app_module_the_benchmark_imports']
+   skipped: ['test_committed_scores_reproduce_exactly[200-30]', 'test_committed_scores_reproduce_exactly[400-60]', 'test_committed_scores_reproduce_exactly[700-100]']
+   target test_code_fingerprint_covers_every_app_module_the_benchmark_imports: FAILED (caught)
+
+== model-fp-links-allowed: model fingerprint silently skips linked directories and dangling links
+   change: app/modules/evaluations/benchmark.py: '        if path.is_symlink() and not path.is_file():\n' -> '        if False:\n'
+   tests=46 passed=39 failed=4 errors=0 skipped=3
+   failed: ['test_model_fingerprint_hashes_the_loaded_snapshot_only', 'test_committed_result_matches_this_benchmark[200-30]', 'test_committed_result_matches_this_benchmark[400-60]', 'test_committed_result_matches_this_benchmark[700-100]']
+   skipped: ['test_committed_scores_reproduce_exactly[200-30]', 'test_committed_scores_reproduce_exactly[400-60]', 'test_committed_scores_reproduce_exactly[700-100]']
+   target test_model_fingerprint_hashes_the_loaded_snapshot_only: FAILED (caught)
+
+== retrieved-tampered: a case's ranking edited without its metrics
+   change: evals/results/retrieval-v2-c400-o60.json: cases[0].retrieved: first doc swapped with the next different doc
+   tests=46 passed=42 failed=1 errors=0 skipped=3
+   failed: ['test_committed_summaries_reconcile_with_their_cases[400-60]']
+   skipped: ['test_committed_scores_reproduce_exactly[200-30]', 'test_committed_scores_reproduce_exactly[400-60]', 'test_committed_scores_reproduce_exactly[700-100]']
+   target test_committed_summaries_reconcile_with_their_cases[400-60]: FAILED (caught)
+
+
+Expected: score-drift is NOT caught on macOS, because the only test that compares scores
+byte for byte is skipped off Linux aarch64 (3 SKIPPED above). Part 2 runs it where it is not skipped.
+
+Part 2: Linux aarch64 (devagent-gates:5a027a17db8a6bf9, --network none, copy mounted read-only,
+Python 3.12.16). Calls test_committed_scores_reproduce_exactly for each committed file, first on
+the unmutated copy (baseline), then on the score-drift copy (cases[0].retrieved[0].score + 0.0001
+in retrieval-v2-c400-o60.json). It is a direct call of the test function, not a pytest run.
+Command: docker run ... devagent-gates:5a027a17db8a6bf9 uv run python strict.py
+
+== baseline
+platform Linux-aarch64 python 3.12.16 benchmark /work/api/app/modules/evaluations/benchmark.py
+test_committed_scores_reproduce_exactly[200-30]: PASS
+test_committed_scores_reproduce_exactly[400-60]: PASS
+test_committed_scores_reproduce_exactly[700-100]: PASS
+== score-drift
+platform Linux-aarch64 python 3.12.16 benchmark /work/api/app/modules/evaluations/benchmark.py
+test_committed_scores_reproduce_exactly[200-30]: PASS
+test_committed_scores_reproduce_exactly[400-60]: FAILED (AssertionError, '<no message>')
+test_committed_scores_reproduce_exactly[700-100]: PASS
+
+Result: every one of the 18 mutations made its target test fail on the platform where that test
+runs. 17 were caught on macOS, and score-drift was caught on Linux.

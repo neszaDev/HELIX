@@ -1,6 +1,7 @@
 """In-process fastembed model, loaded once per process from bundled files; never downloads."""
 
 from functools import cache
+from pathlib import Path
 from typing import Any
 
 from fastembed import TextEmbedding
@@ -37,6 +38,15 @@ def token_spans(text: str) -> list[tuple[int, int]]:
 def query_tokens(text: str) -> list[str]:
     """The model's tokens for `text`, without special tokens (eval diagnostics)."""
     return list(_tokenizer().encode(text, add_special_tokens=False).tokens)
+
+
+def model_dir() -> Path:
+    """The snapshot directory the model was loaded from (eval fingerprint)."""
+    # shortcut: reads fastembed's private _model_dir; if an upgrade drops it this raises.
+    path = getattr(_model().model, "_model_dir", None)
+    if path is None:
+        raise RuntimeError("fastembed does not expose the loaded model directory")
+    return Path(path)
 
 
 def count_tokens(text: str) -> int:

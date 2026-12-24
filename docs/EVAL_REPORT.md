@@ -86,11 +86,11 @@ At 0.60, 58 of the 60 cases pass.
 
 ### 4.3 Retrieval dataset v2 (178 cases, no model calls, deterministic)
 
-A fictional portfolio benchmark: two invented retailers, synthetic documents, hand-written labels. It is harder than `helix-core` and is not representative of any real workload. Sources: `api/evals/results/retrieval-v2-c{200-o30,400-o60,700-o100}.json`, dataset version `2-edf9fe9c`, threshold 0.60, `BAAI/bge-small-en-v1.5`, run on Linux aarch64 in the sandbox image (`config.platform`). Schema, label checks and metric definitions: `api/evals/README.md`.
+A fictional portfolio benchmark: two invented retailers, synthetic documents, hand-written labels. It is harder than `helix-core` and is not representative of any real workload. Sources: `api/evals/results/retrieval-v2-c{200-o30,400-o60,700-o100}.json`, dataset version `2-edf9fe9c`, threshold 0.60, `BAAI/bge-small-en-v1.5`, run on Linux aarch64 in the `devagent-gates` image with no network (`config.platform`; Python 3.12.16, fastembed 0.10.0, numpy 2.5.5, onnxruntime 1.32.0, pypdf 7.4.2, tokenizers 0.23.3 in `config.versions`). Schema, label checks and metric definitions: `api/evals/README.md`.
 
-24 of the 178 queries (24 of the 27 Thai-language queries) are unreadable for the embedding model: every token is `[UNK]`, so the 24 collapse to 3 distinct encodings and their ranking does not depend on the query. They are reported apart and left out of every number below. That leaves 133 answerable cases, 15 no-answer cases and 6 hidden-answer cases (the answer exists only in a document the tenant must not see).
+24 of the 178 queries (24 of the 27 Thai-language queries) are unreadable for the embedding model: every token is `[UNK]`, so the 24 collapse to 3 distinct encodings and their ranking does not depend on the query. They are reported apart and left out of the headline numbers below, which are **readable queries only**. That leaves 133 answerable cases, 15 no-answer cases and 6 hidden-answer cases (the answer exists only in a document the tenant must not see). The all-case numbers and the unreadable outcomes follow the tables.
 
-Answerable cases by chunking (top 10 ranked, product `top_k` = 5):
+Readable answerable cases by chunking (top 10 ranked, product `top_k` = 5):
 
 | Chunk tokens / overlap | Chunks | doc recall@1 | @5 | @10 | evidence recall@5 | kept recall@5 | MRR@10 | nDCG@5 | chunk precision@5 | doc precision@5 | grounded |
 |---|---|---|---|---|---|---|---|---|---|---|---|
@@ -98,7 +98,19 @@ Answerable cases by chunking (top 10 ranked, product `top_k` = 5):
 | **400 / 60 (default)** | 53 | 0.6554 | 0.9261 | 0.9925 | 0.9173 | 0.7682 | 0.8438 | 0.8407 | 0.3383 | 0.2925 | 0.797 |
 | 700 / 100 | 51 | 0.6554 | 0.9223 | 0.9962 | 0.9135 | 0.7719 | 0.8485 | 0.8422 | 0.3263 | 0.2837 | 0.8045 |
 
-A random ranking would score doc recall@1 ≈ 0.057 and @5 ≈ 0.27 (`chance_doc_recall@k`, every setting). The three settings differ by at most 0.017 on any recall: one or two cases. That is not enough to rank them, so the default stays 400/60.
+A random ranking would score doc recall@1 ≈ 0.057 and @5 ≈ 0.27 (`chance_doc_recall@k`, every setting). The three settings differ by at most 0.017 on any recall: one or two cases. That is not enough to rank them, so the default stays 400/60. They are close by construction: 33 of 35 documents chunk identically at 400/60 and 700/100 (only documents 26 and 27 differ), 22 of 35 at 200/30 and 400/60, and each Kanok document is a single chunk in all three.
+
+doc recall@1 has a ceiling below 1: 28 of the 133 readable answerable cases have more than one relevant document, and one rank can hold only one of them, so the best possible doc recall@1 is 0.8885. At least one relevant document is first in 0.7594 of cases.
+
+All cases, readable and unreadable together (`summary.all_cases`):
+
+| Chunk tokens / overlap | Answerable | doc recall@1 | @5 | @10 | evidence recall@5 | kept recall@5 | MRR@10 | nDCG@5 | grounded | no-answer false positives |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 200 / 30 | 155 | 0.5892 | 0.9183 | 0.9871 | 0.9108 | 0.6989 | 0.7801 | 0.7929 | 0.7226 | 10 of 17 (0.5882) |
+| **400 / 60** | 155 | 0.5753 | 0.9108 | 0.9935 | 0.9032 | 0.6849 | 0.7768 | 0.7872 | 0.7097 | 10 of 17 (0.5882) |
+| 700 / 100 | 155 | 0.5753 | 0.9075 | 0.9968 | 0.9 | 0.6882 | 0.7808 | 0.7884 | 0.7161 | 10 of 17 (0.5882) |
+
+Unreadable queries (`summary.unreadable_queries`, the same at every setting): 24 queries, 3 distinct encodings; 22 answerable, 2 no-answer. The 22 answerable score doc recall@1 0.0909, @5 0.8182 (chance on Kanok's 8-chunk pool: 0.625), MRR@10 0.3717, grounded 0.1818; 18 find a relevant document in the top 5, 4 do not. Both unreadable no-answer queries, `v2-na-013` and `v2-na-016`, would be answered: 2 false positives of 2.
 
 No-answer handling at 0.60, every setting: 8 of 15 no-answer cases would be answered (false-positive rate 0.5333); in 8 of the 9 with named lures, the top hit is the lure. Hidden-answer false-positive rate: 0.5 at 200/30, 0.3333 at 400/60 and 700/100. Hard negatives outrank every relevant document in 6 of 43 cases (0.1395).
 
@@ -131,7 +143,7 @@ On v1 the same threshold balanced at 0.94; on v2 no threshold separates answerab
 
 Failures at 400/60: 14 answerable cases miss a relevant document in the top 5. Six miss all of them (`v2-se-009`, `v2-se-011`, `v2-se-020`, `v2-me-009`, `v2-me-010`, `v2-bo-001`); each is found by rank 10. `v2-se-012` and `v2-md-007` miss a grade-1 document even at rank 10. Hard negatives win in `v2-ex-003`, `v2-ex-011`, `v2-se-013`, `v2-md-003`, `v2-di-008`, `v2-di-010`.
 
-Platform: the quantized ONNX model embeds slightly differently on macOS arm64 and Linux aarch64 with identical model files and library versions (one probe: cosine 0.783632 vs 0.78351), which flips near-tied ranks. The same 400/60 run on the macOS host gave doc recall@1 0.6479, @5 0.9336, evidence recall@5 0.9248, MRR@10 0.8403, rejected at 0.60 0.4762, hidden-answer false-positive rate 0.5: one case each. Results are reproducible on one platform; the test compares scores with the committed file only on the platform that wrote it.
+Platform: scores are reproducible on one platform, not bit-identical across platforms. With the same model files (`model_sha256`), library versions and code (Python differs at patch level: 3.12.14 on the host, 3.12.16 in the image), macOS arm64 scores differ from the committed Linux aarch64 scores by up to 1.3e-3 (median 2e-4), and 30 of 178 cases change their top-10 order at 400/60 (30 at 200/30, 29 at 700/100). On macOS the 400/60 readable numbers are doc recall@1 0.6479, @5 0.9336, evidence recall@5 0.9248, MRR@10 0.8403, hidden-answer false-positive rate 0.5; the small metadata category moves most (doc recall@5 0.6667 → 0.8333, one of six cases). A fresh Linux run reproduces all three committed files byte for byte; that strict comparison (`test_committed_scores_reproduce_exactly`) runs only on Linux aarch64 and is reported as skipped elsewhere (the macOS host, and GitHub's x86_64 `ubuntu-latest` runner). Every platform still checks the dataset, settings, code, model and library versions of all three files, and that their summaries add up from their cases (`api/evals/README.md`).
 
 Isolation: no returned chunk belongs to another tenant or a non-`READY` document (`filtered_foreign_hits` 0). Without the filters, 109 of 178 cases at 400/60 and 700/100 (100 at 200/30) would have such a chunk in their top 10. `test_in_memory_benchmark_matches_db_retrieval` checks every case against `rag.retrieve` on Postgres (same top-10 texts, scores within 1e-4).
 
@@ -141,7 +153,8 @@ Isolation: no returned chunk belongs to another tenant or a non-`READY` document
 - **Agent metrics describe tool calls, not whole runs.** Tool selection and tool execution can be 1.0 for a run that later failed; only the case's pass/fail reflects the run's end (since 2026-12-23).
 - **Small, easy corpus (v1).** One chunk per page saturates recall@5 at 1.0, which is why 700/100 and 400/60 tie. Dataset v2 (§4.3) is harder, but its settings still differ by only one or two cases.
 - **Thai is unreadable for the embedding model.** `bge-small-en-v1.5` turns each space-free Thai run into one `[UNK]`, so 24 of 27 Thai queries cannot be ranked. Fixing it needs a local multilingual model and a re-embed (backlog in PROGRESS).
-- **v2 is fictional and small.** 35 synthetic documents, labels written by one author, the Kanok tenant has 8 chunks. It is a portfolio benchmark, not a sample of any real workload.
+- **v2 is fictional and small.** 35 synthetic documents, labels written by one author, the Kanok tenant has 8 chunks (fewer than the 10 ranked). It is a portfolio benchmark, not a sample of any real workload.
+- **v2 scores are platform-specific.** The committed numbers are Linux aarch64; macOS differs by up to 1.3e-3 per score and in 30 of 178 rankings. Only the Linux sandbox checks the scores byte for byte; other platforms report that check as skipped. The database-backed match test needs Postgres.
 - **Threshold tuned on its own test set.** 0.60 was chosen and reported on the same 60 cases, so expect it to do worse on new questions.
 - **Same-family judge.** The judge is the same model family as the agent, and may favour its own phrasing. No human agreement study has been done.
 - **Unjudged cases count as not passed** (a `judge_error` is not a pass). The pass rate is therefore conservative when the quota cuts the judge off.
@@ -155,7 +168,8 @@ docker compose exec api python -m app.cli.run_eval --suite retrieval
 # Full suite against Groq (needs GROQ_API_KEY in env/.env and LLM_PROVIDER=groq)
 docker compose exec api python -m app.cli.run_eval --suite full --pace-s 20
 
-# Retrieval dataset v2: no database, no model calls, deterministic (writes results/retrieval-v2-c400-o60.json)
+# Retrieval dataset v2: no database, no model calls, deterministic (writes results/retrieval-v2-c400-o60.json).
+# The committed files come from the devagent-gates image (Linux aarch64, --network none); elsewhere the scores differ slightly.
 cd api && uv run --offline python -m app.cli.run_benchmark --chunk-size 400 --overlap 60 --threshold 0.60
 
 # Only the 22 agent cases (no retrieval, no judge): fits one day's free quota
