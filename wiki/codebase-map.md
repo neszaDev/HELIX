@@ -20,7 +20,7 @@ Sources: the tree at `bf849ab`; `docs/ARCHITECTURE.md` and `docs/ADR.md` for the
 ## A chat request, end to end
 
 1. The browser posts to `/api/...`; one public origin (ADR-0005). Org, user and role come from the session cookie only.
-2. `api/app/modules/agent/service.py` creates an `AgentRun` and streams the LangGraph graph from `api/app/modules/agent/graph.py`:
+2. `api/app/modules/conversations/service.py` (`_history`) gives the agent the newest stored turns, at most 10 and at most `AGENT_HISTORY_TOKENS` (default 1500), starting on a user turn. The call after a search counts history twice against the run's token budget, so untrimmed long chats stopped with `token_budget`. `api/app/modules/agent/service.py` then creates an `AgentRun` and streams the LangGraph graph from `api/app/modules/agent/graph.py`:
    `agent → (tools | finalize)`, `tools → (approval | agent)`, `approval → (agent | finalize)`.
 3. `nodes.agent` checks the iteration and token budgets, then calls `GuardedModel.call` (see [llm-providers.md](llm-providers.md)).
 4. `nodes.tools` validates arguments with each tool's pydantic model and runs allowlisted tools from `api/app/modules/tools/registry.py`. Read tools: `search_knowledge`, `get_order_status`, `lookup_product`. The one write, `create_support_ticket`, parks the run at `approval` (a LangGraph interrupt kept in the Postgres checkpointer) until a human decides via `api/app/modules/agent/approval.py`.

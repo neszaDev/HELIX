@@ -918,6 +918,38 @@ Findings from the read-only discovery report of 2026-12-24 (N1–N6), fixed test
 - gitleaks over `b166dbd..4021404` (12 commits): no leaks. The devagent audit chain is intact.
 - No push, deploy, provisioning, DNS change, Groq call or `env/.env` access. The source branches and every backup are kept.
 
+## 2026-12-24 · M-19: a long chat no longer stops on the token budget (branch `product-history-budget`, from `6680de2`)
+
+- **Problem.** `_history` (`api/app/modules/conversations/service.py`) sent the last 10 stored turns, whatever their size. `nodes.agent` stops a run with `token_budget` (FAILED) when the tokens already used, the estimate for the next call and `llm_max_output_tokens` together exceed `AGENT_MAX_TOKENS_PER_RUN` (12000). The call after a search counts history twice: once in the input already spent, once in the next estimate. So in a chat whose recent turns were long, every new question failed with "I stopped because this request hit the run's token budget".
+- **Change.**
+  - `_history(db, conv_id, budget)` keeps the newest turns, at most 10, while their `count_tokens` total stays within `AGENT_HISTORY_TOKENS`. It stops at the first turn that does not fit, and drops a leading assistant turn, so history always starts on a question.
+  - New setting `agent_history_tokens = Field(1500, ge=0)`, also in `env/.env.example`.
+  - Unchanged: the API contract, SSE events, the approval resume (it reuses the checkpointed state) and the eval suites (they pass no history).
+  - The org scope is unchanged: `_history` runs only after `get_own`.
+- **Sizing.**
+  - Measured with the bge tokenizer: system prompt plus tool schemas 1239 tokens; a 4000-character English question about 889 tokens.
+  - With 5×400 retrieved tokens, 1024 output and the 1.15 estimate margin, the call after one search fits with about 330 tokens to spare (independent review's arithmetic).
+- **Acceptance criteria.**
+  1. A chat with 10 stored turns of about 600 tokens each answers an order question. It answers a 4000-character question after a search returns top_k chunks. Both runs end COMPLETED.
+  2. History holds the newest turns within the budget and starts on a user turn.
+  3. Short turns still give the last 10.
+  4. A newest turn larger than the budget gives no history.
+  5. A negative budget is rejected.
+- **Tests** (`api/tests/test_history_budget.py`, 7 tests, fake model, no network):
+  - RED: the long-chat test ended `FAILED` (`done` event `status: FAILED`), and the unit tests failed with `TypeError: _history() takes 2 positional arguments but 3 were given`.
+  - Mutation check: with `AGENT_HISTORY_TOKENS=1000000` (the fix in effect off), both long-chat tests fail.
+  - Results: API 318 passed, 0 failed, 0 skipped; ruff, format and `mypy app` clean (helix-e2e Postgres :15432).
+- **Independent review** (fresh-context reviewer): no CRITICAL or HIGH findings.
+  - MEDIUM, comment overstated the headroom: fixed. The comment now says the default covers one search and an English question, and that a second tool call or a digit-heavy question can still hit `token_budget`.
+  - MEDIUM, the end-to-end test only covered the order path: fixed by `test_a_long_chat_answers_a_long_question_after_a_search` (6 chunks seeded, top_k returned, a 4000-character question).
+  - LOW, no lower bound: fixed with `ge=0` and `test_a_negative_history_budget_is_rejected`.
+  - LOW, deferred (pre-existing): `count_tokens` loads the tokenizer on the event loop the first time a fresh worker serves a chat with history; `budget_estimate` already did this one step later.
+  - LOW, accepted: when the newest stored message is a user turn, a full window of 10 loses its oldest assistant turn, leaving 9.
+- **Limits.**
+  - The fake model counts words, so the test's spent-input count is lower than a real provider's. The headroom against Groq's tokenizer is unverified: that would need a real-model run, which needs approval.
+  - A turn with two tool calls (an order lookup, then a search) can still exceed 12000 even with no history; that is the per-run budget's design and is not changed here.
+  - The history budget is a fixed number, not derived from `AGENT_MAX_TOKENS_PER_RUN`. Lower both together.
+
 ## Definition of Done (master prompt §11)
 
 - [x] Product documentation exists (`PRODUCT.md`, `docs/PRD.md`)
