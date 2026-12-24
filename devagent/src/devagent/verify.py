@@ -55,6 +55,7 @@ class GateResult:
     duration_ms: int
     log_path: str | None
     tail: str
+    required: bool = True  # False only when the gate does not apply to this change (N1)
 
 
 def _expand(gate: Gate, tests: Sequence[str], root: str) -> list[str] | None:
@@ -75,10 +76,24 @@ def _expand(gate: Gate, tests: Sequence[str], root: str) -> list[str] | None:
 
 
 def _skip(
-    gate: Gate, expect: str, reason: str, result: str = "SKIPPED", command: str = ""
+    gate: Gate,
+    expect: str,
+    reason: str,
+    result: str = "SKIPPED",
+    command: str = "",
+    required: bool = True,
 ) -> GateResult:
     return GateResult(
-        gate.name, command or shlex.join(gate.command), expect, result, reason, None, 0, None, ""
+        gate.name,
+        command or shlex.join(gate.command),
+        expect,
+        result,
+        reason,
+        None,
+        0,
+        None,
+        "",
+        required,
     )
 
 
@@ -121,14 +136,16 @@ def run_gates(
     refusal: list[str | None] = []  # the executor's preflight, asked once per call
     for gate in gates:
         if change_class != "mixed" and not ({"any", change_class} & gate.classes):
-            results.append(_skip(gate, expect, f"not required for change class {change_class}"))
+            reason = f"not required for change class {change_class}"
+            results.append(_skip(gate, expect, reason, required=False))
             continue
         if gate.unsupported:
             results.append(_skip(gate, expect, gate.unsupported))
             continue
         argv = _expand(gate, tests, str(cwd) if gate.host else executor.workdir(cwd))
         if argv is None:
-            results.append(_skip(gate, expect, "no planned test matches this gate"))
+            reason = "no planned test matches this gate"
+            results.append(_skip(gate, expect, reason, required=False))
             continue
         if gate.host:  # config allows only `git diff` here; never an external diff or textconv
             try:
@@ -185,6 +202,13 @@ def run_gates(
 
 
 def met(results: Sequence[GateResult], expect: str) -> tuple[bool, str]:
+    """True only when every gate the change requires produced `expect`. A required gate that
+    was not run (unsupported) is UNVERIFIED, never satisfied (N1)."""
+    not_run = [
+        f"{r.gate} not run ({r.reason})" for r in results if r.required and r.result == "SKIPPED"
+    ]
+    if not_run:
+        return False, f"UNVERIFIED: required gate {'; '.join(not_run)}"
     ran = [r for r in results if r.result != "SKIPPED"]
     unverified = [r.gate for r in ran if r.result == "UNVERIFIED"]
     if unverified:

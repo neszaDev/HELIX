@@ -108,6 +108,40 @@ def match_any(path: str, patterns: Iterable[str]) -> bool:
     return False
 
 
+# Change classes from the paths a diff touches (N1). The Planner's class is a claim; gates follow
+# the union of the claim and the diff, and anything unrecognised needs every gate ("mixed").
+API_PATHS = ("api/**",)
+WEB_PATHS = (
+    "src/**",
+    "public/**",
+    "tests/e2e/**",
+    "next.config.*",
+    "next-env.d.ts",
+    "tsconfig.json",
+    "eslint.config.*",
+    "postcss.config.*",
+    "vitest.config.*",
+    "playwright.config.*",
+)
+DOC_PATHS = ("docs/**", "wiki/**", "*.md")
+
+
+def diff_class(planned: str, paths: Iterable[str]) -> str:
+    found = {planned}
+    for p in paths:
+        if match_any(p, API_PATHS):
+            found.add("api")
+        elif match_any(p, WEB_PATHS):
+            found.add("web")
+        elif match_any(p, DOC_PATHS):
+            found.add("docs")
+        else:
+            return "mixed"
+    if len(found) > 1:
+        found.discard("docs")  # docs ride along with a code change
+    return found.pop() if len(found) == 1 else "mixed"
+
+
 def is_env_file(path: str) -> bool:
     name = PurePosixPath(path).name.casefold()
     return (name == ".env" or name.startswith(".env.")) and not name.endswith(".example")

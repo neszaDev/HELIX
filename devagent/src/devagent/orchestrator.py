@@ -18,7 +18,7 @@ from typing import Any
 
 from devagent.config import Config
 from devagent.faults import fault_point
-from devagent.policy import Tier, classify, diff_gate
+from devagent.policy import Tier, classify, diff_class, diff_gate
 from devagent.redact import redact, redact_json_text
 from devagent.roles import validate
 from devagent.runtime.base import Assignment, Runtime, SessionResult, SessionStatus
@@ -488,10 +488,14 @@ class Orchestrator:
             raise Halt(S.BLOCKED, "nothing to verify: no GREEN or FIX attempt")
         ws = self._workspace(run)
         tests = [t["path"] for t in plan.get("tests_to_add", [])]
+        # the diff decides which gates apply, not only the plan's claim (N1)
+        change = diff_class(
+            plan["change_class"], [f.path for f in self.workspaces.changed_files(ws)]
+        )
         results = run_gates(
             ws.path,
             [*self.config.red_gates, *self.config.gates],
-            plan["change_class"],
+            change,
             "PASS",
             self._dir(run, "logs"),
             tests,
@@ -638,7 +642,11 @@ class Orchestrator:
             )
         )
         lines = [f"# {task['title']}", "", f"Plan: {plan['summary']}", "", "## Gates", ""]
-        lines += [f"- {g['gate']}: {g['result']} (expect {g['expect']})" for g in gates]
+        lines += [
+            f"- {g['gate']}: {g['result']} (expect {g['expect']})"
+            + (f": {g['reason']}" if g["result"] != "PASS" and g["reason"] else "")
+            for g in gates
+        ]
         lines += ["", "## Deferred findings", ""]
         lines += [f"- {d['severity']} {d['file'] or ''}: {d['summary']}" for d in deferred] or [
             "- none"
