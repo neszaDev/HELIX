@@ -114,6 +114,13 @@ exit $rc
 EOF
 ENV NEXT_TELEMETRY_DISABLED=1
 
+# The e2e gate (scripts/e2e_sandbox.sh, N8a): Chromium for Playwright and psql for its sql helper.
+# DEVAGENT_SANDBOX marks this image; tests/e2e/isolation.ts allows its sandbox target only here.
+ENV PLAYWRIGHT_BROWSERS_PATH=/opt/ms-playwright DEVAGENT_SANDBOX=1
+RUN pnpm exec playwright install --with-deps --only-shell chromium \
+ && apt-get update && apt-get install -y --no-install-recommends postgresql-client \
+ && rm -rf /var/lib/apt/lists/* /root/.cache
+
 # API environment outside /work, with the dev group (pytest, ruff, mypy).
 ENV UV_PROJECT_ENVIRONMENT=/opt/api-venv UV_LINK_MODE=copy UV_COMPILE_BYTECODE=1
 COPY api/pyproject.toml api/uv.lock api/.python-version /opt/api/

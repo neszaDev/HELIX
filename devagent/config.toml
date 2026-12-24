@@ -133,8 +133,12 @@ command = ["scripts/smoke_compose.sh"]
 classes = ["infra"]
 unsupported = "needs the host Docker socket"
 
+# API, web and Chromium in one gate container beside the throwaway Postgres (N8a). A worktree
+# cut from a base without the script cannot run it: UNVERIFIED, never a pass.
 [[gates]]
 name = "e2e"
-command = ["pnpm", "e2e"]
+command = ["scripts/e2e_sandbox.sh"]
 classes = ["api", "web"]
-unsupported = "needs the host Docker socket"
+timeout_s = 1800
+services = ["postgres"]
+precheck = ["test", "-x", "scripts/e2e_sandbox.sh"]

@@ -76,3 +76,55 @@ describe("e2eTarget", () => {
     expect(() => e2eTarget(ok, fakeDocker([...DEV, ...E2E, extra]))).toThrow(/2 db containers/);
   });
 });
+
+// The devagent e2e gate (finding N8a): API, web and browser in one container on an internal
+// network whose only other member is a throwaway Postgres. There is no docker there.
+describe("e2eTarget in the devagent sandbox", () => {
+  const sb = {
+    E2E_TARGET: "sandbox",
+    DEVAGENT_SANDBOX: "1",
+    WEB_URL: "http://localhost:3000",
+    E2E_DATABASE_URL: "postgresql://helix:helix@devagent-pg-ab12:5432/helix",
+  };
+  const noDocker: Docker = () => {
+    throw new Error("the sandbox has no docker");
+  };
+
+  it("queries the sandbox database inside the gate container", () => {
+    expect(e2eTarget(sb, noDocker, true)).toEqual({
+      project: "devagent-sandbox",
+      db: sb.E2E_DATABASE_URL,
+      webUrl: sb.WEB_URL,
+      sandbox: true,
+    });
+  });
+
+  it("refuses sandbox mode outside a container (on the developer's machine)", () => {
+    expect(() => e2eTarget(sb, noDocker, false)).toThrow(/only inside the devagent sandbox/);
+  });
+
+  it("refuses sandbox mode without the sandbox image's marker", () => {
+    expect(() => e2eTarget({ ...sb, DEVAGENT_SANDBOX: undefined }, noDocker, true)).toThrow(
+      /only inside the devagent sandbox/,
+    );
+  });
+
+  it("refuses when E2E_DATABASE_URL is not set", () => {
+    expect(() => e2eTarget({ ...sb, E2E_DATABASE_URL: undefined }, noDocker, true)).toThrow(/E2E_DATABASE_URL/);
+  });
+
+  it.each(["localhost:5432", "127.0.0.1:5432", "[::1]:5432", "host.docker.internal:5432", "host.docker.internal:15432"])(
+    "refuses a database on the host (%s)",
+    (host) => {
+      expect(() => e2eTarget({ ...sb, E2E_DATABASE_URL: `postgresql://helix:helix@${host}/helix` }, noDocker, true)).toThrow(
+        /the sandbox's own Postgres/,
+      );
+    },
+  );
+
+  it("refuses a web address outside the container", () => {
+    expect(() => e2eTarget({ ...sb, WEB_URL: "http://host.docker.internal:3000" }, noDocker, true)).toThrow(
+      /local address/,
+    );
+  });
+});

@@ -56,6 +56,9 @@ CLI (the package is not installed, so set `PYTHONPATH=src`): `PYTHONPATH=src uv 
 - The Planner chose the change class, and the class picked the gates: a plan that said "api" while editing `src/` skipped every web gate. VERIFY now takes the class from the diff paths (`policy.diff_class`); unknown paths make it `mixed`, which needs every gate (`tests/test_n1_gates.py`).
 - The `stack-up` gate named `-p helix`, the author's own stack (N2). `load_config` now refuses any compose gate without `-p helix-e2e`; `stack-up` and `smoke` apply only to `mixed` diffs (commit `1fa9bf3`).
 - API tests defaulted to `localhost:5432` and drop databases there (N4). See [[dev-loop]] for the `TEST_PG` guard.
+- `next build` runs offline in the sandbox (commit `e0db1c3`). The image captures the Google Fonts responses at build time with Next's own parser, URL builder and fetcher, and the build reads them through `NEXT_FONT_GOOGLE_MOCKED_RESPONSES`. Turbopack does not read font files from a local path in that CSS ("request should be cloneable"); it fetches them over HTTP, so `/opt/fonts/with-fonts` serves them on the container's loopback while the gate runs. The emitted woff2 files matched Google's byte for byte.
+- The e2e gate is `scripts/e2e_sandbox.sh`: migrate, seed and record the showcase on the throwaway Postgres; then uvicorn, the standalone web build and Playwright, all in one gate container. `tests/e2e/isolation.ts` allows `E2E_TARGET=sandbox` only when `DEVAGENT_SANDBOX=1` (set by the image) and `/.dockerenv` exist, and refuses a host database. `test_a_gate_beside_postgres_cannot_reach_the_developer_stack` probes ports 5432, 8000 and 3000 through every host alias. A plain container reached all three; removing `--internal` made the test fail.
+- Worktrees cut from a base without the script get the e2e gate UNVERIFIED from its precheck, never a pass.
 
 ## Lessons from the sandbox (A2, 2026-12-24)
 

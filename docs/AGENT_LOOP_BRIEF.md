@@ -130,7 +130,7 @@ Run from the repo root unless the command `cd`s. Every `docker compose` command 
 | Web | `pnpm test && pnpm lint && pnpm typecheck && API_ORIGIN=http://localhost:8000 pnpm build` | |
 | Bundle secrets | `scripts/check_bundle_secrets.sh` | After a build |
 | Stack | `docker compose up -d --build --wait` then `SMOKE_WEB_URL=http://localhost:13000 SMOKE_API_URL=http://localhost:18000 scripts/smoke_compose.sh` | helix-e2e; the override forces the `fake` model. End with `docker compose down -v` |
-| E2E | `pnpm e2e` | Needs the isolated `helix-e2e` stack (`docker/compose.e2e.yml`, variables in its header) and a prior smoke run against it (it records the replay showcase). The suite refuses any other target. About 1 minute for 33 tests |
+| E2E | `pnpm e2e` | Needs the isolated `helix-e2e` stack (`docker/compose.e2e.yml`, variables in its header) and a prior smoke run against it (it records the replay showcase). The suite refuses any other target. About 1 minute for 33 tests. devagent's own e2e gate runs `scripts/e2e_sandbox.sh` inside its sandbox instead (no Compose) |
 | Rebuild one service | `docker compose up -d --build --wait web` (or `api`), helix-e2e | Containers run built images; forgetting this tests old code |
 | Workflows | `docker run --rm -v "$PWD:/repo" -w /repo rhysd/actionlint:latest -color` | Needs a git repo |
 | Secrets in history | `docker run --rm -v "$PWD:/repo" zricethezav/gitleaks:latest git /repo --redact --exit-code 1` | |

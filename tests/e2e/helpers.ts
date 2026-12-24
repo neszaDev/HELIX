@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import { join } from "node:path";
 
 import { test as base, expect, type Locator, type Page } from "@playwright/test";
@@ -13,6 +14,9 @@ let target: Target | undefined;
 // (which would pick whatever project the working directory names, usually the developer's).
 export const sql = (query: string) => {
   target ??= e2eTarget(process.env, docker);
+  if (target.sandbox) {
+    return execFileSync("psql", [target.db, "-Atc", query], { timeout: 20_000 }).toString().trim();
+  }
   return docker(["exec", target.db, "psql", "-U", "helix", "-d", "helix", "-Atc", query]);
 };
 

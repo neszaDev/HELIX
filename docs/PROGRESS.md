@@ -797,6 +797,35 @@ Findings from the read-only discovery report of 2026-12-24 (N1–N6), fixed test
   - The CI change is checked by actionlint only, because nothing is pushed.
   - None of this is on `m9-deploy-readiness`, the base the agent's worktrees are cut from (N3). That merge needs the author's approval.
 
+## 2026-12-24 · devagent: web-build and e2e run inside the sandbox (N8a, branch `m9-e2e-isolation`)
+
+- Part 1, commit `e0db1c3`: `web-build` and `bundle-secrets` are supported offline.
+  - The sandbox image captures the Google Fonts CSS and font files at build time, with Next's own parser, URL builder and fetcher, from `src/app/layout.tsx` (now a manifest).
+  - `/opt/fonts/with-fonts` serves the captured files on the gate container's loopback, because Turbopack fetches every font file over HTTP.
+  - No product code changed, and the gate still runs the same `next build`.
+  - Evidence, on a worktree of `m9-deploy-readiness` in the no-network sandbox: web-build exit 0 and bundle-secrets exit 0. All 10 emitted woff2 files are byte-identical to those fetched from Google on the host.
+  - The first attempt, which pointed the CSS at local file paths, failed under Turbopack. That failure is why the loopback server exists.
+- Part 2: the `e2e` gate is supported. `scripts/e2e_sandbox.sh`:
+  - migrates, seeds and records the showcase on the sandbox's throwaway Postgres;
+  - starts uvicorn and the standalone web build of the worktree;
+  - runs Playwright with Chromium (headless shell) from the image;
+  - runs in one gate container on an internal network with no Docker socket.
+- Guards:
+  - `tests/e2e/isolation.ts` has a sandbox target that requires `DEVAGENT_SANDBOX=1` and `/.dockerenv` and refuses a host database (10 Vitest tests, seen RED first);
+  - the script refuses to run outside the sandbox;
+  - a precheck makes the gate UNVERIFIED on worktrees without the script.
+- Gates:
+  - e2e gate in the sandbox, on a worktree of `HEAD` plus these changes: **33 passed (1.9 min)**, exit 0;
+  - on a worktree of `m9-deploy-readiness`: `e2e` UNVERIFIED ("precheck failed"), and `met` returns `UNVERIFIED: e2e`;
+  - `test_a_gate_beside_postgres_cannot_reach_the_developer_stack` passed. Its control: a plain container reached `host.docker.internal` on 5432, 8000 and 3000. Mutation: without `--internal`, it failed with `REACHED host.docker.internal:5432`;
+  - the developer's `helix-db-1`, `helix-api-1` and `helix-web-1` had the same ids and start times before and after; no gate container or network was left;
+  - devagent: 543 passed; ruff, format and mypy clean;
+  - Vitest: 204 passed; lint and typecheck clean; shellcheck clean.
+- Limits:
+  - Gates read the base branch's manifests and scripts. Until `m9-e2e-isolation` is merged into `m9-deploy-readiness`, every agent worktree gets `e2e` UNVERIFIED, so API and web tasks block. That merge needs the author's approval (N3).
+  - A task that edits `src/app/layout.tsx` gets UNVERIFIED gates until `devagent sandbox build` is rerun.
+  - The gate container shares the sandbox limits (4 GB, 4 CPUs). The run above fitted, but no margin was measured.
+
 ## Definition of Done (master prompt §11)
 
 - [x] Product documentation exists (`PRODUCT.md`, `docs/PRD.md`)

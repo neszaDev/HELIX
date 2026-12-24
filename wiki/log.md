@@ -32,3 +32,6 @@ No page change needed beyond `dev-loop.md`; the merge and archive are recorded i
 
 ## [2026-12-24] ingest | gate hardening N1, N2, N4
 Updated `devagent.md` (new section on the discovery audit; SKIPPED gates; discovery_ref) from commits `3ef6058` and `1fa9bf3`, and `dev-loop.md` (API and Stack rows, `TEST_PG` guard) from `api/tests/conftest.py` and the 2026-12-24 PROGRESS entry.
+
+## [2026-12-24] ingest | sandbox web-build and e2e gate (N8a)
+Updated `devagent.md` (offline fonts, the Turbopack HTTP fetch, the e2e gate and its proofs) from commit `e0db1c3`, `scripts/e2e_sandbox.sh`, `tests/e2e/isolation.ts` and the 2026-12-24 PROGRESS entry.
