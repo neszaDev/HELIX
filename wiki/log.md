@@ -71,3 +71,6 @@ Updated `evaluations.md` (verdicts cached by `judge_key`: version, case, judge p
 
 ## [2026-12-24] ingest | M-19 and M-29 merged
 `product-history-budget` and `product-judge-cache` merged into `m9-deploy-readiness` (`49402cf`, `849af0f`); `codebase-map.md` and `evaluations.md` already describe the merged code. Evidence in the PROGRESS entry of the same name.
+
+## [2026-12-24] ingest | retrieval dataset v2
+Updated `evaluations.md` (v2 suite and command; traps: version covers the corpus, committed c400 file is pinned by a test, unreadable Thai queries, NFKC evidence, top-5 vs top-10 metrics, small Kanok pool) from `api/app/modules/evaluations/benchmark.py`, `api/evals/README.md` and the PROGRESS entry "Retrieval dataset v2".

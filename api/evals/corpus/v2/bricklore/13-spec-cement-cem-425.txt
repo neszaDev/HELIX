@@ -1,0 +1,12 @@
+Synthetic demo document. Bricklore Supply Co. (demo) is a fictional company created for the HELIX AI portfolio project. Nothing here describes a real business.
+
+Product Data Sheet: General Purpose Cement CEM I 42.5N, product code CEM-425-25.
+
+Description
+A Portland cement of strength class 42.5N for structural concrete, precast work and general building. Supplied in 25 kg paper bags, 40 bags to a pallet.
+
+Strength
+Minimum compressive strength after 28 days is 42.5 MPa. The N means normal early strength.
+
+Use
+Suitable for foundations, slabs, reinforced concrete and high-strength mortars. Use within 3 months of the date on the bag.

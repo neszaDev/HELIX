@@ -1,0 +1,19 @@
+Bricklore Supply Co. (demo) | Timber and Sheet Materials
+Synthetic demo document. Bricklore Supply Co. (demo) is a fictional company created for the HELIX AI portfolio project. Nothing here describes a real business.
+
+Timber and Sheet Materials Guide.
+
+1. Cutting service
+The cutting centre at the Harbour Road branch cuts timber and sheet materials to size. The first 10 cuts on an order are free, then each cut costs 0.50 euros. Cuts are accurate to plus or minus 2 mm. Cut-to-size materials cannot be returned.
+
+2. Treated timber
+Use class UC3 timber is treated for outdoor use above ground, such as decking boards and fence rails. Use class UC4 timber is treated for ground contact, such as fence posts and sleepers.
+Page 1 of 2
+---page---
+Bricklore Supply Co. (demo) | Timber and Sheet Materials
+3. Sheet sizes
+Plywood, OSB and MDF sheets are 2440 by 1220 mm. Moisture-resistant MDF is for humid rooms indoors and must not be used outside.
+
+4. Storing timber
+Store timber flat and off the ground, on bearers spaced no more than 600 mm apart, and under cover.
+Page 2 of 2

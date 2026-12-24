@@ -1,0 +1,12 @@
+Synthetic demo document. Bricklore Supply Co. (demo) is a fictional company created for the HELIX AI portfolio project. Nothing here describes a real business.
+
+Product Data Sheet: Multicem CEM II/A-LL 32.5R, product code CEM-325-25.
+
+Description
+A Portland-limestone cement of strength class 32.5R for mortar, render and general non-structural concrete. Supplied in 25 kg plastic bags, 48 bags to a pallet.
+
+Strength
+Minimum compressive strength after 28 days is 32.5 MPa. The R means rapid early strength, which helps in cool weather.
+
+Use
+Suitable for bricklaying and blocklaying mortar, render, garden paths and fence post footings. Not recommended for reinforced structural concrete. Plastic bags keep for 6 months.

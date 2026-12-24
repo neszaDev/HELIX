@@ -1,0 +1,18 @@
+Synthetic demo document. Bricklore Supply Co. (demo) is a fictional company created for the HELIX AI portfolio project. Nothing here describes a real business.
+
+Customer Data Handling for Support Agents
+
+Verifying the caller
+Before discussing an order or account, verify the caller with two of: the order number, the delivery postcode, the trade account number, or the date of the last delivery. Never ask for a full card number; the last four digits are enough to identify a payment.
+
+Retention periods
+Order and invoice records are kept for 6 years. Call recordings are kept for 90 days. Support tickets are kept for 3 years after they are closed.
+
+Marketing consent
+When a customer withdraws marketing consent, the change must be made within 2 working days.
+
+Access and deletion requests
+A request from a customer to see or delete their personal data must be forwarded to privacy@bricklore.example within 1 working day. The legal deadline to respond is 30 days. Agents must not confirm or deny what data is held.
+
+Sending documents
+Statements, invoices and quotes are only sent to an email address already recorded on the order or account.

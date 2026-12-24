@@ -1,0 +1,27 @@
+Synthetic demo document. Bricklore Supply Co. (demo) is a fictional company created for the HELIX AI portfolio project. Nothing here describes a real business.
+
+Pitched Roofing Products Guide
+
+Minimum roof pitch
+Every roof covering has a minimum pitch below which rain can be driven back under the laps. Concrete interlocking tiles can be laid on roofs with a pitch of at least 17.5 degrees. Plain clay tiles need a pitch of at least 35 degrees, because they rely on a double lap rather than an interlock. Natural slate can be laid from 20 degrees with a headlap of at least 100 mm, and the headlap should be increased on exposed sites and on long rafters. If a customer's roof is below the minimum pitch for the tile they have chosen, the agent should suggest a different covering rather than a different fixing method, because extra nails do not stop wind-driven rain.
+
+Battens and counter-battens
+Roof battens are treated softwood and are sold graded for roofing. Use 25 by 38 mm battens for rafters up to 450 mm centres and 25 by 50 mm battens for rafters up to 600 mm centres. Battens must span at least three rafters and joints must be staggered so that no two joints sit on the same rafter in adjacent courses. Counter-battens are needed when a rigid board sits on top of the rafters, so that water reaching the membrane can drain down to the eaves.
+
+Underlay and membranes
+A breathable membrane is laid horizontally, starting at the eaves, with horizontal laps of at least 150 mm and vertical laps made over a rafter. On an unventilated roof the membrane must be vapour permeable. Leave a drape of about 10 mm between rafters so that water can run under the battens to the eaves instead of collecting behind them. The membrane must not be left exposed to sunlight for more than the period stated by the manufacturer, usually 3 months.
+
+Lead flashings
+Lead is sold by code, which describes its thickness. Code 4 lead is used for most flashings and soakers against walls and chimneys. Use Code 5 lead for valleys and gutters, where the lead carries more water and takes more foot traffic. To allow for thermal movement, fit no single piece longer than 1.5 metres; longer runs are made from several pieces with laps or expansion joints. Patinate new lead with patination oil to stop white staining running down the tiles.
+
+Ridges and hips
+Ridge and hip tiles can be bedded in mortar or fixed with a dry-fix system. For bedding, use a mortar of 1 part cement to 3 parts sharp sand. Dry-fix systems are mechanically fixed, need no mortar and are required by many tile manufacturers for their warranty on new roofs. Every ridge tile must be mechanically fixed, whichever method is used.
+
+Fixing tiles
+Tiles at the eaves, verges and ridge, and around any opening, must always be nailed or clipped. On exposed sites, near the coast or on hills, every tile on the roof should be mechanically fixed. Use aluminium or stainless steel nails, never plain steel, because plain steel rusts within a few years under the tiles.
+
+Gutters and downpipes
+A 112 mm half-round gutter should be laid with a fall of about 1 in 600 towards the outlet. As a rule of thumb, allow one 68 mm downpipe for about every 50 square metres of roof area drained into the gutter. Fit gutter brackets no more than 1 metre apart, and closer in areas with heavy snow.
+
+Ordering and storage
+When ordering roof tiles, add 5 percent to the tile count for cutting and breakages, and more on roofs with many hips and valleys. Store roof tiles on edge, in rows on firm level ground, and never stacked flat, because flat stacks crack the bottom tiles. Interlocking tiles arrive on pallets of about 240 tiles. The crane can only lift a pallet onto a scaffold loading bay when the customer confirms the scaffold is designed for that load.

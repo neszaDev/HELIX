@@ -1,0 +1,18 @@
+Synthetic demo document. Bricklore Supply Co. (demo) is a fictional company created for the HELIX AI portfolio project. Nothing here describes a real business.
+
+Tool Hire Terms
+
+Where to hire
+Tools are hired from the hire desk at the Northgate branch only. Other branches can take a booking, but the tool is collected from and returned to Northgate.
+
+Hire periods
+Tools are hired for 4 hours, 1 day, a weekend or a week. A weekend hire runs from Friday 15:00 to Monday 9:00 and is charged as 1.5 days. A week is charged as 4 days.
+
+Deposit and identification
+Non-account customers pay a refundable deposit of 100 euros per item and show photo identification and a proof of address dated within 3 months. Trade account customers pay no deposit; the hire is charged to the account.
+
+Late returns
+A tool returned late is charged for each extra day or part day. Tell the hire desk before the end of the hire to extend it at the normal rate.
+
+Damage and cleaning
+The customer pays for repair of damage beyond normal wear. An optional damage waiver costs 10 percent of the hire charge and covers accidental damage, but not loss or theft. A cleaning fee of 25 euros applies when a mixer or tool comes back with set concrete or mortar.

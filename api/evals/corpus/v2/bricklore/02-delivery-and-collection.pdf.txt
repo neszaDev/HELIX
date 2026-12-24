@@ -1,0 +1,36 @@
+Bricklore Supply Co. (demo) | Delivery and Collection
+Synthetic demo document. Bricklore Supply Co. (demo) is a fictional company created for the HELIX AI portfolio project. Nothing here describes a real business.
+
+Delivery and Collection Guide, version 3.0.
+
+1. Delivery zones and charges
+Delivery is free for orders above 500 euros to sites within 40 km of the fulfilling branch. Orders below 500 euros within 40 km pay a flat delivery charge of 35 euros. Sites between 40 km and 80 km pay 1.20 euros per km beyond 40 km. Bricklore does not deliver beyond 80 km from a branch.
+
+2. Delivery slots
+Customers can choose an AM slot (7:00 to 12:00) or a PM slot (12:00 to 17:00), Monday to Friday. Saturday morning delivery is available for trade account customers only. A timed delivery within a one-hour window costs an extra 25 euros.
+
+3. Vehicles and offloading
+Heavy items such as palletised blocks, cement pallets and bulk bags arrive on a lorry with a crane (a hiab). The crane can place loads up to 6 metres from the vehicle. Kerbside delivery means goods are left at the nearest safe point next to the road, not carried inside.
+Page 1 of 3
+---page---
+Bricklore Supply Co. (demo) | Delivery and Collection
+4. Site access requirements
+The customer must confirm that a 26-tonne lorry can reach the site, that there are no overhead power lines within the crane's working area, and that the ground can take the weight of the vehicle. Drivers can refuse to offload if conditions are unsafe.
+
+5. Failed deliveries
+If a delivery cannot be completed because the site is closed, access is blocked or nobody is present to sign, a failed delivery fee of 60 euros applies and the goods return to the branch. A new slot can be booked once the fee is paid.
+
+6. Order tracking
+Customers receive a text message the evening before delivery with the slot, and a second message when the driver is about 30 minutes away. Support agents can see order status values PENDING, PICKING, DISPATCHED, DELIVERED and CANCELLED in the order system.
+Page 2 of 3
+---page---
+Bricklore Supply Co. (demo) | Delivery and Collection
+7. Click and collect
+Online click and collect orders are ready within 2 hours during branch opening hours when all items are in stock. The customer receives a collection code by text message. Orders are held for 7 days, after which they are cancelled and refunded.
+
+8. Branch opening hours
+Branches open 7:00 to 18:00 Monday to Friday and 8:00 to 13:00 on Saturday. The trade counter opens at 6:30 on weekdays. Branches are closed on Sundays and public holidays.
+
+9. Changing or cancelling a delivery
+A delivery can be changed or cancelled free of charge until 16:00 on the working day before the delivery date. After that, the failed delivery fee applies if the lorry has already been loaded.
+Page 3 of 3

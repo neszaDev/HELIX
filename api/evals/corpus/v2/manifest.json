@@ -1,0 +1,254 @@
+{
+  "version": 2,
+  "tenants": [
+    "bricklore",
+    "kanok"
+  ],
+  "documents": [
+    {
+      "id": "bricklore/01-returns-and-refunds",
+      "tenant": "bricklore",
+      "file": "bricklore/01-returns-and-refunds.pdf.txt",
+      "status": "READY",
+      "language": "en"
+    },
+    {
+      "id": "bricklore/02-delivery-and-collection",
+      "tenant": "bricklore",
+      "file": "bricklore/02-delivery-and-collection.pdf.txt",
+      "status": "READY",
+      "language": "en"
+    },
+    {
+      "id": "bricklore/03-trade-accounts",
+      "tenant": "bricklore",
+      "file": "bricklore/03-trade-accounts.pdf.txt",
+      "status": "READY",
+      "language": "en"
+    },
+    {
+      "id": "bricklore/04-product-care-tiles-and-adhesives",
+      "tenant": "bricklore",
+      "file": "bricklore/04-product-care-tiles-and-adhesives.pdf.txt",
+      "status": "READY",
+      "language": "en"
+    },
+    {
+      "id": "bricklore/05-cement-and-aggregates",
+      "tenant": "bricklore",
+      "file": "bricklore/05-cement-and-aggregates.pdf.txt",
+      "status": "READY",
+      "language": "en"
+    },
+    {
+      "id": "bricklore/06-warranty-and-claims",
+      "tenant": "bricklore",
+      "file": "bricklore/06-warranty-and-claims.txt",
+      "status": "READY",
+      "language": "en"
+    },
+    {
+      "id": "bricklore/07-support-ticket-guidelines",
+      "tenant": "bricklore",
+      "file": "bricklore/07-support-ticket-guidelines.txt",
+      "status": "READY",
+      "language": "en"
+    },
+    {
+      "id": "bricklore/08-safety-and-handling",
+      "tenant": "bricklore",
+      "file": "bricklore/08-safety-and-handling.pdf.txt",
+      "status": "READY",
+      "language": "en"
+    },
+    {
+      "id": "bricklore/09-price-match-and-quotes",
+      "tenant": "bricklore",
+      "file": "bricklore/09-price-match-and-quotes.txt",
+      "status": "READY",
+      "language": "en"
+    },
+    {
+      "id": "bricklore/10-branch-directory",
+      "tenant": "bricklore",
+      "file": "bricklore/10-branch-directory.txt",
+      "status": "READY",
+      "language": "en"
+    },
+    {
+      "id": "bricklore/11-spec-adhesive-adh-rs20",
+      "tenant": "bricklore",
+      "file": "bricklore/11-spec-adhesive-adh-rs20.pdf.txt",
+      "status": "READY",
+      "language": "en"
+    },
+    {
+      "id": "bricklore/12-spec-adhesive-adh-fx25",
+      "tenant": "bricklore",
+      "file": "bricklore/12-spec-adhesive-adh-fx25.pdf.txt",
+      "status": "READY",
+      "language": "en"
+    },
+    {
+      "id": "bricklore/13-spec-cement-cem-425",
+      "tenant": "bricklore",
+      "file": "bricklore/13-spec-cement-cem-425.txt",
+      "status": "READY",
+      "language": "en"
+    },
+    {
+      "id": "bricklore/14-spec-cement-cem-325",
+      "tenant": "bricklore",
+      "file": "bricklore/14-spec-cement-cem-325.txt",
+      "status": "READY",
+      "language": "en"
+    },
+    {
+      "id": "bricklore/15-spec-block-blk-7n",
+      "tenant": "bricklore",
+      "file": "bricklore/15-spec-block-blk-7n.txt",
+      "status": "READY",
+      "language": "en"
+    },
+    {
+      "id": "bricklore/16-spec-block-blk-ac36",
+      "tenant": "bricklore",
+      "file": "bricklore/16-spec-block-blk-ac36.txt",
+      "status": "READY",
+      "language": "en"
+    },
+    {
+      "id": "bricklore/17-tool-hire-terms",
+      "tenant": "bricklore",
+      "file": "bricklore/17-tool-hire-terms.txt",
+      "status": "READY",
+      "language": "en"
+    },
+    {
+      "id": "bricklore/18-payment-and-invoicing",
+      "tenant": "bricklore",
+      "file": "bricklore/18-payment-and-invoicing.txt",
+      "status": "READY",
+      "language": "en"
+    },
+    {
+      "id": "bricklore/19-customer-data-handling",
+      "tenant": "bricklore",
+      "file": "bricklore/19-customer-data-handling.txt",
+      "status": "READY",
+      "language": "en"
+    },
+    {
+      "id": "bricklore/20-returns-policy-v3-1-superseded",
+      "tenant": "bricklore",
+      "file": "bricklore/20-returns-policy-v3-1-superseded.pdf.txt",
+      "status": "READY",
+      "language": "en"
+    },
+    {
+      "id": "bricklore/21-pallets-and-packaging",
+      "tenant": "bricklore",
+      "file": "bricklore/21-pallets-and-packaging.txt",
+      "status": "READY",
+      "language": "en"
+    },
+    {
+      "id": "bricklore/22-spring-paving-promotion-2027",
+      "tenant": "bricklore",
+      "file": "bricklore/22-spring-paving-promotion-2027.txt",
+      "status": "FAILED",
+      "language": "en"
+    },
+    {
+      "id": "bricklore/23-easter-opening-hours-2027",
+      "tenant": "bricklore",
+      "file": "bricklore/23-easter-opening-hours-2027.txt",
+      "status": "PROCESSING",
+      "language": "en"
+    },
+    {
+      "id": "bricklore/24-timber-and-sheet-materials",
+      "tenant": "bricklore",
+      "file": "bricklore/24-timber-and-sheet-materials.pdf.txt",
+      "status": "READY",
+      "language": "en"
+    },
+    {
+      "id": "bricklore/25-paving-and-landscaping",
+      "tenant": "bricklore",
+      "file": "bricklore/25-paving-and-landscaping.pdf.txt",
+      "status": "READY",
+      "language": "en"
+    },
+    {
+      "id": "bricklore/26-roofing-guide",
+      "tenant": "bricklore",
+      "file": "bricklore/26-roofing-guide.txt",
+      "status": "READY",
+      "language": "en"
+    },
+    {
+      "id": "bricklore/27-insulation-and-plasterboard",
+      "tenant": "bricklore",
+      "file": "bricklore/27-insulation-and-plasterboard.txt",
+      "status": "READY",
+      "language": "en"
+    },
+    {
+      "id": "kanok/01-returns-th",
+      "tenant": "kanok",
+      "file": "kanok/01-returns-th.txt",
+      "status": "READY",
+      "language": "th"
+    },
+    {
+      "id": "kanok/02-delivery-th",
+      "tenant": "kanok",
+      "file": "kanok/02-delivery-th.txt",
+      "status": "READY",
+      "language": "th"
+    },
+    {
+      "id": "kanok/03-credit-accounts-th",
+      "tenant": "kanok",
+      "file": "kanok/03-credit-accounts-th.txt",
+      "status": "READY",
+      "language": "th"
+    },
+    {
+      "id": "kanok/04-fibre-cement-board-kn-fc12",
+      "tenant": "kanok",
+      "file": "kanok/04-fibre-cement-board-kn-fc12.txt",
+      "status": "READY",
+      "language": "en"
+    },
+    {
+      "id": "kanok/05-warranty-th",
+      "tenant": "kanok",
+      "file": "kanok/05-warranty-th.txt",
+      "status": "READY",
+      "language": "th"
+    },
+    {
+      "id": "kanok/06-tile-care-th",
+      "tenant": "kanok",
+      "file": "kanok/06-tile-care-th.txt",
+      "status": "READY",
+      "language": "th"
+    },
+    {
+      "id": "kanok/07-branches-en",
+      "tenant": "kanok",
+      "file": "kanok/07-branches-en.txt",
+      "status": "READY",
+      "language": "en"
+    },
+    {
+      "id": "kanok/08-tax-invoice-th",
+      "tenant": "kanok",
+      "file": "kanok/08-tax-invoice-th.txt",
+      "status": "READY",
+      "language": "th"
+    }
+  ]
+}

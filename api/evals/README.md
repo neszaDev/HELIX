@@ -50,3 +50,117 @@ cd api && uv run python -m app.cli.run_eval --chunk-size 700 --overlap 100 [--ba
 ```
 
 `results/` holds the committed runs behind the defaults in `docs/TECHNICAL_REQUIREMENTS.md`.
+
+## Dataset `helix-retrieval-v2` (CLI only)
+
+A harder, deterministic retrieval benchmark. **It is a fictional portfolio benchmark**: two
+invented retailers, synthetic documents and hand-written labels. It is not representative of
+any real enterprise workload and its numbers are not a claim about one.
+
+### Corpus
+
+`corpus/v2/`, listed in `corpus/v2/manifest.json` (`{id, tenant, file, status, language}`):
+
+| Tenant | Documents | Languages | Statuses |
+|---|---|---|---|
+| `bricklore` (European building-materials retailer, EUR) | 27 (01–08 are copies of the demo docs) | en | 25 `READY`, 1 `FAILED`, 1 `PROCESSING` |
+| `kanok` (Thai building-materials retailer, THB) | 8 | 6 th, 2 en | 8 `READY` |
+
+36 files (35 documents + manifest), 57,788 bytes of text. `*.pdf.txt` files are rendered to PDF
+by `app.cli.pdf.text_pdf` before extraction, so they go through the PDF path. Every Kanok document
+starts with the synthetic-document disclaimer in English and Thai. Documents 26 and 27 are long
+so that chunk sizes of 400 and 700 tokens give different chunk sets
+(`test_chunk_sizes_above_400_tokens_still_differ`).
+
+### Cases
+
+`datasets/retrieval-v2.jsonl`, 178 cases, canonical JSON lines (`json.dumps(row, ensure_ascii=False)`):
+
+| Field | Meaning |
+|---|---|
+| `id` | `v2-<category code>-NNN` |
+| `category` | one of the ten below |
+| `language` | `en`, `th` or `mixed` (the query's language) |
+| `tenant` | the organisation the query runs as; only its `READY` documents are searchable |
+| `query` | what a support agent would type |
+| `relevant` | `[{doc, grade, evidence}]`: grade 2 = answers it, 1 = partly or supporting; `evidence` is a verbatim phrase from that document |
+| `hard_negatives` | documents that look relevant but do not answer it |
+| `excluded` | `[{doc, evidence}]`: documents that hold the answer but must never be returned (other tenant, or not `READY`) |
+| `note` | why the case exists |
+
+| Category | Cases | What it tests |
+|---|---|---|
+| `exact_match` | 20 | codes, SKUs, numbers that appear verbatim |
+| `semantic` | 22 | the answer uses different words from the query |
+| `paraphrase` | 17 | the same need asked another way |
+| `multi_doc` | 15 | the answer needs two or more documents |
+| `disambiguation` | 18 | near-identical products (two adhesives, two cements, two blocks) |
+| `metadata` | 12 | the answer is only in a superseded, `FAILED`, `PROCESSING` or other-tenant document |
+| `hard_negative` | 17 | a lure document shares the query's words |
+| `thai` | 27 | Thai and mixed Thai-English queries on the Kanok tenant |
+| `boundary` | 13 | facts near chunk boundaries and in long documents |
+| `no_answer` | 17 | not answerable from the tenant's documents |
+
+By language: 145 en, 27 th, 6 mixed. By tenant: 132 bricklore, 46 kanok. 23 cases have no
+relevant document (17 `no_answer`, 6 `metadata`); 189 relevance labels (180 grade 2, 9 grade 1);
+53 cases name hard negatives, 12 name excluded documents.
+
+### Labels and their checks
+
+Labels were written by hand against the documents and then checked by
+`tests/test_retrieval_benchmark.py`: every reference is in the manifest and every corpus file is
+listed; each `evidence` phrase is in its document (after NFKC) and survives chunking at the
+default settings; each relevant document is searchable by the case's tenant; no `excluded`
+document is ever searchable; hard negatives are searchable and do not contain the evidence; ids
+and queries are unique; the file is canonical.
+
+### Version
+
+`version = "2-" + sha256[:8]`, where the sha256 covers the case file, the manifest and every
+corpus file (each hashed as name, length, bytes). One changed corpus byte changes the version
+(`test_checksum_covers_dataset_manifest_and_corpus`). Each result also records `code_sha256` (extraction, normalising,
+chunking, embedding, PDF rendering and the benchmark code) and `model_sha256` (the model files).
+
+### Metrics
+
+`doc` below is a document (filename); ranks are over the top 10 (`DEPTH`), the product's
+`top_k` is 5. All means are over the cases in the family named.
+
+| Metric | Definition |
+|---|---|
+| `doc_recall@k` (k = 1, 3, 5, 10) | share of relevant documents with a chunk in the top k |
+| `evidence_recall@k` | share of relevant documents whose evidence phrase is in one of that document's chunks in the top k |
+| `kept_doc_recall@5` | `doc_recall@5` counting only hits with score ≥ threshold (what `search_knowledge` passes to the model) |
+| `mrr@10` | 1 / rank of the first relevant chunk (0 if none in the top 10) |
+| `ndcg@5`, `ndcg@10` | gain 2^grade − 1, log2 discount; a document gains once, at its first rank |
+| `chunk_precision@5` | share of returned top-5 chunks from a relevant document |
+| `doc_precision@5` | share of distinct top-5 documents that are relevant |
+| `grounded` | the best relevant hit in the top 5 has score ≥ threshold |
+| `hard_negative_outranks` | a hard negative ranks above every relevant document |
+| `chance_doc_recall@k` | expected `doc_recall@k` of a random ranking of the tenant's searchable chunks |
+| `false_positive` (no-answer) | best score ≥ threshold: the product would answer instead of saying "not in the knowledge base" |
+| `lure_top1` (no-answer) | the top hit is one of the case's hard negatives |
+
+Raw scores are compared with the threshold before rounding. Summary families are kept apart:
+`positives`, `no_answer`, `hidden_answer` (metadata cases with no relevant document),
+`hard_negatives`, and `unreadable_queries`: queries whose tokens are all `[UNK]` for the
+embedding model. Those are excluded from every other family, because their ranking does not
+depend on the query. `threshold_sweep` compares grounded positives with rejected no-answer and
+hidden-answer cases for thresholds 0.30–0.80. `isolation.unfiltered_foreign_cases` counts cases
+whose top 10 would include another tenant's or a non-`READY` chunk if the filters were removed.
+
+### How it runs
+
+The CLI builds the corpus with the production extract → normalise → chunk → embed code, holds
+it in memory and searches it by exact cosine with the tenant and `READY` masks. No database, no
+network, no model calls beyond the local embedding.
+`test_in_memory_benchmark_matches_db_retrieval` uploads all 35 documents into two orgs and checks that
+`rag.retrieve` returns the same top-10 texts and scores (±1e-4) for every case.
+
+```bash
+cd api && uv run --offline python -m app.cli.run_benchmark --chunk-size 400 --overlap 60 --threshold 0.60
+# writes results/retrieval-v2-c400-o60.json; same for 200/30 and 700/100
+```
+
+The output has no timestamps, so a rerun on the same inputs writes the same file
+(`test_benchmark_is_reproducible_and_isolated`).

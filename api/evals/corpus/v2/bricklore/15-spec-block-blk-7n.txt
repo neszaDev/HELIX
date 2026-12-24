@@ -1,0 +1,12 @@
+Synthetic demo document. Bricklore Supply Co. (demo) is a fictional company created for the HELIX AI portfolio project. Nothing here describes a real business.
+
+Product Data Sheet: Dense Concrete Block 7.3N, 100 mm, product code BLK-7N-100.
+
+Size and weight
+440 by 215 by 100 mm. Each block weighs about 19.5 kg. 72 blocks to a pallet. About 10 blocks are needed per square metre of wall.
+
+Strength and use
+Compressive strength 7.3 N/mm2. Suitable for foundations below ground level, loadbearing walls and separating walls where sound insulation matters.
+
+Cutting
+Cut with a diamond blade using water suppression.

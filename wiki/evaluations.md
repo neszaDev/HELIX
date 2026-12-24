@@ -1,6 +1,6 @@
 # Evaluations
 
-Sources: `api/app/modules/evaluations/{suites,service,judge,metrics}.py`, `api/app/cli/run_eval.py`, `docs/EVAL_REPORT.md` (the report of record), `docs/PROGRESS.md`. Numbers on this page are copied from committed results or stored runs; never add an estimate.
+Sources: `api/app/modules/evaluations/{suites,service,judge,metrics,benchmark}.py`, `api/app/cli/{run_eval,run_benchmark}.py`, `api/evals/README.md`, `docs/EVAL_REPORT.md` (the report of record), `docs/PROGRESS.md`. Numbers on this page are copied from committed results or stored runs; never add an estimate.
 
 ## Suites and commands
 
@@ -9,6 +9,7 @@ Sources: `api/app/modules/evaluations/{suites,service,judge,metrics}.py`, `api/a
 | retrieval (`helix-core`) | 60 | none, deterministic | `python -m app.cli.run_eval --suite retrieval` |
 | full (`helix-full`) | 60 retrieval + 24 answer + 22 agent | agent + judge | `python -m app.cli.run_eval --suite full --pace-s 20` |
 | agent (`helix-agent`) | 22 agent | agent only | `python -m app.cli.run_eval --suite agent --pace-s 20` |
+| retrieval v2 (`helix-retrieval-v2`) | 178 over 35 fictional docs, 2 tenants | none, deterministic | `cd api && uv run --offline python -m app.cli.run_benchmark` (host, no DB); CLI only, not an `EvalCreate.dataset` value |
 
 Results land in `/app/evals/results/` inside the container; copy out with `docker compose cp api:/app/evals/results/<file> api/evals/results/`. The manual GitHub workflow `eval.yml` runs the same commands.
 
@@ -19,6 +20,14 @@ Results land in `/app/evals/results/` inside the container; copy out with `docke
 - Write cases must stop at the approval gate with no ticket; the harness cancels them after scoring and never approves.
 - Judge verdicts are cached by `judge_key` (M-29): sha256 of canonical JSON of `JUDGE_VERSION`, case id, judge provider and model, `max_tokens`, the Ollama endpoint, and the exact judge messages (rubric + question + context + answer). The lookup uses the first configured judge model; a verdict is stored under the model that served it, so a fallback's verdict is not reused for the primary. Only rows with a parsed score and a `judge_key` are reused; rows from before M-29 are kept but never reused. Bump `JUDGE_VERSION` when `parse_verdict`, the score scale or the judge's model parameters change (`tests/test_judge_cache.py` pins the parameters). The context in the key is re-retrieved after the agent run (`suites._contexts`), so it is what the judge saw, which can differ from what the agent saw if documents changed during the run.
 - On quota, a case or its judge call waits for the breaker once (at most 120 s), then the suite ends with what it scored: status `FAILED`, `summary.stopped = "quota_exceeded"`. A partial run is evidence of the cases it scored, nothing more.
+
+## Retrieval v2 traps
+
+- The v2 version hashes the dataset, manifest and every corpus file; editing a corpus document changes it. `test_benchmark_is_reproducible_and_isolated` compares a fresh run with the committed `retrieval-v2-c400-o60.json`, so regenerate that file after any change to the dataset, corpus or scoring code.
+- Thai queries mostly encode as `[UNK]` with `bge-small-en-v1.5`; such rows are `unreadable_queries` and excluded from every other family. Do not read Thai quality off the positives (PROGRESS 2026-12-24, retrieval dataset v2).
+- Evidence matching applies NFKC to the evidence (documents are NFKC'd at ingestion; Thai SARA AM splits). Product queries are not normalised.
+- `grounded`, `relevant_best_score` and `kept_doc_recall@5` look at the top 5; recall, MRR and nDCG rank to 10.
+- The Kanok tenant has 8 chunks, fewer than the depth: compare its numbers with `chance_doc_recall@k`.
 
 ## Slots and stuck runs
 

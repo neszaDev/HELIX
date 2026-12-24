@@ -1,0 +1,12 @@
+Synthetic demo document. Bricklore Supply Co. (demo) is a fictional company created for the HELIX AI portfolio project. Nothing here describes a real business.
+
+Product Data Sheet: Aerated Concrete Block 3.6N, 100 mm, product code BLK-AC36-100.
+
+Size and weight
+440 by 215 by 100 mm. Each block weighs about 7 kg. 100 blocks to a pallet. About 10 blocks are needed per square metre of wall.
+
+Strength and use
+Compressive strength 3.6 N/mm2. Thermal conductivity 0.11 W/mK, for inner leaves of cavity walls where insulation matters. Not suitable below ground level unless the structural engineer specifies it.
+
+Cutting
+Aerated blocks can be cut with a tungsten-tipped hand saw.

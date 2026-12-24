@@ -1,0 +1,21 @@
+Synthetic demo document. Bricklore Supply Co. (demo) is a fictional company created for the HELIX AI portfolio project. Nothing here describes a real business.
+
+Support Ticket Guidelines for Customer Support Agents
+
+When to open a ticket
+Open a support ticket when a customer issue cannot be resolved during the first contact, when another team must act, or when a policy requires a record (warranty claims, goodwill returns above 250 euros, account changes).
+
+Priority levels and response targets
+LOW: general questions and account changes; first response within 3 working days.
+MEDIUM: warranty claims, damaged goods and refund queries; first response within 1 working day.
+HIGH: a delivery failed or a trade customer's site is waiting for materials; first response within 4 working hours.
+URGENT: a safety risk or a site stopped because of a Bricklore error; first response within 1 hour, and the agent also phones the branch manager.
+
+What every ticket must contain
+A clear subject, the order number when there is one, the customer's preferred contact method, what the customer asked for, and what the agent has already checked. Never paste card numbers or passwords into a ticket.
+
+Duplicate tickets
+Before opening a ticket, check whether one is already open for the same order. Add a note to the existing ticket instead of opening a second one.
+
+Closing tickets
+A ticket is closed only after the customer confirms the outcome, or after 5 working days without a reply following the agent's final answer.

@@ -1,0 +1,30 @@
+Synthetic demo document. Bricklore Supply Co. (demo) is a fictional company created for the HELIX AI portfolio project. Nothing here describes a real business.
+
+Insulation and Plasterboard Guide
+
+Loft insulation
+For a loft, the recommended total depth of mineral wool insulation is 270 mm. Lay a first layer of 100 mm between the ceiling joists, then a second layer of 170 mm across the joists, so that the joists themselves do not form cold bridges. Do not squash the insulation to fit under boarding, because compressed insulation loses much of its effect; use raised loft legs if the loft is to be boarded for storage. Leave a gap at the eaves so that air can still flow into the roof space, and never cover recessed light fittings unless they are rated for it.
+
+Insulation boards
+Rigid PIR insulation boards are foil-faced and much more effective than mineral wool for the same thickness. A PIR board has a thermal conductivity of about 0.022 W/mK, so a 100 mm board in a cavity wall or under a floor slab does the work of a far thicker layer of other materials. Boards are 2400 by 1200 mm and are cut with a fine-toothed saw or a long knife. Tape every joint with foil tape when the board is also acting as the vapour control layer.
+
+Vapour control
+A vapour control layer goes on the warm side of the insulation, which in a house is the room side. Its purpose is to stop moist indoor air reaching cold surfaces inside the wall or roof, where it would condense. Overlap the sheets by at least 100 mm and tape every joint and every service penetration. Where a breathable membrane is used on the cold side, the vapour control layer on the warm side is still needed.
+
+Plasterboard types
+Plasterboard is sold in four main types, and the face colour tells them apart. Standard plasterboard has an ivory face. Moisture-resistant plasterboard has a green face and is for kitchens, utility rooms and bathrooms away from direct water. Fire-resistant boards have a pink face and are used where building regulations require a fire rating, such as garage ceilings and walls next to a garage. Acoustic boards have a blue face and are denser, for walls between bedrooms. Boards are 2400 by 1200 mm and come in 12.5 mm and 15 mm thicknesses. Use 15 mm board on ceilings where the joists are at 600 mm centres.
+
+Moisture-resistant is not waterproof
+Moisture-resistant plasterboard is not waterproof and must not be used inside a shower enclosure or anywhere that will be wetted directly. In showers and wet rooms use a cement-based tile backer board instead, sealed at the joints with tape and a tanking membrane.
+
+Fixing plasterboard
+Fix boards with drywall screws long enough to go at least 25 mm into the timber. Space screws 300 mm apart on walls and 230 mm apart on ceilings, and keep them at least 10 mm from bound edges and 13 mm from cut edges. Drive the screw heads just below the paper face without tearing it.
+
+Dot and dab
+On masonry walls, boards can be fixed with adhesive instead of screws, a method called dot and dab. Apply dabs of adhesive 50 to 75 mm across, about 300 mm apart, with a continuous line of adhesive around the edge of the board and around sockets and switches. Leave the adhesive to set for at least 24 hours before jointing.
+
+Jointing and skimming
+Joints are taped and filled, or the whole wall is skimmed. Leave the filler 24 hours before sanding, and wear a dust mask when sanding. A skim coat of finishing plaster is 2 to 3 mm thick and is applied in two coats. Freshly plastered walls need about 4 weeks to dry before they are painted with anything other than a mist coat.
+
+Storing plasterboard
+Store boards flat, indoors and dry, on at least four bearers so that they do not sag. Never store plasterboard on its edge for long, because the edges crush and the boards bow.

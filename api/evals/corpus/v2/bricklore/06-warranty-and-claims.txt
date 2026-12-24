@@ -1,0 +1,18 @@
+Synthetic demo document. Bricklore Supply Co. (demo) is a fictional company created for the HELIX AI portfolio project. Nothing here describes a real business.
+
+Warranty and Claims Procedure
+
+Manufacturer warranties
+Most products carry the manufacturer's warranty. Power tools carry a 2-year warranty, extendable to 3 years if registered with the manufacturer within 30 days of purchase. Roof windows carry a 10-year warranty. Bricklore handles the first contact for every warranty claim and passes it to the manufacturer.
+
+What the customer must provide
+A warranty claim needs the order number or receipt, photographs of the fault, the batch number where printed on the packaging, and a short description of how and when the product was installed. Claims without photographs cannot be assessed.
+
+Timelines
+Bricklore acknowledges a warranty claim within 2 working days. Most manufacturers decide within 15 working days. If a claim is accepted, the customer receives a replacement product or a refund; labour costs for removal and refitting are covered only when the manufacturer's warranty says so.
+
+Claims that are not covered
+Warranties do not cover damage from incorrect installation, from storage that ignored the product care guides, normal wear, or colour variation between tile batches.
+
+When support agents should open a ticket
+Support agents open a support ticket for every warranty claim, with priority MEDIUM, and attach the customer's photographs. A claim involving a safety risk, such as a cracked structural lintel, is opened with priority URGENT.

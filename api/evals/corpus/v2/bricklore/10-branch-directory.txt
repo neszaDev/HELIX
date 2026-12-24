@@ -1,0 +1,15 @@
+Synthetic demo document. Bricklore Supply Co. (demo) is a fictional company created for the HELIX AI portfolio project. Nothing here describes a real business.
+
+Branch Directory
+
+Northgate branch (branch code NGT)
+Unit 4, Northgate Trade Park. Opening hours follow the standard pattern: 7:00 to 18:00 Monday to Friday and 8:00 to 13:00 on Saturday, with the trade counter opening at 6:30 on weekdays. Northgate has the bulk aggregates yard and the only tool hire desk.
+
+Riverside branch (branch code RVS)
+12 Quay Lane. Riverside opens 7:30 to 17:00 Monday to Friday and 8:00 to 12:00 on Saturday. The trade counter does not open early. Riverside has the tile and bathroom showroom but no aggregates yard: bulk bags for Riverside customers are delivered from Northgate.
+
+Harbour Road branch (branch code HBR)
+Harbour Road Industrial Estate. Harbour Road opens 7:00 to 18:00 Monday to Saturday and is the only branch open on Sunday, from 9:00 to 13:00, for the trade counter only. Harbour Road runs the timber and sheet cutting centre.
+
+Transfers between branches
+Stock can be transferred between branches for collection within 2 working days at no charge.

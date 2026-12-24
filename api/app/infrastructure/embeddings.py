@@ -34,6 +34,11 @@ def token_spans(text: str) -> list[tuple[int, int]]:
     return list(_tokenizer().encode(text, add_special_tokens=False).offsets)
 
 
+def query_tokens(text: str) -> list[str]:
+    """The model's tokens for `text`, without special tokens (eval diagnostics)."""
+    return list(_tokenizer().encode(text, add_special_tokens=False).tokens)
+
+
 def count_tokens(text: str) -> int:
     return len(_tokenizer().encode(text, add_special_tokens=False).ids)
 

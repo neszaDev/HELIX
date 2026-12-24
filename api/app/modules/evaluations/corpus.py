@@ -38,10 +38,13 @@ def corpus_pages() -> dict[tuple[str, int | None], str]:
 
 
 class CorpusIndex:
-    def __init__(self, size: int, overlap: int) -> None:
+    def __init__(
+        self, size: int, overlap: int, documents: list[tuple[str, list[Page]]] | None = None
+    ) -> None:
+        """`documents` defaults to the demo corpus; the v2 benchmark passes its own."""
         self.chunks: list[tuple[str, int | None, str]] = []
         vectors: list[list[float]] = []
-        for name, pages in _pages():
+        for name, pages in _pages() if documents is None else documents:
             chunks = chunk(pages, size, overlap)
             self.chunks += [(name, c.page, c.text) for c in chunks]
             # One batch per document, like ingestion: batch padding shifts the quantised model's

@@ -1,0 +1,18 @@
+Synthetic demo document. Bricklore Supply Co. (demo) is a fictional company created for the HELIX AI portfolio project. Nothing here describes a real business.
+
+Payments and Invoicing
+
+Accepted payment methods
+Bricklore accepts debit and credit cards, bank transfer, payment links and cash. Cash is accepted up to 3,000 euros per transaction. Cheques have not been accepted since 1 January 2025.
+
+Payment links
+For phone orders, support agents can send a secure payment link by email or text message. A payment link expires after 48 hours. Agents must never take card numbers over the phone.
+
+Pro forma invoices
+Customers without a trade account who order more than 2,000 euros by phone or email receive a pro forma invoice and must pay before the order is dispatched.
+
+VAT invoices
+A VAT invoice is issued when the order is dispatched or collected. Invoice numbers start with INV- followed by the branch code and six digits, for example INV-NGT-014233. A copy of an invoice can be requested through a support ticket with priority LOW.
+
+Card payment declined
+If a card payment is declined, the order is held for 24 hours and then released. The agent should not retry the same card more than twice.
