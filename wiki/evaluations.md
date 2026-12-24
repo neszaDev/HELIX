@@ -28,6 +28,7 @@ Results land in `/app/evals/results/` inside the container; copy out with `docke
 - Evidence matching applies NFKC to the evidence (documents are NFKC'd at ingestion; Thai SARA AM splits). Product queries are not normalised.
 - `grounded`, `relevant_best_score` and `kept_doc_recall@5` look at the top 5; recall, MRR and nDCG rank to 10.
 - The Kanok tenant has 8 chunks, fewer than the depth: compare its numbers with `chance_doc_recall@k`.
+- Scores are platform-specific: the quantized bge model gives slightly different vectors on macOS arm64 and Linux aarch64, which flips near ties (one case per metric at 400/60). The committed v2 results come from the `devagent-gates` image; regenerate them there, not on the host. `model_sha256` hashes only `snapshots/` files, so it matches across machines with the same weights.
 
 ## Slots and stuck runs
 

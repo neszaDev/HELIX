@@ -119,7 +119,7 @@ and queries are unique; the file is canonical.
 `version = "2-" + sha256[:8]`, where the sha256 covers the case file, the manifest and every
 corpus file (each hashed as name, length, bytes). One changed corpus byte changes the version
 (`test_checksum_covers_dataset_manifest_and_corpus`). Each result also records `code_sha256` (extraction, normalising,
-chunking, embedding, PDF rendering and the benchmark code) and `model_sha256` (the model files).
+chunking, embedding, PDF rendering and the benchmark code) `model_sha256` (the files under each model's `snapshots/`, not the cache bookkeeping) and `platform` (OS and CPU).
 
 ### Metrics
 
@@ -162,5 +162,8 @@ cd api && uv run --offline python -m app.cli.run_benchmark --chunk-size 400 --ov
 # writes results/retrieval-v2-c400-o60.json; same for 200/30 and 700/100
 ```
 
-The output has no timestamps, so a rerun on the same inputs writes the same file
-(`test_benchmark_is_reproducible_and_isolated`).
+The output has no timestamps, so a rerun on the same inputs and platform writes the same file
+(`test_benchmark_is_reproducible_and_isolated`). The quantized model's scores differ slightly between
+platforms (macOS arm64 vs Linux aarch64), which flips near-tied ranks; the committed results come
+from the Linux sandbox image, and on another platform the test checks only the inputs and labels.
+To regenerate them there, run the CLI in the `devagent-gates` image with no network.

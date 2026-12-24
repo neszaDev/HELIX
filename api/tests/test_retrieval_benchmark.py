@@ -169,6 +169,24 @@ def test_checksum_covers_dataset_manifest_and_corpus(
     assert benchmark.checksum() != first
 
 
+def test_model_fingerprint_covers_model_files_not_cache_metadata(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    snap = tmp_path / "models--x" / "snapshots" / "rev"
+    snap.mkdir(parents=True)
+    (snap / "model.onnx").write_bytes(b"weights")
+    meta = tmp_path / "models--x" / "files_metadata.json"
+    meta.write_text("{}")
+    monkeypatch.setattr(benchmark, "get_settings", lambda: type("S", (), {"models_dir": tmp_path}))
+    first = benchmark.fingerprint()["model_sha256"]
+    meta.write_text('{"downloaded_at": 1}')  # cache bookkeeping differs between downloads
+    (tmp_path / ".locks").mkdir()
+    (tmp_path / ".locks" / "a.lock").write_text("")
+    assert benchmark.fingerprint()["model_sha256"] == first
+    (snap / "model.onnx").write_bytes(b"weights2")
+    assert benchmark.fingerprint()["model_sha256"] != first
+
+
 def test_dataset_shape() -> None:
     counts = {cat: sum(c.category == cat for c in CASES) for cat in benchmark.CATEGORIES}
     assert len(CASES) >= 150 and all(n >= 10 for n in counts.values()), counts
@@ -325,12 +343,25 @@ def test_benchmark_is_reproducible_and_isolated() -> None:
     assert sum(first["summary"][f]["cases"] for f in families) == len(CASES)
     pos = first["summary"]["positives"]
     assert all(0 < pos[f"chance_doc_recall@{k}"] <= 1 for k in benchmark.KS)
-    # The committed result was written by another process; it must match this run.
+    # The committed result was written by another process. The quantized ONNX model embeds
+    # slightly differently per platform (macOS arm64 vs Linux aarch64: ~1e-4), which flips
+    # near-tied ranks, so scores and metrics are compared only on the result's own platform.
     committed = json.loads(
         (benchmark.EVALS_DIR / "results" / "retrieval-v2-c400-o60.json").read_text()
     )
     committed["config"].pop("embedding_model")
-    assert committed == first
+    assert first["config"]["platform"] == benchmark.platform_tag()
+    assert committed["dataset"] == first["dataset"]
+    same = ("platform", "code_sha256", "model_sha256", "chunks", "chunk_size", "overlap")
+    assert {k: committed["config"][k] for k in same if k != "platform"} == {
+        k: first["config"][k] for k in same if k != "platform"
+    }
+    labels = ("case_id", "category", "language", "tenant", "query", "expected", "query_tokens")
+    assert [{k: c[k] for k in labels} for c in committed["cases"]] == [
+        {k: c[k] for k in labels} for c in first["cases"]
+    ]
+    if committed["config"]["platform"] == first["config"]["platform"]:
+        assert committed == first
 
 
 @pytest.mark.anyio

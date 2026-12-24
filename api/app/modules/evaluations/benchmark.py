@@ -7,6 +7,7 @@ documents only. `tests/test_retrieval_benchmark.py` pins the search to the pgvec
 
 import hashlib
 import json
+import platform
 import statistics
 import unicodedata
 from dataclasses import dataclass
@@ -177,9 +178,16 @@ def fingerprint() -> dict[str, str]:
         code.update(rel.encode() + b"\0" + (app_dir / rel).read_bytes())
     model = hashlib.sha256()
     models_dir = get_settings().models_dir
-    for path in sorted(p for p in models_dir.rglob("*") if p.is_file()):
+    # Only the files the model loads (snapshots/); cache bookkeeping differs between downloads.
+    files = sorted(p for p in models_dir.glob("*/snapshots/*/*") if p.is_file())
+    for path in files:
         model.update(str(path.relative_to(models_dir)).encode() + b"\0" + path.read_bytes())
     return {"code_sha256": code.hexdigest(), "model_sha256": model.hexdigest()}
+
+
+def platform_tag() -> str:
+    """OS and CPU: the quantized model's scores differ slightly between platforms."""
+    return f"{platform.system()}-{platform.machine()}"
 
 
 def rank(scores: np.ndarray, visible: np.ndarray, depth: int) -> list[int]:
@@ -413,6 +421,7 @@ def run(size: int, overlap: int, threshold: float) -> dict[str, Any]:
             "top_k": TOP_K,
             "chunks": len(index.index.chunks),
             **fingerprint(),
+            "platform": platform_tag(),
         },
         "summary": summary,
         **groups,

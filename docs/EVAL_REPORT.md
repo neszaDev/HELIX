@@ -86,7 +86,7 @@ At 0.60, 58 of the 60 cases pass.
 
 ### 4.3 Retrieval dataset v2 (178 cases, no model calls, deterministic)
 
-A fictional portfolio benchmark: two invented retailers, synthetic documents, hand-written labels. It is harder than `helix-core` and is not representative of any real workload. Sources: `api/evals/results/retrieval-v2-c{200-o30,400-o60,700-o100}.json`, dataset version `2-edf9fe9c`, threshold 0.60, `BAAI/bge-small-en-v1.5`. Schema, label checks and metric definitions: `api/evals/README.md`.
+A fictional portfolio benchmark: two invented retailers, synthetic documents, hand-written labels. It is harder than `helix-core` and is not representative of any real workload. Sources: `api/evals/results/retrieval-v2-c{200-o30,400-o60,700-o100}.json`, dataset version `2-edf9fe9c`, threshold 0.60, `BAAI/bge-small-en-v1.5`, run on Linux aarch64 in the sandbox image (`config.platform`). Schema, label checks and metric definitions: `api/evals/README.md`.
 
 24 of the 178 queries (24 of the 27 Thai-language queries) are unreadable for the embedding model: every token is `[UNK]`, so the 24 collapse to 3 distinct encodings and their ranking does not depend on the query. They are reported apart and left out of every number below. That leaves 133 answerable cases, 15 no-answer cases and 6 hidden-answer cases (the answer exists only in a document the tenant must not see).
 
@@ -94,13 +94,13 @@ Answerable cases by chunking (top 10 ranked, product `top_k` = 5):
 
 | Chunk tokens / overlap | Chunks | doc recall@1 | @5 | @10 | evidence recall@5 | kept recall@5 | MRR@10 | nDCG@5 | chunk precision@5 | doc precision@5 | grounded |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| 200 / 30 | 68 | 0.6642 | 0.9424 | 0.985 | 0.9298 | 0.7845 | 0.8441 | 0.8475 | 0.4 | 0.3336 | 0.812 |
-| **400 / 60 (default)** | 53 | 0.6479 | 0.9336 | 0.9925 | 0.9248 | 0.7682 | 0.8403 | 0.8408 | 0.3398 | 0.2934 | 0.797 |
-| 700 / 100 | 51 | 0.6479 | 0.9298 | 0.9962 | 0.9211 | 0.7719 | 0.8447 | 0.8423 | 0.3278 | 0.284 | 0.8045 |
+| 200 / 30 | 68 | 0.6717 | 0.9348 | 0.985 | 0.9261 | 0.7845 | 0.8476 | 0.8474 | 0.4 | 0.3333 | 0.812 |
+| **400 / 60 (default)** | 53 | 0.6554 | 0.9261 | 0.9925 | 0.9173 | 0.7682 | 0.8438 | 0.8407 | 0.3383 | 0.2925 | 0.797 |
+| 700 / 100 | 51 | 0.6554 | 0.9223 | 0.9962 | 0.9135 | 0.7719 | 0.8485 | 0.8422 | 0.3263 | 0.2837 | 0.8045 |
 
 A random ranking would score doc recall@1 ≈ 0.057 and @5 ≈ 0.27 (`chance_doc_recall@k`, every setting). The three settings differ by at most 0.017 on any recall: one or two cases. That is not enough to rank them, so the default stays 400/60.
 
-No-answer handling at 0.60, every setting: 8 of 15 no-answer cases would be answered (false-positive rate 0.5333); in 8 of the 9 with named lures, the top hit is the lure. Hidden-answer false-positive rate: 0.5 at 200/30 and 400/60, 0.3333 at 700/100. Hard negatives outrank every relevant document in 6 of 43 cases (0.1395).
+No-answer handling at 0.60, every setting: 8 of 15 no-answer cases would be answered (false-positive rate 0.5333); in 8 of the 9 with named lures, the top hit is the lure. Hidden-answer false-positive rate: 0.5 at 200/30, 0.3333 at 400/60 and 700/100. Hard negatives outrank every relevant document in 6 of 43 cases (0.1395).
 
 By category at 400/60 (answerable cases only):
 
@@ -111,27 +111,29 @@ By category at 400/60 (answerable cases only):
 | paraphrase | 17 | 0.7647 | 0.9706 | 0.9706 | 0.8529 | 0.902 | 0.9044 |
 | multi_doc | 14 | 0.3809 | 0.9048 | 0.8452 | 0.8333 | 0.9167 | 0.8401 |
 | disambiguation | 18 | 0.8056 | 1.0 | 1.0 | 0.9444 | 0.9352 | 0.9473 |
-| metadata | 6 | 0.3333 | 0.8333 | 0.8333 | 0.3333 | 0.5542 | 0.6081 |
+| metadata | 6 | 0.5 | 0.6667 | 0.6667 | 0.3333 | 0.632 | 0.6051 |
 | hard_negative | 17 | 0.8431 | 0.9412 | 0.9216 | 0.9412 | 0.9608 | 0.9376 |
 | thai (readable) | 6 | 0.75 | 1.0 | 1.0 | 0.5 | 0.9167 | 0.871 |
 | boundary | 13 | 0.4231 | 0.9231 | 0.9231 | 0.3846 | 0.6585 | 0.7186 |
 
-By tenant at 400/60: bricklore (116 answerable) doc recall@5 0.9411, kept 0.829, MRR 0.8583; kanok (17 readable answerable) 0.8824, kept 0.3529, MRR 0.7176. Kanok has only 8 chunks, fewer than the 10 ranked, so its chance recall@5 is 0.625: its numbers are weak evidence. By query language: en 126 answerable (recall@5 0.9299), mixed 5 (1.0), th 2 readable (1.0).
+By tenant at 400/60: bricklore (116 answerable) doc recall@5 0.9411, kept 0.829, MRR 0.8583; kanok (17 readable answerable) 0.8235, kept 0.3529, MRR 0.7451. Kanok has only 8 chunks, fewer than the 10 ranked, so its chance recall@5 is 0.625: its numbers are weak evidence. By query language: en 126 answerable (recall@5 0.922), mixed 5 (1.0), th 2 readable (1.0).
 
 Threshold sweep at 400/60 (readable answerable cases grounded vs. readable no-answer and hidden-answer cases rejected):
 
 | Threshold | Grounded | Rejected | Balanced |
 |---|---|---|---|
 | 0.55 | 0.8947 | 0.0952 | 0.495 |
-| **0.60 (default)** | 0.797 | 0.4762 | 0.6366 |
+| **0.60 (default)** | 0.797 | 0.5238 | 0.6604 |
 | 0.65 | 0.609 | 0.7619 | 0.6855 |
-| 0.70 | 0.3158 | 0.9048 | 0.6103 |
+| 0.70 | 0.3083 | 0.9048 | 0.6065 |
 
 On v1 the same threshold balanced at 0.94; on v2 no threshold separates answerable from unanswerable questions. The default is unchanged: tuning it on this set would be tuning on the test set.
 
-Failures at 400/60: 13 answerable cases miss a relevant document in the top 5. Five miss all of them (`v2-se-009`, `v2-se-011`, `v2-se-020`, `v2-me-009`, `v2-bo-001`); each is found by rank 10. `v2-se-012` and `v2-md-007` miss a grade-1 document even at rank 10. Hard negatives win in `v2-ex-003`, `v2-ex-011`, `v2-se-013`, `v2-md-003`, `v2-di-008`, `v2-di-010`.
+Failures at 400/60: 14 answerable cases miss a relevant document in the top 5. Six miss all of them (`v2-se-009`, `v2-se-011`, `v2-se-020`, `v2-me-009`, `v2-me-010`, `v2-bo-001`); each is found by rank 10. `v2-se-012` and `v2-md-007` miss a grade-1 document even at rank 10. Hard negatives win in `v2-ex-003`, `v2-ex-011`, `v2-se-013`, `v2-md-003`, `v2-di-008`, `v2-di-010`.
 
-Isolation: no returned chunk belongs to another tenant or a non-`READY` document (`filtered_foreign_hits` 0). Without the filters, 108 of 178 cases at 400/60 (100 at 200/30) would have such a chunk in their top 10. `test_in_memory_benchmark_matches_db_retrieval` checks every case against `rag.retrieve` on Postgres (same top-10 texts, scores within 1e-4).
+Platform: the quantized ONNX model embeds slightly differently on macOS arm64 and Linux aarch64 with identical model files and library versions (one probe: cosine 0.783632 vs 0.78351), which flips near-tied ranks. The same 400/60 run on the macOS host gave doc recall@1 0.6479, @5 0.9336, evidence recall@5 0.9248, MRR@10 0.8403, rejected at 0.60 0.4762, hidden-answer false-positive rate 0.5: one case each. Results are reproducible on one platform; the test compares scores with the committed file only on the platform that wrote it.
+
+Isolation: no returned chunk belongs to another tenant or a non-`READY` document (`filtered_foreign_hits` 0). Without the filters, 109 of 178 cases at 400/60 and 700/100 (100 at 200/30) would have such a chunk in their top 10. `test_in_memory_benchmark_matches_db_retrieval` checks every case against `rag.retrieve` on Postgres (same top-10 texts, scores within 1e-4).
 
 ## 5. Limits
 
