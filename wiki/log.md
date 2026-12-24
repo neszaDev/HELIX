@@ -38,3 +38,6 @@ Updated `devagent.md` (offline fonts, the Turbopack HTTP fetch, the e2e gate and
 
 ## [2026-12-24] ingest | review fixes R-M1 to R-M5
 Updated `devagent.md` (image tag vs build files, RED exit code, `api+web` class; the stale offline-fonts lesson) from `devagent/config.toml`, `devagent/sandbox/Dockerfile`, `verify.met`, `policy.diff_class` and the 2026-12-24 execution-window PROGRESS entry.
+
+## [2026-12-24] ingest | TXT decoding (brief §9 M2)
+No page covers ingestion decoding; the fix is recorded in commit `d6fae80`, `api/app/modules/ingestion/extract.py` and the 2026-12-24 execution-window PROGRESS entry.
