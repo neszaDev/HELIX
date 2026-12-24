@@ -1,12 +1,14 @@
 """A run that ends in run_timeout or internal_error stores an assistant reply (brief §9 M4)."""
 
 import asyncio
+import time
 import uuid
 from collections.abc import AsyncIterator
 from typing import Any
 
 import pytest
 from httpx import ASGITransport, AsyncClient
+from langchain_core.messages import AIMessage
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
@@ -14,8 +16,10 @@ from app.core.config import Settings
 from app.core.deps import AuthContext
 from app.infrastructure.llm.factory import ModelSlot
 from app.infrastructure.llm.fake import FakeChatModel
+from app.infrastructure.llm.guarded import GuardedModel
 from app.main import create_app
 from app.modules.agent.models import AgentRun
+from app.modules.agent.service import AgentDeps, _fail
 from app.modules.auth.models import User
 from app.modules.conversations import service as conversations
 from app.modules.conversations.models import Conversation, Message
@@ -172,3 +176,22 @@ async def test_failure_message_listed_in_conversation_and_run_detail(
         await client.get(f"{API}/agent/runs/{run_id}"),
     ):
         assert other.status_code == 404 and other.json()["code"] == "not_found"
+
+
+async def test_failure_after_the_answer_is_stored_keeps_one_reply(
+    db: AsyncSession, maker: async_sessionmaker[AsyncSession], org_a: User, app_settings: Settings
+) -> None:
+    """finalize committed the answer, then the run failed before the stream ended."""
+    chat = FakeChatModel(script=[AIMessage("Here is the answer.")])
+    _, agent_run = await run(db, maker, org_a, app_settings, chat, "anything")
+    assert agent_run.status == "COMPLETED"
+    auth = AuthContext(org_a.id, org_a.organization_id, "EMPLOYEE", False, uuid.uuid4())
+    guarded = GuardedModel(
+        [ModelSlot("fake", "fake", chat)], maker, org_a.organization_id, agent_run.id, app_settings
+    )
+    deps = AgentDeps(auth, maker, app_settings, agent_run.id, guarded, time.perf_counter())
+    await _fail(deps, "internal_error", FAILED_TEXT)
+    await db.refresh(agent_run)
+    assert (agent_run.status, agent_run.error_code) == ("FAILED", "internal_error")
+    replies = await assistant_messages(db, agent_run.id)
+    assert [r.content for r in replies] == ["Here is the answer."]

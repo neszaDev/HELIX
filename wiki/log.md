@@ -47,3 +47,6 @@ Updated `llm-providers.md` (a run ending in `internal_error` or `run_timeout` st
 
 ## [2026-12-24] ingest | agent task Agent run that times out or errors stores an assistant message in its conversation (devagent task 6e963e26)
 Recorded by devagent run b961e02c on `agent/6e963e26-c816-40fd-afa9-cee565d7d8e4-agent-run-that-times-out-or-errors-store`; evidence in `docs/PROGRESS.md`.
+
+## [2026-12-24] ingest | M-17 review follow-up
+Added `test_failure_after_the_answer_is_stored_keeps_one_reply` (`api/tests/test_agent_failure_message.py`) for the duplicate guard in `_fail`; rulings on the other two LOW findings are in the M-17 PROGRESS entry. No page change: `llm-providers.md` already states the behaviour.
