@@ -1,7 +1,7 @@
 from functools import lru_cache
 from pathlib import Path
 
-from pydantic import SecretStr
+from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 ENV_FILE = Path(__file__).resolve().parents[3] / "env" / ".env"
@@ -40,6 +40,11 @@ class Settings(BaseSettings):
     agent_max_iterations: int = 6
     llm_max_output_tokens: int = 1024
     agent_max_tokens_per_run: int = 12000
+    # History counts twice by the call after a search (spent input + next estimate). Sized for
+    # one search and an English question up to 4000 chars: with the 12000 run budget, 1024
+    # output, ~1240 system+tools and 5x400 retrieved, ~330 tokens are left. A second tool call
+    # or a digit-heavy question can still hit token_budget. Lower it with the run budget.
+    agent_history_tokens: int = Field(1500, ge=0)
     tool_timeout_s: int = 10
     run_timeout_s: int = 120
 

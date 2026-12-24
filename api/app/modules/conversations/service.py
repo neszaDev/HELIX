@@ -13,6 +13,7 @@ from app.core.deps import AuthContext
 from app.core.errors import ApiError
 from app.core.pagination import decode_cursor, encode_cursor
 from app.core.ratelimit import hit
+from app.infrastructure.embeddings import count_tokens
 from app.infrastructure.llm.factory import ModelSlot, build_slots
 from app.infrastructure.llm.guarded import GuardedModel, any_slot_available
 from app.modules.agent.events import Event
@@ -68,14 +69,23 @@ def llm_slots(app_state: Any) -> list[ModelSlot]:
     return slots
 
 
-async def _history(db: AsyncSession, conv_id: uuid.UUID) -> list[BaseMessage]:
+async def _history(db: AsyncSession, conv_id: uuid.UUID, budget: int) -> list[BaseMessage]:
+    """The newest turns (at most HISTORY) whose tokens fit the budget, starting on a user turn."""
     stmt = (
         select(Message)
         .where(Message.conversation_id == conv_id)
         .order_by(Message.created_at.desc(), Message.id.desc())
         .limit(HISTORY)
     )
-    rows = reversed(list(await db.scalars(stmt)))
+    kept: list[Message] = []
+    for m in await db.scalars(stmt):
+        budget -= count_tokens(m.content)
+        if budget < 0:
+            break
+        kept.append(m)
+    while kept and kept[-1].role != "user":  # the oldest kept turn must be a question
+        kept.pop()
+    rows = reversed(kept)
     return [HumanMessage(m.content) if m.role == "user" else AIMessage(m.content) for m in rows]
 
 
@@ -121,7 +131,7 @@ async def post_message(
             "The free model quota is used up for now. Try again later.",
             extra={"replay_available": replay},
         )
-    history = await _history(db, conv.id)
+    history = await _history(db, conv.id, settings.agent_history_tokens)
     run = await create_run(db, auth, conv.id, text)
     db.add(
         Message(

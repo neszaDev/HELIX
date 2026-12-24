@@ -62,3 +62,6 @@ Recorded by devagent run 9195086f on `agent/3360804a-e027-4edd-b4fa-7f9022b932f5
 
 ## [2026-12-24] ingest | product branches merged
 `product-api`, M-17 and M-21 merged into `m9-deploy-readiness` (`e3fc2c1`, `2095b4f`, `63cc45d`); evidence in the 2026-12-24 merge entry of `docs/PROGRESS.md`. Lesson: a scratch worktree's `.git` file points into the main checkout, which the sandbox does not mount, so the sandbox `whitespace` gate exits 128 there; run `git diff --check` on the host instead.
+
+## [2026-12-24] ingest | history token budget (M-19)
+Updated `codebase-map.md` (step 2: `_history` keeps the newest turns within `AGENT_HISTORY_TOKENS`) from `api/app/modules/conversations/service.py` and the M-19 PROGRESS entry.
