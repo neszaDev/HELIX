@@ -860,6 +860,10 @@ Findings from the read-only discovery report of 2026-12-24 (N1–N6), fixed test
   - Phase 5 (the first real Claude run) did not start. It needs `m9-e2e-isolation` merged into `m9-deploy-readiness`, which needs the author.
   - The font precheck reads `src/` only. A font call outside `src/` would still fail as FAIL, not UNVERIFIED.
 
+## 2026-12-24 · Product work after the merge (branch `product-api`, from `m9-deploy-readiness` at `b166dbd`)
+
+- Brief §9 M1, `Cache-Control: no-store`: every API response now carries `Cache-Control: no-store` unless the route sets its own header (the SSE streams keep `no-cache, no-transform`), including the unhandled-error 500, so no browser or shared cache keeps a user's data. The header is added in `RequestContextMiddleware` (`api/app/core/logging.py`). Tests: `test_authenticated_json_is_not_stored_by_caches` (seen RED with `KeyError: 'cache-control'`) an SSE header assertion in `test_chat_api.py`, and a 500 assertion in `test_errors.py` (added after the independent review found the 500 path missing it; seen RED). API 292 passed on helix-e2e :15432; ruff, format and mypy clean.
+
 ## Definition of Done (master prompt §11)
 
 - [x] Product documentation exists (`PRODUCT.md`, `docs/PRD.md`)

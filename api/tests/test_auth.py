@@ -115,6 +115,14 @@ async def test_me_returns_user_and_org(client: AsyncClient, org_a: User) -> None
     }
 
 
+async def test_authenticated_json_is_not_stored_by_caches(client: AsyncClient, org_a: User) -> None:
+    # brief §9 M1: a shared or browser cache must not keep a user's data
+    await signed_in(client, org_a)
+    assert (await client.get(f"{API}/me")).headers["cache-control"] == "no-store"
+    assert (await client.get(f"{API}/nope")).headers["cache-control"] == "no-store"
+    assert (await client.get("/api/v1/nope")).headers["cache-control"] == "no-store"
+
+
 async def test_me_requires_session_401(client: AsyncClient) -> None:
     r = await client.get(f"{API}/me")
     assert r.status_code == 401

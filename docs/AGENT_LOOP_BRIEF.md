@@ -182,7 +182,7 @@ Results go to `/app/evals/results/` inside the container; copy out with `docker 
 2. Deployment: blocked on explicit approval. `docs/DEPLOYMENT.md` lists what must be confirmed before provisioning (Vercel Deploy Hook, `API_ORIGIN`, root directory, `uv.lock`, 500 MB limit, private services, Hobby pricing).
 
 **Deferred minors recorded in `docs/PROGRESS.md`** (verify each against the code before working on it; several were fixed later):
-- Auth/platform (M1): readiness on an unmigrated DB returns 503 instead of `behind`; no advisory lock on concurrent `alembic upgrade`; no `RateLimit-*` headers; no Origin check on unsafe requests; register has no rate limit; no `Cache-Control: no-store` on authenticated JSON; a failed login clears a valid session cookie.
+- Auth/platform (M1): readiness on an unmigrated DB returns 503 instead of `behind`; no advisory lock on concurrent `alembic upgrade`; no `RateLimit-*` headers; no Origin check on unsafe requests; register has no rate limit; a failed login clears a valid session cookie.
 - Ingestion (M2): chunked upload over 10 MB via :3000 gets 422 instead of 413; paragraph breaks become spaces in chunks.
 - RAG/eval (M3): a failed eval returns 201 with FAILED; the retrieval dataset is saturated (recall@5 1.0 everywhere, so chunking cannot be compared; needs a harder dataset v2).
 - Agent (M4): timeouts store no assistant message; order and product fields reach the model unfenced; 10 history messages can exceed the budget in long chats; tool names may appear as pseudo-citations in answer text; a missing `GROQ_API_KEY` fails on first chat, not at startup.

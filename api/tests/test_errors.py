@@ -33,6 +33,7 @@ async def test_unhandled_error_never_logs_exception_text(
     assert r.status_code == 500
     assert r.json()["code"] == "internal_error"
     assert r.json()["request_id"] == r.headers["x-request-id"]
+    assert r.headers["cache-control"] == "no-store"
     assert "secret-internal" not in caplog.text
     assert "RuntimeError" in caplog.text
 

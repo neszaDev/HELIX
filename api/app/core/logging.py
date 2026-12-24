@@ -39,6 +39,7 @@ def _problem_500(rid: str) -> tuple[list[tuple[bytes, bytes]], bytes]:
         (b"content-type", b"application/problem+json"),
         (b"content-length", str(len(body)).encode()),
         (b"x-request-id", rid.encode()),
+        (b"cache-control", b"no-store"),
     ]
     return headers, body
 
@@ -68,6 +69,9 @@ class RequestContextMiddleware:
                 status = message["status"]
                 headers = [(k, v) for k, v in message.get("headers", []) if k != b"x-request-id"]
                 headers.append((b"x-request-id", rid.encode()))
+                # API responses carry user data: no cache keeps them unless a route says so
+                if not any(k.lower() == b"cache-control" for k, _ in headers):
+                    headers.append((b"cache-control", b"no-store"))
                 message["headers"] = headers
             await send(message)
 
