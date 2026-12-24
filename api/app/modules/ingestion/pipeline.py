@@ -85,7 +85,9 @@ async def ingest(db: AsyncSession, org_id: uuid.UUID, doc_id: uuid.UUID) -> Inge
         log.warning("ingestion failed document=%s error=%s", doc_id, type(exc).__name__)
         message = GENERIC_FAILURE
     await db.rollback()
-    doc = await db.get_one(Document, doc_id)
+    doc = await db.get(Document, doc_id)
+    if doc is None:  # deleted while it was being ingested; callers then answer 404
+        return IngestResult("DELETED", 0, None)
     doc.status, doc.error_message, doc.chunk_count = "FAILED", message, 0
     await db.commit()
     return IngestResult("FAILED", 0, message)
