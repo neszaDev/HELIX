@@ -9,7 +9,7 @@ Sources: `api/app/infrastructure/llm/{factory,guarded,breaker}.py`, `docs/ADR.md
   - **429** before any output: trip the slot's breaker until `Retry-After` seconds, or until the next UTC midnight when there is no header, then try the next slot. All slots open, or the global daily call cap (`global_llm_calls_per_day`) spent, raises `QuotaExceeded`. The agent turns that into `stop: quota_exceeded`, never a paid fallback.
   - **Tool call rejected by the provider** (`tool_use_failed`, before any text): retry the same slot once with the provider's reason as a system message. Second rejection fails the call.
   - **Dropped connection** (`APIConnectionError`, httpx `ConnectError`/`RemoteProtocolError`, exact class names) before any text reached the user: retry once. Timeouts (`APITimeoutError`) are not retried.
-  - Anything else: recorded as `ERROR` with the exception's class name, re-raised; the run fails with `internal_error`.
+  - Anything else: recorded as `ERROR` with the exception's class name, re-raised; the run fails with `internal_error`. A run that fails with `internal_error` or `run_timeout` also stores an assistant message ("The run failed. Try again." / "The run took too long and was stopped.", no citations), so a reloaded conversation shows a reply. An `interrupted` run (shutdown) stores none. A failure message is also part of later turns' history.
 - Breakers live in the `llm_breakers` table (`provider`, `model`, `open_until`, `reason`). `select model, open_until from llm_breakers` tells you when a model is usable again.
 
 ## What Groq's free tier actually did (2026-12-22/23)
