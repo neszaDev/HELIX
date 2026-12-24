@@ -3,13 +3,13 @@ from typing import Self
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 from sqlalchemy import select
 
-from app.modules.tools.base import Tool, ToolContext, ToolOutcome
+from app.modules.tools.base import Sku, Tool, ToolContext, ToolOutcome
 from app.modules.tools.models import Product
 
 
 class LookupProductArgs(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    sku: str | None = Field(None, pattern=r"^[A-Z]{2,4}-\d{3,5}$", description="Exact SKU")
+    sku: Sku | None = Field(None, description="Exact SKU")
     query: str | None = Field(None, min_length=2, max_length=100, description="Name search")
 
     @model_validator(mode="after")

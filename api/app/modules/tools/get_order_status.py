@@ -1,13 +1,13 @@
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select
 
-from app.modules.tools.base import Tool, ToolContext, ToolOutcome
+from app.modules.tools.base import OrderNumber, Tool, ToolContext, ToolOutcome
 from app.modules.tools.models import Order, OrderLine, Product
 
 
 class GetOrderStatusArgs(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    order_number: str = Field(pattern=r"^ORD-\d{4}$", description="Order number like ORD-1042")
+    order_number: OrderNumber = Field(description="Order number like ORD-1042")
 
 
 async def _run(ctx: ToolContext, args: GetOrderStatusArgs) -> ToolOutcome:

@@ -3,14 +3,26 @@
 import uuid
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, BeforeValidator, StringConstraints
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
 from app.core.deps import AuthContext
 from app.modules.rag.retrieve import Retrieved
+
+
+def _upper(v: Any) -> Any:
+    return v.strip().upper() if isinstance(v, str) else v
+
+
+# People type ids in any case. The provider checks these patterns before our validator runs,
+# so they accept both cases; the stored and queried value is upper case.
+OrderNumber = Annotated[
+    str, StringConstraints(pattern=r"^[Oo][Rr][Dd]-\d{4}$"), BeforeValidator(_upper)
+]
+Sku = Annotated[str, StringConstraints(pattern=r"^[A-Za-z]{2,4}-\d{3,5}$"), BeforeValidator(_upper)]
 
 
 @dataclass(frozen=True, slots=True)

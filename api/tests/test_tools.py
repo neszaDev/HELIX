@@ -121,3 +121,25 @@ async def test_search_knowledge_tool_returns_codes(
     )
     assert empty.result == {"insufficient": True, "sources": [], "context": ""}
     assert empty.retrieved == []
+
+
+# Brief §9 M4: "ord-1042" or "abc-123" from the model was rejected; ids are case-insensitive
+# to people. The schema the provider checks must accept them too.
+def test_order_numbers_and_skus_are_case_insensitive() -> None:
+    import re
+
+    from app.modules.tools.create_support_ticket import CreateSupportTicketArgs
+    from app.modules.tools.get_order_status import GetOrderStatusArgs
+    from app.modules.tools.lookup_product import LookupProductArgs
+
+    assert GetOrderStatusArgs(order_number=" ord-1042 ").order_number == "ORD-1042"
+    assert LookupProductArgs(sku="abc-123").sku == "ABC-123"
+    ticket = CreateSupportTicketArgs.model_json_schema()["properties"]["order_number"]
+    patterns = [
+        GetOrderStatusArgs.model_json_schema()["properties"]["order_number"]["pattern"],
+        LookupProductArgs.model_json_schema()["properties"]["sku"]["anyOf"][0]["pattern"],
+        ticket["anyOf"][0]["pattern"],
+    ]
+    assert all(
+        re.match(p, v) for p, v in zip(patterns, ["ord-1042", "abc-123", "Ord-1042"], strict=True)
+    )
