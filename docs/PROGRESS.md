@@ -963,6 +963,7 @@ Findings from the read-only discovery report of 2026-12-24 (N1–N6), fixed test
   - RED: `ImportError: cannot import name 'judge_inputs'`. After the review, `TypeError` for the new endpoint argument, and `ValueError: LLM_MODEL is required` in the pin test's setup, which was fixed in the test.
   - Mutation checks, each failing at least one test: messages reduced to their types (9 tests); `model` (3), `provider` (2), `max_tokens` (2), `version` (2) or `endpoint` (2) removed from the key; `sort_keys` dropped (1); the verdict stored under the first slot's key instead of the serving slot's (1).
   - Results: API 336 passed, 0 failed, 0 skipped; ruff, format and `mypy app` clean (helix-e2e Postgres :15432).
+  - Sandbox, on `688f774` (network-less `devagent-gates:5a027a17db8a6bf9`, its own Postgres): api-pytest 336 passed, 0 failed, 0 skipped; api-ruff, api-format and api-mypy exit 0; e2e precheck 0, then 33 passed (1.1 min). Host `git diff --check 6680de2 688f774` exited 0. gitleaks over `6680de2..688f774`: no leaks. The web gates were not run because no web file changed.
 - **Independent review** (fresh-context reviewer): no CRITICAL or HIGH findings.
   - MEDIUM, fixed: the Ollama endpoint was missing from the key, and nothing enforced a version bump on model-setting changes. Now the endpoint is in the key, a tripwire test pins the settings, and `factory.py` has a comment.
   - LOW, fixed: no fallback test; the duplicate-key row order was arbitrary (now newest wins); the query loaded every row (now `has_key` in SQL); the stale test name.
