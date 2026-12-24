@@ -5,7 +5,7 @@
 base_branch = "m9-deploy-readiness"          # Q2: agent branches start here; never merged by devagent
 worktree_root = "../Customer_support.worktrees"  # Q3: outside the repo
 state_dir = ".devagent"                       # git-ignored; protected path
-discovery_ref = "HEAD"                        # A1: the brief exists only on the devagent branch
+discovery_ref = "HEAD"                        # A1; the brief is on base too since e288098
 
 [limits]                                      # AD-11 defaults
 tasks_per_run = 5
@@ -117,16 +117,20 @@ classes = ["web"]
 unsupported = "scans the web-build output, which the sandbox cannot produce offline"
 
 # The Compose stack needs the host Docker socket, which no sandbox is given.
+# N2: only the isolated `helix-e2e` project (config refuses any other), and only for
+# infra changes (a "mixed" diff), which these unsupported gates therefore block.
+# API and web changes are covered by the in-sandbox e2e gate instead.
 [[gates]]
 name = "stack-up"
-command = ["docker", "compose", "-p", "helix", "up", "-d", "--build", "--wait"]
-classes = ["api", "web"]
+command = ["docker", "compose", "-p", "helix-e2e", "-f", "docker-compose.yml", "-f",
+           "docker/compose.e2e.yml", "up", "-d", "--build", "--wait"]
+classes = ["infra"]
 unsupported = "needs the host Docker socket"
 
 [[gates]]
 name = "smoke"
 command = ["scripts/smoke_compose.sh"]
-classes = ["api", "web"]
+classes = ["infra"]
 unsupported = "needs the host Docker socket"
 
 [[gates]]

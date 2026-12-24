@@ -130,7 +130,17 @@ def _gate(raw: dict[str, Any]) -> Gate:
         raise ConfigError(f"gate {name}: a host gate may only run `git diff` (ARCHITECTURE §15)")
     if set(gate.services) - _SERVICES:
         raise ConfigError(f"gate {name}: unknown service in {list(gate.services)}")
+    if "compose" in gate.command and _compose_project(gate.command) != "helix-e2e":
+        # N2: a gate must never rebuild or recreate the developer's default `helix` stack
+        raise ConfigError(f"gate {name}: a compose gate must name `-p helix-e2e`")
     return gate
+
+
+def _compose_project(cmd: tuple[str, ...]) -> str | None:
+    for flag in ("-p", "--project-name"):
+        if flag in cmd[:-1]:
+            return cmd[cmd.index(flag) + 1]
+    return None
 
 
 def _rel(key: str, value: Any) -> str:
