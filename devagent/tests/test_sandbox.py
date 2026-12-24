@@ -96,8 +96,9 @@ def test_the_repo_config_parses_and_routes_every_gate(tmp_path: Path) -> None:
     assert cfg.sandbox is not None and cfg.sandbox.postgres is not None
     by = {g.name: g for g in (*cfg.setup, *cfg.red_gates, *cfg.gates)}
     assert [n for n, g in by.items() if g.host] == ["whitespace"]
-    for n in ("stack-up", "smoke", "e2e", "web-build", "bundle-secrets"):
+    for n in ("stack-up", "smoke", "e2e"):
         assert by[n].unsupported, n
+    assert not by["web-build"].unsupported and not by["bundle-secrets"].unsupported  # N8a
     assert by["api-pytest"].services == ("postgres",)
     assert by["api-new-tests"].services == ("postgres",)
     assert all(g.precheck is None for g in by.values())  # host prechecks are gone

@@ -21,7 +21,8 @@ sessions_per_run = 40
 [sandbox]
 image = "devagent-gates"
 dockerfile = "devagent/sandbox/Dockerfile"
-manifests = ["package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml", "api/pyproject.toml", "api/uv.lock", "api/.python-version"]
+manifests = ["package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml", "api/pyproject.toml", "api/uv.lock", "api/.python-version",
+             "src/app/layout.tsx"]  # its next/font/google calls decide the fonts captured into the image
 node_modules = true
 cache_dirs = ["node_modules/.vite-temp", "node_modules/.vite", "node_modules/.cache"]
 memory = "4g"
@@ -102,19 +103,18 @@ name = "web-typecheck"
 command = ["pnpm", "typecheck"]
 classes = ["web"]
 
-# next/font/google downloads the fonts during `next build`; the sandbox has no network.
+# next/font/google downloads the fonts during `next build`; the sandbox has no network, so the
+# image carries the captured Google responses and with-fonts serves them on loopback (N8a).
 [[gates]]
 name = "web-build"
-command = ["env", "API_ORIGIN=http://localhost:8000", "pnpm", "build"]
+command = ["/opt/fonts/with-fonts", "env", "API_ORIGIN=http://localhost:8000", "pnpm", "build"]
 classes = ["web"]
 timeout_s = 1200
-unsupported = "next build fetches Google Fonts and the sandbox has no network"
 
 [[gates]]
 name = "bundle-secrets"
 command = ["scripts/check_bundle_secrets.sh"]
 classes = ["web"]
-unsupported = "scans the web-build output, which the sandbox cannot produce offline"
 
 # The Compose stack needs the host Docker socket, which no sandbox is given.
 # N2: only the isolated `helix-e2e` project (config refuses any other), and only for

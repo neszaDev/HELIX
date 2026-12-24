@@ -17,6 +17,103 @@ COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 RUN pnpm install --frozen-lockfile && rm -rf /root/.cache /root/.local/share/pnpm \
  && mkdir -p node_modules/.vite-temp node_modules/.vite node_modules/.cache
 
+# Google Fonts for `next build` (finding N8a). The build fetches them, and gate runs have no
+# network, so the responses are captured here (network allowed) with Next's own parser, URL
+# builder and fetcher, then read back through Next's NEXT_FONT_GOOGLE_MOCKED_RESPONSES hook.
+# Turbopack fetches each font file in that CSS over HTTP, so the CSS points at a loopback server
+# that /opt/fonts/with-fonts runs inside the gate container only. Real Google CSS and font files,
+# same request URLs. The fonts follow the base branch's layout.tsx (a manifest), so a task that
+# changes it gets UNVERIFIED gates until the image is rebuilt.
+COPY <<"EOF" /opt/fonts/capture.cjs
+"use strict";
+const crypto = require("node:crypto");
+const fs = require("node:fs");
+const path = require("node:path");
+
+const G = "next/dist/compiled/@next/font/dist/google";
+const { validateGoogleFontFunctionCall } = require(`${G}/validate-google-font-function-call`);
+const { getFontAxes } = require(`${G}/get-font-axes`);
+const { getGoogleFontsUrl } = require(`${G}/get-google-fonts-url`);
+const { fetchResource } = require(`${G}/fetch-resource`);
+const swc = require("next/dist/build/swc");
+
+const TARGET = "next/font/google/target.css?";
+const SERVED = "http://127.0.0.1:47123/"; // /opt/fonts/with-fonts serves out/files here
+
+async function fontCalls(file) {
+  const { code } = await swc.transform(fs.readFileSync(file, "utf8"), {
+    filename: path.basename(file),
+    jsc: { parser: { syntax: "typescript", tsx: true }, target: "es2022" },
+    fontLoaders: { fontLoaders: ["next/font/google"], relativeFilePathFromRoot: file },
+  });
+  const calls = [];
+  for (const m of code.matchAll(/["']next\/font\/google\/target\.css\?(\{.*?\})["']/g)) {
+    calls.push(JSON.parse(m[1]));
+  }
+  if (code.includes(TARGET) && calls.length === 0) throw new Error(`unparsed font call in ${file}`);
+  return calls;
+}
+
+async function main() {
+  const sep = process.argv.indexOf("--");
+  const files = process.argv.slice(2, sep);
+  const out = process.argv[sep + 1];
+  if (sep < 0 || !out || files.length === 0) throw new Error("usage: capture_fonts.cjs <files> -- <out dir>");
+  await swc.loadBindings();
+  fs.mkdirSync(path.join(out, "files"), { recursive: true });
+  const mock = {};
+  for (const file of files) {
+    for (const call of await fontCalls(file)) {
+      const f = validateGoogleFontFunctionCall(call.import, call.arguments[0]);
+      const url = getGoogleFontsUrl(f.fontFamily, getFontAxes(f.fontFamily, f.weights, f.styles, f.selectedVariableAxes), f.display);
+      if (url in mock) continue;
+      let css = (await fetchResource(url, false, `fetch ${url}`)).toString("utf8");
+      for (const [, remote] of [...css.matchAll(/url\((https:\/\/[^)]+)\)/g)]) {
+        const data = await fetchResource(remote, false, `fetch ${remote}`);
+        const name = crypto.createHash("sha256").update(data).digest("hex") + path.extname(new URL(remote).pathname);
+        fs.writeFileSync(path.join(out, "files", name), data);
+        css = css.split(remote).join(SERVED + name);
+      }
+      // every font must come from the loopback server: no remote URL may remain
+      if (css.split("url(").length !== css.split("url(" + SERVED).length || !css.includes("@font-face")) {
+        throw new Error(`bad CSS for ${url}`);
+      }
+      mock[url] = css;
+      console.log(`captured ${call.import}: ${url}`);
+    }
+  }
+  if (Object.keys(mock).length === 0) throw new Error("no next/font/google call found");
+  fs.writeFileSync(path.join(out, "mock.cjs"), `module.exports = ${JSON.stringify(mock, null, 1)};\n`);
+}
+
+main().catch((e) => {
+  console.error(e);
+  process.exit(1);
+});
+EOF
+COPY src/app/layout.tsx /opt/fonts/in/layout.tsx
+RUN NODE_PATH=/work/node_modules node /opt/fonts/capture.cjs /opt/fonts/in/layout.tsx -- /opt/fonts
+COPY --chmod=755 <<"EOF" /opt/fonts/with-fonts
+#!/bin/sh
+# Runs "$@" with the captured fonts: serves them on the container's loopback, then stops.
+python3 -m http.server 47123 --bind 127.0.0.1 --directory /opt/fonts/files >/dev/null 2>&1 &
+srv=$!
+python3 -c "import socket, time
+for _ in range(100):
+    try:
+        socket.create_connection(('127.0.0.1', 47123), 1).close()
+        break
+    except OSError:
+        time.sleep(0.1)
+else:
+    raise SystemExit('with-fonts: the font server did not start')" || { kill $srv; exit 1; }
+NEXT_FONT_GOOGLE_MOCKED_RESPONSES=/opt/fonts/mock.cjs "$@"
+rc=$?
+kill $srv
+exit $rc
+EOF
+ENV NEXT_TELEMETRY_DISABLED=1
+
 # API environment outside /work, with the dev group (pytest, ruff, mypy).
 ENV UV_PROJECT_ENVIRONMENT=/opt/api-venv UV_LINK_MODE=copy UV_COMPILE_BYTECODE=1
 COPY api/pyproject.toml api/uv.lock api/.python-version /opt/api/

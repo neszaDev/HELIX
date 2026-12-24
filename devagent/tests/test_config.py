@@ -93,3 +93,15 @@ def test_repo_config_has_no_gate_on_the_default_stack() -> None:
     stack = {g.name: g for g in cfg.gates}["stack-up"]
     assert stack.command[stack.command.index("-p") + 1] == "helix-e2e"
     assert {g.name for g in cfg.gates if "infra" in g.classes} >= {"stack-up", "smoke"}
+
+
+def test_repo_config_builds_the_web_app_offline() -> None:
+    # N8a: fonts are captured into the image from layout.tsx, so the build runs with no network
+    repo = Path(__file__).resolve().parents[2]
+    cfg = load_config(repo / "devagent" / "config.toml", repo=repo)
+    gates = {g.name: g for g in cfg.gates}
+    assert gates["web-build"].unsupported is None
+    assert gates["bundle-secrets"].unsupported is None
+    assert cfg.sandbox is not None and "src/app/layout.tsx" in cfg.sandbox.manifests
+    assert gates["web-build"].command[0] == "/opt/fonts/with-fonts"
+    assert "NEXT_FONT_GOOGLE_MOCKED_RESPONSES=" in (repo / cfg.sandbox.dockerfile).read_text()
