@@ -27,6 +27,8 @@ def _names(settings: Settings) -> list[str]:
 
 def build_slots(settings: Settings) -> list[ModelSlot]:
     """The primary model then same-provider fallbacks, in rotation order."""
+    # temperature, reasoning and retries shape eval verdicts: change one, bump evaluations/judge.py
+    # JUDGE_VERSION (tests/test_judge_cache.py pins them).
     provider = settings.llm_provider
     if provider == "fake":
         return [ModelSlot("fake", "fake", FakeChatModel())]

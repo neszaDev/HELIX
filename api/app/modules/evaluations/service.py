@@ -167,19 +167,26 @@ async def set_baseline(db: AsyncSession, run: EvaluationRun) -> None:
 
 
 async def _judge_cache(db: AsyncSession, org_id: uuid.UUID) -> suites.JudgeCache:
-    """Earlier verdicts by (case, answer hash): an unchanged answer is not judged twice."""
+    """Earlier verdicts by judge_key (suites.judge_key: version, case, judge model, max_tokens and
+    the exact judge messages). Rows from before the key have none and are never reused."""
     rows = await db.execute(
-        select(EvaluationResult.case_id, EvaluationResult.metrics, EvaluationResult.details)
+        select(EvaluationResult.metrics, EvaluationResult.details)
         .join(EvaluationRun, EvaluationRun.id == EvaluationResult.evaluation_run_id)
-        .where(EvaluationRun.organization_id == org_id, EvaluationResult.category == "answer")
+        .where(
+            EvaluationRun.organization_id == org_id,
+            EvaluationResult.category == "answer",
+            EvaluationResult.details.has_key("judge_key"),
+        )
+        .order_by(EvaluationRun.started_at, EvaluationResult.id)  # newest verdict wins
     )
     return {
-        (case_id, details["answer_sha"]): (
+        details["judge_key"]: (
             metrics["faithfulness"],
             details.get("judge_rationale", ""),
+            details.get("judge_model", ""),
         )
-        for case_id, metrics, details in rows
-        if "faithfulness" in metrics and "answer_sha" in details
+        for metrics, details in rows
+        if "faithfulness" in metrics and "judge_key" in details
     }
 
 

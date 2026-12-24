@@ -65,3 +65,6 @@ Recorded by devagent run 9195086f on `agent/3360804a-e027-4edd-b4fa-7f9022b932f5
 
 ## [2026-12-24] ingest | history token budget (M-19)
 Updated `codebase-map.md` (step 2: `_history` keeps the newest turns within `AGENT_HISTORY_TOKENS`) from `api/app/modules/conversations/service.py` and the M-19 PROGRESS entry.
+
+## [2026-12-24] ingest | judge cache key (M-29)
+Updated `evaluations.md` (verdicts cached by `judge_key`: version, case, judge provider and model, max_tokens, endpoint, exact judge messages; old rows kept, never reused) from `api/app/modules/evaluations/{judge,suites,service}.py` and the M-29 PROGRESS entry.

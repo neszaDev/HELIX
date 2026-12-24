@@ -4,13 +4,16 @@ The verdict is JSON; anything that does not parse to a score in 0..1 is no verdi
 Prompts and answers are never logged.
 """
 
+import hashlib
 import json
 import re
-from typing import Annotated
+from collections.abc import Mapping
+from typing import Annotated, Any
 
-from langchain_core.messages import HumanMessage, SystemMessage
+from langchain_core.messages import BaseMessage, HumanMessage, SystemMessage
 from pydantic import BaseModel, Field, ValidationError
 
+from app.infrastructure.llm.factory import ModelSlot
 from app.infrastructure.llm.fake import JUDGE_MARKER
 from app.infrastructure.llm.guarded import GuardedModel
 
@@ -20,6 +23,9 @@ SYSTEM = (
     "information is not available, with no factual claims, scores 1. Reply with JSON only: "
     '{"score": <number 0..1>, "rationale": "<at most two sentences>"}'
 )
+# Bump when a verdict can change without the messages changing: parse_verdict, the score scale,
+# or the judge's model parameters (temperature in llm/factory.py). Old cache keys then miss.
+JUDGE_VERSION = 1
 OBJECT = re.compile(r"\{.*?\}", re.DOTALL)
 
 
@@ -47,10 +53,40 @@ def parse_verdict(text: str) -> Verdict | None:
     return None
 
 
-async def judge(model: GuardedModel, question: str, context: str, answer: str) -> Verdict | None:
+def judge_messages(question: str, context: str, answer: str) -> list[BaseMessage]:
+    """Exactly what the judge reads: the rubric, then the question, context and answer."""
+    prompt = f"QUESTION:\n{question}\n\nCONTEXT:\n{context or '(none)'}\n\nANSWER:\n{answer}"
+    return [SystemMessage(SYSTEM), HumanMessage(prompt)]
+
+
+def judge_inputs(
+    case_id: str, slot: ModelSlot, max_tokens: int, endpoint: str, messages: list[BaseMessage]
+) -> dict[str, Any]:
+    """Everything that can change a verdict. No keys or settings beyond these."""
+    return {
+        "version": JUDGE_VERSION,
+        "case": case_id,
+        "provider": slot.provider,
+        "model": slot.model,
+        "max_tokens": max_tokens,
+        "endpoint": endpoint,  # a self-hosted server can serve other weights under one tag
+        "messages": [[m.type, m.content] for m in messages],
+    }
+
+
+def judge_key(inputs: Mapping[str, Any]) -> str:
+    """sha256 of canonical JSON: sorted keys and quoted fields, so no two inputs can collide."""
+    blob = json.dumps(inputs, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+    return hashlib.sha256(blob.encode()).hexdigest()
+
+
+async def judge(
+    model: GuardedModel, messages: list[BaseMessage]
+) -> tuple[Verdict | None, ModelSlot]:
+    """The verdict and the model slot that gave it (a fallback when the first is unavailable)."""
+
     async def ignore(_: str) -> None:
         return None
 
-    prompt = f"QUESTION:\n{question}\n\nCONTEXT:\n{context or '(none)'}\n\nANSWER:\n{answer}"
-    message, _ = await model.call([SystemMessage(SYSTEM), HumanMessage(prompt)], [], ignore)
-    return parse_verdict(str(message.content))
+    message, slot = await model.call(messages, [], ignore)
+    return parse_verdict(str(message.content)), slot
