@@ -26,3 +26,6 @@ Updated `devagent.md` (status, commands, loop lessons) from `docs/agent/A3_PLAN.
 
 ## [2026-12-24] ingest | e2e isolation
 Updated `dev-loop.md` (E2E row, the trap that sent e2e SQL to the default stack) from `tests/e2e/isolation.ts`, `docker/compose.e2e.yml` and the 2026-12-24 PROGRESS entry.
+
+## [2026-12-24] ingest | merge e288098 and task-branch archive
+No page change needed beyond `dev-loop.md`; the merge and archive are recorded in the 2026-12-24 PROGRESS entry (merge `e288098`, archive in `.devagent/archive/` and `../Customer_support.archive/`).

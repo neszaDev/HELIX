@@ -732,6 +732,39 @@ Evidence: API pytest 251 pass, ruff and mypy clean (100 files); Vitest 183, lint
 - Real HELIX loops (mock runtime): runs `3f1ee2d8` and `53b3da87` stopped at "max runs reached (2)"; run `819d8851` stopped at "no pending tasks". No containers were left, and the checkout stayed clean.
 - Not verified: a loop with the Claude runtime. It would spend shared usage, and A2 already verified the runtime on real tasks.
 
+## 2026-12-24 · Merge of devagent A0–A3 into `m9-deploy-readiness`, and e2e isolation
+
+- Merge commit `e288098` (`--no-ff`, parents `8646956` and `c16619b`), authorized by the author. The pre-merge audit found linear ancestry (20 commits, 0 behind) and additions only. No product code changed (`src/`, `api/`, `docker/`, `.claude/`, `env/` untouched). gitleaks found no leaks over the range, and `git fsck` was clean.
+- Post-merge gates on `e288098`:
+  - API pytest: 258 passed.
+  - ruff, format and mypy were clean.
+  - Vitest: 185 passed. Lint, typecheck and build were clean.
+  - devagent: 519 passed.
+  - Smoke passed, and Playwright passed 33 of 33, both on a separate stack with the fake model.
+- Cleanup:
+  - the 10 devagent task worktrees and their `agent/*` branches were deleted after the gates;
+  - their commits are kept in `.devagent/archive/task-branches-2026-12-24.bundle`, with a manifest next to it;
+  - a verified copy is in `../Customer_support.archive/devagent-task-branches/` (sha256 identical; `git bundle verify` passes in an empty repo; all 10 commits reachable).
+- Problem found during the gates: the Playwright `sql` helper ran `docker compose exec`, which targets the working directory's project. Four tests sent their SQL to the developer's default `helix` database. One test upserted and then deleted its own `llm_breakers` row there, and afterwards only the two existing `groq` rows remained.
+- Fix (branch `m9-e2e-isolation`, commit `654b8bc`):
+  - `docker/compose.e2e.yml` defines the `helix-e2e` project. It has its own ports and the fake model, and `env_file` is reset, so the developer's env file is never loaded. A scratch check showed Compose no longer opens the file.
+  - `tests/e2e/isolation.ts` checks the target and fails closed.
+  - `sql()` uses `docker exec` on that project's db container.
+  - Playwright global setup refuses any other target before a browser opens.
+  - The smoke script refuses a URL that is not the current project's web.
+  - CI's e2e job uses `helix-e2e`.
+- Evidence for the fix, with the developer stack running:
+  - 9 Vitest guard tests, seen RED, mutation-checked.
+  - Three e2e refusals before any test ran.
+  - The smoke script refused a mixed target.
+  - SMOKE PASSED (16 checks) and e2e 33 passed.
+  - The developer's containers were unchanged: same ids, same start times.
+  - Vitest 194 passed; lint, typecheck, build and actionlint were clean.
+- Limits:
+  - `m9-e2e-isolation` is not merged into `m9-deploy-readiness`.
+  - The CI change is checked by actionlint only, not by a CI run, because nothing is pushed.
+  - The HELIX Definition of Done is unchanged: the real-model evaluation is still incomplete (see its box below).
+
 ## Definition of Done (master prompt §11)
 
 - [x] Product documentation exists (`PRODUCT.md`, `docs/PRD.md`)
