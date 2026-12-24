@@ -78,3 +78,9 @@ Verdict PASS, nothing CRITICAL or HIGH. The fixes are in `121a6dc`. Each test wa
   - `--max-runs 2`: runs `3f1ee2d8` and `53b3da87` COMPLETED; `loop_stop` "max runs reached (2)"; exit 0.
   - `--max-runs 5`: run `819d8851` COMPLETED; `loop_stop` "no pending tasks"; exit 0.
   - Afterwards, all three probe tasks were DONE, no gate container was left, and the main checkout was clean.
+- Review focus 5 (2026-12-24, after the merge): `test_a_crash_inside_the_loop_is_resumed_then_the_loop_continues` covers it.
+  - A kill -9 after a commit inside `loop` leaves the run at COMMIT.
+  - A new loop refuses with exit 2, audits the stop, and starts no run.
+  - `devagent resume` completes the run without a second commit.
+  - The next loop finishes the remaining task.
+  - The test was mutation-checked: a loop that ignores a live run fails it. Suite: 520 passed.

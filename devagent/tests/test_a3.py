@@ -59,6 +59,43 @@ def test_loop_is_bounded_by_max_runs(cli: Callable[..., Cli]) -> None:
     assert _stops(c) == ["max runs reached (2)"]
 
 
+def test_a_crash_inside_the_loop_is_resumed_then_the_loop_continues(
+    cli: Callable[..., Cli],
+) -> None:
+    """Review focus 5: the loop holds no state. A kill -9 inside a run leaves that run for
+    `devagent resume`; a new loop refuses until then, and after the resume it carries on."""
+    import signal
+
+    c = cli(tasks_per_run=1)
+    c.add("One")
+    c.add("Two")
+    args = (
+        "loop",
+        "--runtime",
+        "mock",
+        "--script",
+        str(c.script),
+        "--no-discover",
+        "--max-runs",
+        "5",
+    )
+    out = c(*args, env={"DEVAGENT_FAULT": "after_commit"})
+    assert out.returncode == -signal.SIGKILL
+    assert c.run()["state"] == "COMMIT" and len(c.commits()) == 1
+    out = c(*args)
+    assert out.returncode == 2 and "devagent resume" in out.stderr
+    assert "use `devagent resume`" in _stops(c)[-1]
+    assert c.q("select count(*) from agent_runs")[0][0] == 1  # never started over
+    out = c("resume")
+    assert out.returncode == 0, out.stderr
+    assert c.run()["state"] == "COMPLETED" and len(c.commits()) == 1  # not committed twice
+    out = c(*args)
+    assert out.returncode == 0, out.stderr
+    assert _stops(c)[-1] == "no pending tasks"
+    assert {r[0] for r in c.q("select status from tasks")} == {"DONE"}
+    assert len(c.commits()) == 2 and c.status()["audit_chain"]["ok"]
+
+
 @pytest.mark.parametrize("bad", [None, "0", "21", "x"])
 def test_loop_needs_a_sane_max_runs(cli: Callable[..., Cli], bad: str | None) -> None:
     c = cli()

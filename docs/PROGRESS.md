@@ -764,6 +764,10 @@ Evidence: API pytest 251 pass, ruff and mypy clean (100 files); Vitest 183, lint
   - `m9-e2e-isolation` is not merged into `m9-deploy-readiness`.
   - The CI change is checked by actionlint only, not by a CI run, because nothing is pushed.
   - The HELIX Definition of Done is unchanged: the real-model evaluation is still incomplete (see its box below).
+- Runtime readiness (2026-12-24, no session started, no usage spent):
+  - `claude auth status` reports `loggedIn`, `claude.ai`, `firstParty`, and an expiry of 2027-01-01T12:08Z. devagent's `check_auth` accepts it for a 30-minute session.
+  - `/login` is not needed yet. devagent refuses sessions whose deadline falls within a day of expiry: from 2026-12-31T11:38Z for a 30-minute session.
+  - A3 loop recovery after a kill -9 is now tested (`docs/agent/A3_PLAN.md`). devagent: 520 passed.
 
 ## Definition of Done (master prompt §11)
 
