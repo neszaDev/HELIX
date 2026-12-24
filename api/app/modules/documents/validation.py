@@ -22,6 +22,9 @@ def safe_filename(name: str) -> str:
     """Display-only name: last path segment, no control characters, at most 200 chars."""
     base = PurePosixPath(name.replace("\\", "/")).name
     clean = "".join(ch for ch in base if unicodedata.category(ch)[0] != "C").strip()
+    suffix = PurePosixPath(clean).suffix if len(clean) > 200 else ""
+    if 1 < len(suffix) <= 10:  # cut the stem, not the extension the type check reads
+        return clean[: 200 - len(suffix)] + suffix
     return clean[:200] or "document"
 
 

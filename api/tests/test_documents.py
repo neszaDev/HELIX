@@ -273,3 +273,19 @@ async def test_a_document_deleted_mid_ingestion_returns_404_not_500(
     monkeypatch.setattr(pipeline, "embed_passages", delete_then_embed)
     r = await upload(admin, "gone.pdf", make_pdf(POLICY))
     assert r.status_code == 404, r.text
+
+
+# Brief §9 M2: a name over 200 characters was cut through its extension, so a valid PDF was
+# rejected as an unsupported file.
+def test_safe_filename_keeps_the_extension_of_a_long_name() -> None:
+    from app.modules.documents.validation import safe_filename
+
+    name = safe_filename("a" * 300 + ".PDF")
+    assert len(name) == 200 and name.endswith(".PDF") and name.startswith("a")
+    assert safe_filename("b" * 250) == "b" * 200  # no suffix: plain cut
+
+
+async def test_a_long_pdf_name_uploads(admin: AsyncClient) -> None:
+    r = await upload(admin, "p" * 240 + ".pdf", make_pdf(POLICY))
+    assert r.status_code == 201, r.text
+    assert r.json()["filename"].endswith(".pdf")
