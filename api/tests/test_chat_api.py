@@ -64,6 +64,7 @@ async def test_sse_event_order(client: AsyncClient, db: AsyncSession, org_a: Use
     r = await ask(client, conv, "Check ORD-1042")
     assert r.status_code == 200
     assert r.headers["content-type"].startswith("text/event-stream")
+    assert r.headers["cache-control"] == "no-cache, no-transform"  # the route's own, not no-store
     # no-transform: proxies (Next.js compression) must not gzip-buffer the stream
     assert r.headers["cache-control"] == "no-cache, no-transform"
     assert r.headers["x-accel-buffering"] == "no"

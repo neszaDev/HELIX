@@ -41,3 +41,6 @@ Updated `devagent.md` (image tag vs build files, RED exit code, `api+web` class;
 
 ## [2026-12-24] ingest | TXT decoding (brief §9 M2)
 No page covers ingestion decoding; the fix is recorded in commit `d6fae80`, `api/app/modules/ingestion/extract.py` and the 2026-12-24 execution-window PROGRESS entry.
+
+## [2026-12-24] ingest | product-api: no-store, eval suite errors, roadmap
+No wiki page covers these; recorded in commits `d92c2b6`, `7222830` and the eval-suite fix on branch `product-api`, `docs/PRODUCT_ROADMAP.md` and the 2026-12-24 product PROGRESS entry.

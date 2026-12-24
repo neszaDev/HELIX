@@ -182,12 +182,12 @@ Results go to `/app/evals/results/` inside the container; copy out with `docker 
 2. Deployment: blocked on explicit approval. `docs/DEPLOYMENT.md` lists what must be confirmed before provisioning (Vercel Deploy Hook, `API_ORIGIN`, root directory, `uv.lock`, 500 MB limit, private services, Hobby pricing).
 
 **Deferred minors recorded in `docs/PROGRESS.md`** (verify each against the code before working on it; several were fixed later):
-- Auth/platform (M1): readiness on an unmigrated DB returns 503 instead of `behind`; no advisory lock on concurrent `alembic upgrade`; no `RateLimit-*` headers; no Origin check on unsafe requests; register has no rate limit; no `Cache-Control: no-store` on authenticated JSON; a failed login clears a valid session cookie.
+- Auth/platform (M1): readiness on an unmigrated DB returns 503 instead of `behind`; no advisory lock on concurrent `alembic upgrade`; no `RateLimit-*` headers; no Origin check on unsafe requests; register has no rate limit; a failed login clears a valid session cookie.
 - Ingestion (M2): chunked upload over 10 MB via :3000 gets 422 instead of 413; paragraph breaks become spaces in chunks.
 - RAG/eval (M3): a failed eval returns 201 with FAILED; the retrieval dataset is saturated (recall@5 1.0 everywhere, so chunking cannot be compared; needs a harder dataset v2).
 - Agent (M4): timeouts store no assistant message; order and product fields reach the model unfenced; 10 history messages can exceed the budget in long chats; tool names may appear as pseudo-citations in answer text; a missing `GROQ_API_KEY` fails on first chat, not at startup.
 - Frontend (M6/M7): document detail loads every chunk; the 4 MB client cap is hardcoded; a refused first send leaves an empty conversation; the disabled composer and closing gate drop keyboard focus; "Open conversation" 404s for an admin on another user's run; no "Cancelled" runs filter.
-- Eval/settings (M8): the judge cache key lacks the context hash and judge model; the public replay stream and password check have no rate limit; session and CSRF are not rotated after a password change; an unexpected suite exception drops scored rows; no `--approve-note` option.
+- Eval/settings (M8): the judge cache key lacks the context hash and judge model; the public replay stream and password check have no rate limit; session and CSRF are not rotated after a password change; no `--approve-note` option.
 - Code shortcuts (`grep -rn "shortcut:" api/app src`): forward-only paging on agent runs; knowledge list shows the first 100 documents only; a short password denylist; markdown markers split by a citation code stay raw.
 
 **Known limits of recent fixes (unverified against Groq):** the tool-call retry matches Groq's documented `tool_use_failed` code, which no logged run has shown; the connection retry matches exception class names; the middle-dot font shim falls back to zero width if no listed system font exists.
