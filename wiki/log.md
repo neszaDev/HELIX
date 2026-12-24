@@ -53,3 +53,9 @@ Recorded by devagent run b961e02c on `agent/6e963e26-c816-40fd-afa9-cee565d7d8e4
 
 ## [2026-12-24] ingest | M-17 review follow-up
 Added `test_failure_after_the_answer_is_stored_keeps_one_reply` (`api/tests/test_agent_failure_message.py`) for the duplicate guard in `_fail`; rulings on the other two LOW findings are in the M-17 PROGRESS entry. No page change: `llm-providers.md` already states the behaviour.
+
+## [2026-12-24] ingest | tool names as pseudo-citations (brief §9 M4)
+No page covers RAG citations; the fix is recorded in `api/app/modules/rag/citations.py` (`_tool_marker`, built lazily from the tool registry) and the 2026-12-24 execution-window PROGRESS entry.
+
+## [2026-12-24] ingest | agent task Tool names in an answer are not left in the text as pseudo-citations (devagent task 3360804a)
+Recorded by devagent run 9195086f on `agent/3360804a-e027-4edd-b4fa-7f9022b932f5-tool-names-in-an-answer-are-not-left-in`; evidence in `docs/PROGRESS.md`.
