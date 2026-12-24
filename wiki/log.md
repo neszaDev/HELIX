@@ -59,3 +59,6 @@ No page covers RAG citations; the fix is recorded in `api/app/modules/rag/citati
 
 ## [2026-12-24] ingest | agent task Tool names in an answer are not left in the text as pseudo-citations (devagent task 3360804a)
 Recorded by devagent run 9195086f on `agent/3360804a-e027-4edd-b4fa-7f9022b932f5-tool-names-in-an-answer-are-not-left-in`; evidence in `docs/PROGRESS.md`.
+
+## [2026-12-24] ingest | product branches merged
+`product-api`, M-17 and M-21 merged into `m9-deploy-readiness` (`e3fc2c1`, `2095b4f`, `63cc45d`); evidence in the 2026-12-24 merge entry of `docs/PROGRESS.md`. Lesson: a scratch worktree's `.git` file points into the main checkout, which the sandbox does not mount, so the sandbox `whitespace` gate exits 128 there; run `git diff --check` on the host instead.

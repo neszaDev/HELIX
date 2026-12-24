@@ -896,6 +896,28 @@ Findings from the read-only discovery report of 2026-12-24 (N1–N6), fixed test
   - The wiki log entry is tagged `ingest`. Kept: `ingest` is the CLAUDE.md wiki operation (a change recorded in the wiki), not document ingestion.
   - Import cycle checked before resuming: no module in `api/app/modules/tools/` imports `rag.citations` or `agent.nodes`, and both import orders load. The implementer's lazy import inside `_tool_marker` is harmless.
 
+## 2026-12-24 · Product branches merged into `m9-deploy-readiness` (author-authorized, local only)
+
+- Target was `b166dbd`. Merged with `--no-ff`, in this order:
+  - `product-api` at `2c0e9c0` (M-06, M-32, roadmap), merge `e3fc2c1`;
+  - `agent/6e963e26-c816-40fd-afa9-cee565d7d8e4-agent-run-that-times-out-or-errors-store` at `2b68118` (M-17), merge `2095b4f`;
+  - `agent/3360804a-e027-4edd-b4fa-7f9022b932f5-tool-names-in-an-answer-are-not-left-in` at `8d0564b` (M-21), merge `63cc45d`.
+- Then `4021404` updated `docs/AGENT_LOOP_BRIEF.md` and `docs/PRODUCT_ROADMAP.md`: M-06, M-17, M-21 and M-32 are no longer listed as open.
+- Pre-merge audit: every branch is based on `b166dbd`; no protected paths, migrations, config or security-policy files; the only shared files are this file and `wiki/log.md`.
+- Backup: tag `backup/pre-product-merge-20261224-180507` and bundle `.devagent/archive/pre-product-merge-m9-deploy-readiness-b166dbd-20261224-180507.bundle` (git-ignored). `git bundle verify` exits 0, and the bundle holds 4 heads (the target and the three sources).
+- Conflicts, in this file and `wiki/log.md` only:
+  - Entries added at the same place by two branches were all kept, in merge order.
+  - The M-10 line in the execution-window list was kept once, ending in `.`; M-21's copy changed only that full stop to a semicolon.
+  - A check confirmed that every line each branch added is present after the merge, except that changed copy. Every other file is byte-identical to its source branch.
+- Verification of `4021404` in the network-less devagent sandbox (`devagent-gates:5a027a17db8a6bf9`, its own Postgres service):
+  - API: pytest 311 passed, 0 failed, 0 skipped; ruff, format and mypy exit 0.
+  - Web: Vitest 204 passed in 31 files; lint and typecheck exit 0; build precheck 0 and build exit 0; bundle-secrets exit 0.
+  - e2e: precheck 0, 33 passed (50.5 s).
+  - The `whitespace` gate could not run in the sandbox (exit 128: the scratch worktree's `.git` points into the main checkout's git directory, which the sandbox does not mount by design). It is UNVERIFIED in the sandbox; the host read-only `git diff --check b166dbd 4021404` exited 0.
+  - Not run: `stack-up` and `smoke` (infra class; no infrastructure file changed), and the devagent suite (no devagent file changed).
+- gitleaks over `b166dbd..4021404` (12 commits): no leaks. The devagent audit chain is intact.
+- No push, deploy, provisioning, DNS change, Groq call or `env/.env` access. The source branches and every backup are kept.
+
 ## Definition of Done (master prompt §11)
 
 - [x] Product documentation exists (`PRODUCT.md`, `docs/PRD.md`)
