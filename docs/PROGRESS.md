@@ -1005,6 +1005,28 @@ Findings from the read-only discovery report of 2026-12-24 (N1–N6), fixed test
   - The version bump for code-level judge semantics such as `parse_verdict` is manual; the tripwire test only covers model parameters.
   - No real-model run was made, so a cache hit or miss against Groq is unverified.
 
+## 2026-12-24 · M-19 and M-29 merged into `m9-deploy-readiness` (author-authorized, local only)
+
+- Target was `6680de2`. Merged with `--no-ff`, in this order:
+  - `product-history-budget` at `548b5ec` (M-19: `2688808`, `548b5ec`), merge `49402cf`;
+  - `product-judge-cache` at `1bde4f3` (M-29: `688f774`, `1bde4f3`), merge `849af0f`.
+- Pre-merge audit: both branches are based on `6680de2` and change only the files their entries list. No migrations, dependencies, auth, session, CSRF or Origin files. The one config change is M-19's `AGENT_HISTORY_TOKENS=1500` in `env/.env.example`. Shared files: this file, `docs/PRODUCT_ROADMAP.md`, `docs/AGENT_LOOP_BRIEF.md` and `wiki/log.md`.
+- Backup: tag `backup/pre-m19-m29-merge-20261224-213927` and bundle `.devagent/archive/pre-m19-m29-merge-m9-deploy-readiness-6680de2-20261224-213927.bundle` (git-ignored). `git bundle verify` exits 0; the bundle holds the target, both sources and the tag.
+- Conflicts, in `docs/PRODUCT_ROADMAP.md`, this file and `wiki/log.md` only:
+  - Both entries added at the same place were kept, M-19 first.
+  - The roadmap's "Last updated" line was rewritten to name both merges. `docs/AGENT_LOOP_BRIEF.md` merged cleanly: each branch removed its own open item.
+  - After the merge, `api/` equals each source branch except for the other branch's files, so the reviewed code is unchanged.
+- M-29 check on the merged code: the key is canonical JSON (sorted keys) of version, case, judge provider and model, `max_tokens`, Ollama endpoint and the exact judge messages; a verdict is stored under the slot that served it; rows without a key, unparseable replies and quota stops are never reused; citation correctness and `passed` are recomputed from expected references every run; `judge_key` is an additive key in free-form `details`.
+- Verification of `849af0f` in the network-less devagent sandbox (`devagent-gates:5a027a17db8a6bf9`, its own Postgres service), from a detached worktree:
+  - API: pytest 343 passed, 0 failed, 0 skipped (311 before, plus 7 M-19 and 25 M-29 tests); ruff, format and mypy exit 0.
+  - Web: Vitest 204 passed in 31 files; lint and typecheck exit 0; build precheck 0 and build exit 0; bundle-secrets exit 0.
+  - e2e: precheck 0, 33 passed (51.3 s).
+  - The `whitespace` gate exits 128 in the sandbox (the worktree's `.git` points into the unmounted main git directory). It is UNVERIFIED in the sandbox; the host read-only `git diff --check 6680de2 849af0f` exited 0.
+  - Not run: `stack-up` and `smoke` (infra class; no infrastructure file changed), and the devagent suite (no devagent file changed). No real-model run.
+- gitleaks over `6680de2..849af0f` (4 commits): no leaks. The devagent audit chain is ok.
+- Deferred, unchanged by the merge: the eval context is re-retrieved after the agent run, so the judge key covers what the judge saw, which can differ from what the agent saw if documents changed mid-run; the `JUDGE_VERSION` bump for `parse_verdict` changes is manual; the tokenizer first load on the event loop (M-19 LOW).
+- No push, deploy, provisioning, DNS change, Groq call or `env/.env` access. The source branches, their worktrees and every backup are kept.
+
 ## Definition of Done (master prompt §11)
 
 - [x] Product documentation exists (`PRODUCT.md`, `docs/PRD.md`)

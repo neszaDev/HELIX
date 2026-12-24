@@ -68,3 +68,6 @@ Updated `codebase-map.md` (step 2: `_history` keeps the newest turns within `AGE
 
 ## [2026-12-24] ingest | judge cache key (M-29)
 Updated `evaluations.md` (verdicts cached by `judge_key`: version, case, judge provider and model, max_tokens, endpoint, exact judge messages; old rows kept, never reused) from `api/app/modules/evaluations/{judge,suites,service}.py` and the M-29 PROGRESS entry.
+
+## [2026-12-24] ingest | M-19 and M-29 merged
+`product-history-budget` and `product-judge-cache` merged into `m9-deploy-readiness` (`49402cf`, `849af0f`); `codebase-map.md` and `evaluations.md` already describe the merged code. Evidence in the PROGRESS entry of the same name.
