@@ -939,6 +939,7 @@ Findings from the read-only discovery report of 2026-12-24 (N1–N6), fixed test
   - RED: the long-chat test ended `FAILED` (`done` event `status: FAILED`), and the unit tests failed with `TypeError: _history() takes 2 positional arguments but 3 were given`.
   - Mutation check: with `AGENT_HISTORY_TOKENS=1000000` (the fix in effect off), both long-chat tests fail.
   - Results: API 318 passed, 0 failed, 0 skipped; ruff, format and `mypy app` clean (helix-e2e Postgres :15432).
+  - Sandbox, on `2688808` (network-less `devagent-gates:5a027a17db8a6bf9`, its own Postgres): api-pytest 318 passed, 0 failed, 0 skipped; api-ruff, api-format and api-mypy exit 0; e2e precheck 0, then 33 passed (54.5 s). Host `git diff --check 6680de2 2688808` exited 0. The web gates were not run because no web file changed.
 - **Independent review** (fresh-context reviewer): no CRITICAL or HIGH findings.
   - MEDIUM, comment overstated the headroom: fixed. The comment now says the default covers one search and an English question, and that a second tool call or a digit-heavy question can still hit `token_budget`.
   - MEDIUM, the end-to-end test only covered the order path: fixed by `test_a_long_chat_answers_a_long_question_after_a_search` (6 chunks seeded, top_k returned, a 4000-character question).
