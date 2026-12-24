@@ -840,7 +840,8 @@ Findings from the read-only discovery report of 2026-12-24 (N1–N6), fixed test
   - M-15 `aac2335`: a 429 after streamed tokens trips the breaker;
   - M-08 `157b360`: a document deleted mid-ingestion returns 404, not 500;
   - M-09 `2db7651`: a long filename keeps its extension;
-  - M-20 `dc85a10`: order numbers and SKUs are validated and upper-cased.
+  - M-20 `dc85a10`: order numbers and SKUs are validated and upper-cased;
+  - M-10 (next commit): one bad byte in a UTF-8 TXT file no longer switches the whole file to cp1252; only a file with no valid UTF-8 multibyte character falls back (`test_extract_txt_keeps_utf8_when_one_byte_is_bad`, RED showed `CafÃ©`; API 291 passed).
   - The security-model items (M-03, M-04, M-05, M-07, M-30, M-31, SC-4 and others) need the author's approval and were not touched.
 - Independent review of `09696ef..dc85a10` (reviewer agent, fresh context): PASS, no CRITICAL or HIGH. MEDIUM findings and what was done:
   - R-M1, commit `27c524c`: a huge `Retry-After` overflowed or opened the breaker for years. Capped at 7 days; a past date retries now; a zoneless date is UTC. API 290 passed.
