@@ -24,6 +24,9 @@ class LlmBreaker(Base):
     reason: Mapped[str] = mapped_column(String(50))
 
 
+MAX_RETRY_AFTER_S = 7 * 86400  # longer is not a real wait: treat it like a missing header
+
+
 def open_until(retry_after: str | None, now: datetime | None = None) -> datetime:
     """Retry-After (seconds, fractional too, or an HTTP date) when usable, else the next UTC
     midnight (daily free quotas reset)."""
@@ -33,10 +36,13 @@ def open_until(retry_after: str | None, now: datetime | None = None) -> datetime
         seconds = float(value)
     except ValueError:
         try:
-            seconds = (parsedate_to_datetime(value) - now).total_seconds()
-        except (TypeError, ValueError):
+            when = parsedate_to_datetime(value)
+            # a zone-less date (-0000) is UTC; a past one (clock skew) means retry now
+            when = when if when.tzinfo else when.replace(tzinfo=UTC)
+            seconds = max(0.0, (when - now).total_seconds())
+        except (TypeError, ValueError, OverflowError):
             seconds = -1.0
-    if 0 <= seconds < math.inf:
+    if 0 <= seconds <= MAX_RETRY_AFTER_S:  # also rejects nan, inf and absurd values
         return now + timedelta(seconds=math.ceil(seconds))
     tomorrow = (now + timedelta(days=1)).date()
     return datetime(tomorrow.year, tomorrow.month, tomorrow.day, tzinfo=UTC)

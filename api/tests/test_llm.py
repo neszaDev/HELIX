@@ -345,3 +345,23 @@ async def test_a_429_after_tokens_fails_the_call_and_still_opens_the_breaker(
     assert breaker is not None
     expected = datetime.now(UTC) + timedelta(seconds=30)
     assert abs((breaker.open_until - expected).total_seconds()) < 5
+
+
+# Review R-M1: a huge Retry-After raised OverflowError (the breaker never tripped), and a
+# far-future date shut the model out for centuries. Anything over a week waits for midnight.
+@pytest.mark.parametrize(
+    "header", ["1e12", "300000000000", "1e300", "Fri, 31 Dec 9999 23:59:59 GMT", "8d", "700000"]
+)
+def test_open_until_caps_absurd_retry_after_at_midnight(header: str) -> None:
+    from app.infrastructure.llm.breaker import open_until
+
+    now = datetime(2026, 12, 24, 12, 0, 0, tzinfo=UTC)
+    assert open_until(header, now) == datetime(2026, 12, 25, tzinfo=UTC)
+
+
+def test_open_until_treats_a_past_or_zoneless_date_as_retry_now() -> None:
+    from app.infrastructure.llm.breaker import open_until
+
+    now = datetime(2026, 12, 24, 12, 0, 0, tzinfo=UTC)
+    assert open_until("Wed, 24 Dec 2026 11:59:58 GMT", now) == now
+    assert open_until("Wed, 24 Dec 2026 12:00:10 -0000", now) == now + timedelta(seconds=10)
