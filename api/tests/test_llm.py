@@ -319,3 +319,29 @@ def test_open_until_without_a_usable_retry_after_waits_for_midnight(header: str 
 
     now = datetime(2026, 12, 24, 12, 0, 0, tzinfo=UTC)
     assert open_until(header, now) == datetime(2026, 12, 25, tzinfo=UTC)
+
+
+class RateLimitedMidStream(FakeChatModel):
+    async def _astream(self, *args: Any, **kwargs: Any) -> Any:
+        async for chunk in super()._astream(*args, **kwargs):
+            yield chunk
+            raise Provider429("30")
+
+
+# Brief §9 M4: a 429 after tokens had streamed failed the call but never tripped the breaker,
+# so every following request hit the same rate-limited model again.
+async def test_a_429_after_tokens_fails_the_call_and_still_opens_the_breaker(
+    maker: async_sessionmaker[AsyncSession], db: AsyncSession, org_a: User, app_settings: Settings
+) -> None:
+    g = guarded(
+        [slot("m1", RateLimitedMidStream(script=[AIMessage("partial answer")]))],
+        maker,
+        org_a,
+        app_settings,
+    )
+    with pytest.raises(Provider429):
+        await collect(g)
+    breaker = await db.scalar(select(LlmBreaker).where(LlmBreaker.model == "m1"))
+    assert breaker is not None
+    expected = datetime.now(UTC) + timedelta(seconds=30)
+    assert abs((breaker.open_until - expected).total_seconds()) < 5
