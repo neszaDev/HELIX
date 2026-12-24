@@ -485,12 +485,15 @@ class Store:
             )
 
     def gates_for(self, attempt_id: str) -> list[sqlite3.Row]:
-        return list(
-            self.db.execute(
-                "select * from verification_runs where attempt_id=? order by started_at, rowid",
-                (attempt_id,),
-            )
-        )
+        """The latest row per gate, in first-run order. A VERIFY rerun after a crash records the
+        gates again; the older rows stay as history (A0 M8)."""
+        latest: dict[str, sqlite3.Row] = {}
+        for r in self.db.execute(
+            "select * from verification_runs where attempt_id=? order by started_at, rowid",
+            (attempt_id,),
+        ):
+            latest[r["gate"]] = r
+        return list(latest.values())
 
     def record_finding(
         self,

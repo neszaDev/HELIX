@@ -13,7 +13,7 @@ import os
 import sqlite3
 from collections.abc import Callable
 from datetime import UTC, datetime
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import Any
 
 from devagent.config import Config
@@ -460,6 +460,22 @@ class Orchestrator:
             aid = self._developer(run, "RED", {"phase_rule": "write tests only"}, finish=False)
             fault_point("after_red_session")
             ws = self._workspace(run)
+            # a missing test also "fails", so check the planned tests exist first (A0 M5)
+            changed = {f.path for f in self.workspaces.changed_files(ws)}
+            unwritten = [
+                t
+                for t in tests
+                if t.startswith("/")
+                or ".." in PurePosixPath(t).parts
+                or t not in changed
+                or (ws.path / t).is_symlink()
+                or not (ws.path / t).is_file()
+            ]
+            if unwritten:
+                self.store.end_attempt(aid, "BLOCKED")
+                raise Halt(
+                    S.BLOCKED, f"RED: planned tests not written in the worktree: {unwritten}"
+                )
             results = run_gates(
                 ws.path,
                 self.config.red_gates,
