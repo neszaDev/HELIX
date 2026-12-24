@@ -41,3 +41,9 @@ Updated `devagent.md` (image tag vs build files, RED exit code, `api+web` class;
 
 ## [2026-12-24] ingest | TXT decoding (brief §9 M2)
 No page covers ingestion decoding; the fix is recorded in commit `d6fae80`, `api/app/modules/ingestion/extract.py` and the 2026-12-24 execution-window PROGRESS entry.
+
+## [2026-12-24] ingest | tool names as pseudo-citations (brief §9 M4)
+No page covers RAG citations; the fix is recorded in `api/app/modules/rag/citations.py` (`_tool_marker`, built lazily from the tool registry) and the 2026-12-24 execution-window PROGRESS entry.
+
+## [2026-12-24] ingest | agent task Tool names in an answer are not left in the text as pseudo-citations (devagent task 3360804a)
+Recorded by devagent run 9195086f on `agent/3360804a-e027-4edd-b4fa-7f9022b932f5-tool-names-in-an-answer-are-not-left-in`; evidence in `docs/PROGRESS.md`.

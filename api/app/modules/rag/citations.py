@@ -1,6 +1,7 @@
 import re
 import uuid
 from dataclasses import dataclass
+from functools import cache
 
 from app.modules.rag.context import citation_code
 from app.modules.rag.retrieve import Retrieved
@@ -16,6 +17,18 @@ _MARKER = re.compile(
     rf"\s?(?:[\[(]\s*DOC{_DASH}\s*(\d+)([^\[\]()\n]*)[\])]|\bDOC{_DASH}(\d+)((?:{_PAGE})?))",
     re.IGNORECASE,
 )
+
+
+@cache
+def _tool_marker() -> re.Pattern[str]:
+    """A registered tool name alone in square or round brackets, with an optional leading space.
+
+    Built on first use: the tool registry imports modules that import this one's package.
+    """
+    from app.modules.tools.registry import REGISTRY
+
+    names = "|".join(re.escape(n) for n in sorted(REGISTRY, key=len, reverse=True))
+    return re.compile(rf"\s?[\[(]\s*(?:{names})\s*[\])]", re.IGNORECASE)
 
 
 @dataclass(frozen=True, slots=True)
@@ -61,4 +74,7 @@ def validate_citations(answer: str, retrieved: list[Retrieved]) -> tuple[str, li
         lead = " " if m.group(0)[:1].isspace() else ""
         return f"{lead}[{code}]"
 
-    return _MARKER.sub(replace, answer), list(citations.values()), dropped
+    text = _MARKER.sub(replace, answer)
+    # Tool names are not sources: strip "[get_order_status]" after DOC handling, uncounted.
+    text = _tool_marker().sub("", text)
+    return text, list(citations.values()), dropped
