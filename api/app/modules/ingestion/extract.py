@@ -67,7 +67,11 @@ def extract(data: bytes, mime: str) -> list[Page]:
     try:
         text = data.decode("utf-8-sig")
     except UnicodeDecodeError:
-        text = data.decode("cp1252", errors="replace")
+        # cp1252 files almost never hold a valid UTF-8 multibyte sequence; a stray bad byte in
+        # a UTF-8 file must not turn every accent into mojibake (brief §9 M2)
+        text = data.decode("utf-8-sig", errors="replace")
+        if not any(ord(c) > 127 and c != "\ufffd" for c in text):
+            text = data.decode("cp1252", errors="replace")
     if len(text) > MAX_TEXT_CHARS:
         raise ExtractError(TOO_LONG)
     return [Page(None, text)]

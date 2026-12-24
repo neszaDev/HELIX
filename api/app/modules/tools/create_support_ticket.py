@@ -11,7 +11,7 @@ from sqlalchemy.dialects.postgresql import insert
 
 from app.modules.agent.models import AgentRun, ToolCall
 from app.modules.auth.models import Organization
-from app.modules.tools.base import Tool, ToolContext, ToolOutcome
+from app.modules.tools.base import OrderNumber, Tool, ToolContext, ToolOutcome
 from app.modules.tools.models import Order, SupportTicket
 
 
@@ -21,8 +21,8 @@ class CreateSupportTicketArgs(BaseModel):
     description: str = Field(min_length=10, max_length=2000)
     category: Literal["DAMAGED", "DELAYED", "WRONG_ITEM", "RETURN", "BILLING", "OTHER"]
     priority: Literal["LOW", "MEDIUM", "HIGH", "URGENT"]
-    order_number: str | None = Field(
-        default=None, pattern=r"^ORD-\d{4}$", description="Order number like ORD-1042, if any"
+    order_number: OrderNumber | None = Field(
+        default=None, description="Order number like ORD-1042, if any"
     )
 
 

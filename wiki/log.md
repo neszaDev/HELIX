@@ -23,3 +23,21 @@ Updated `devagent.md` (status, runtime lessons) from `docs/agent/A2_PLAN.md`, co
 
 ## [2026-12-24] ingest | devagent loop and prune (A3)
 Updated `devagent.md` (status, commands, loop lessons) from `docs/agent/A3_PLAN.md`, commits `6f868a9` and `121a6dc`, and runs `3f1ee2d8`, `53b3da87`, `819d8851` in `.devagent/state.db`.
+
+## [2026-12-24] ingest | e2e isolation
+Updated `dev-loop.md` (E2E row, the trap that sent e2e SQL to the default stack) from `tests/e2e/isolation.ts`, `docker/compose.e2e.yml` and the 2026-12-24 PROGRESS entry.
+
+## [2026-12-24] ingest | merge e288098 and task-branch archive
+No page change needed beyond `dev-loop.md`; the merge and archive are recorded in the 2026-12-24 PROGRESS entry (merge `e288098`, archive in `.devagent/archive/` and `../Customer_support.archive/`).
+
+## [2026-12-24] ingest | gate hardening N1, N2, N4
+Updated `devagent.md` (new section on the discovery audit; SKIPPED gates; discovery_ref) from commits `3ef6058` and `1fa9bf3`, and `dev-loop.md` (API and Stack rows, `TEST_PG` guard) from `api/tests/conftest.py` and the 2026-12-24 PROGRESS entry.
+
+## [2026-12-24] ingest | sandbox web-build and e2e gate (N8a)
+Updated `devagent.md` (offline fonts, the Turbopack HTTP fetch, the e2e gate and its proofs) from commit `e0db1c3`, `scripts/e2e_sandbox.sh`, `tests/e2e/isolation.ts` and the 2026-12-24 PROGRESS entry.
+
+## [2026-12-24] ingest | review fixes R-M1 to R-M5
+Updated `devagent.md` (image tag vs build files, RED exit code, `api+web` class; the stale offline-fonts lesson) from `devagent/config.toml`, `devagent/sandbox/Dockerfile`, `verify.met`, `policy.diff_class` and the 2026-12-24 execution-window PROGRESS entry.
+
+## [2026-12-24] ingest | TXT decoding (brief §9 M2)
+No page covers ingestion decoding; the fix is recorded in commit `d6fae80`, `api/app/modules/ingestion/extract.py` and the 2026-12-24 execution-window PROGRESS entry.

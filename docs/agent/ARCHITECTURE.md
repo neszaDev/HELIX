@@ -460,7 +460,7 @@ A fresh reviewer read `8646956..f6a270b` and probed it in temp repos. Each findi
 | I9 | Audit anchors (`Devagent-Audit-Head`) were never checked, so a truncated audit tail went unnoticed. | Fixed: ORIENT checks every agent commit's anchor. Consequence: deleting `.devagent/state.db` while agent branches exist blocks ORIENT, by design. |
 | I10 | Gate scripts (`scripts/*.sh`, test configs) are writable by the Developer, so it controls those verdicts. | **Contained by §15:** such a script now runs only in the sandbox, so it cannot reach the host. It can still bend its own verdict (for example by weakening a test), so verdict integrity rests on the Reviewer reading the diff. |
 | M1 | Redaction missed JSON keys, URL credentials and Basic auth. | Fixed. |
-| M2–M9 | Raw gate logs on disk until the gate ends; FIX feedback lost after a crash; reconcile BLOCKED without blocking the task; plan test paths not validated; `git worktree prune` scope; binary files and `.dockerignore` unchecked by the diff gate; duplicate gate rows after a VERIFY crash; approvals not tied to a plan version. | Deferred minors (recorded in PROGRESS). |
+| M2–M9 | Raw gate logs on disk until the gate ends; FIX feedback lost after a crash; reconcile BLOCKED without blocking the task; plan test paths not validated; `git worktree prune` scope; binary files and `.dockerignore` unchecked by the diff gate; duplicate gate rows after a VERIFY crash; approvals not tied to a plan version. | Triage 2026-12-24 (PROGRESS): M4 already resolved in the code. **Fixed** in commit `78075b9`: M5 (RED blocks when a planned test is missing, absolute, outside the diff or a symlink) and M8 (`gates_for` keeps the latest row per gate). M3 deferred as unreachable (after GREEN the tree is dirty, so reconcile goes to VERIFY). M2, M6 and M9 stay deferred. M7 needs the author's ruling (diff-gate policy). |
 
 ### Deviations introduced by these fixes and by A1 (listed for the author's review)
 
@@ -493,7 +493,7 @@ A second fresh reviewer read the A1 change plus the fixes above. Regression test
 | 9 | RECORD wrote model text unredacted and multi-line (could inject a `## Definition of Done` heading); skips were silent. | Fixed: redacted, one line per field; a `record_skipped` audit event names missing files. |
 | 12 | The `~` rule refused `git diff HEAD~1`. | Fixed: only a tilde the shell would expand is refused. `[`, `*`, `?` stay refused (pytest `[param]` ids and quoted globs cannot be used). |
 | 13 | The reviewer prompt spelled severities in lowercase; the schema wants uppercase. | Fixed. |
-| 8, 10, 11, 14 | Each resume restarts the task clock (bounded by the session limits); dedupe keys use mutable text and stale tasks are never retired; `discovery_ref = "HEAD"` follows the main checkout's branch and an unknown ref queues nothing silently; the `mid_tx` seam covers transition writes only. | Deferred minors. |
+| 8, 10, 11, 14 | Each resume restarts the task clock (bounded by the session limits); dedupe keys use mutable text and stale tasks are never retired; `discovery_ref = "HEAD"` follows the main checkout's branch and an unknown ref queues nothing silently; the `mid_tx` seam covers transition writes only. | 11 **fixed** in commit `78075b9`: an unknown discovery ref is refused and audited. 8, 10 and 14 stay deferred. |
 
 
 ---

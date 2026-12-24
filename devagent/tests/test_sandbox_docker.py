@@ -239,6 +239,27 @@ def test_postgres_service_is_reachable_on_an_internal_network_only(box, tmp_path
     assert left == [] and nets == []
 
 
+def test_a_gate_beside_postgres_cannot_reach_the_developer_stack(box, tmp_path: Path) -> None:  # type: ignore[no-untyped-def]
+    # N8a: the e2e gate runs API, web and browser on this network. The author's own stack
+    # publishes db, api and web on the host (5432, 8000, 3000), reachable only through a route out.
+    _, wt, cfg = box
+    (tmp_path / "c4.toml").write_text(
+        f'base_branch = "main"\nworktree_root = "{tmp_path / "wt"}"\n{SANDBOX_TOML}'
+        '[sandbox.postgres]\nimage = "pgvector/pgvector:pg17"\ndatabase = "helix"\nuser = "helix"\n'
+    )
+    sb = DockerSandbox(load_config(tmp_path / "c4.toml", repo=cfg.repo))
+    log = tmp_path / "dev.log"
+    script = (
+        "awk 'NR > 1 && $2 == \"00000000\"' /proc/net/route | grep -q . && echo DEFAULT_ROUTE; "
+        "for h in host.docker.internal gateway.docker.internal 172.17.0.1 192.168.65.254; do "
+        "for p in 5432 8000 3000; do nc -z -w 3 $h $p && echo REACHED $h:$p; done; done; echo end"
+    )
+    code, why = sb.run(["sh", "-c", script], wt, ".", 180, log, services=("postgres",))
+    out = log.read_text()
+    assert code == 0, out + why
+    assert "end" in out and "REACHED" not in out and "DEFAULT_ROUTE" not in out, out
+
+
 def test_cli_sandbox_build_builds_from_the_base_branch_and_audits(cli) -> None:  # type: ignore[no-untyped-def]
     from devagent.sandbox import image_tag
     from devagent.store import Store

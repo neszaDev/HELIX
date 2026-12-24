@@ -32,6 +32,13 @@ def test_extract_txt_cp1252_and_bom() -> None:
         extract(b"text\x00with nul", "text/plain")
 
 
+def test_extract_txt_keeps_utf8_when_one_byte_is_bad() -> None:
+    # brief §9 M2: one stray byte used to switch the whole file to cp1252 ("CafÃ©")
+    text = extract("Café grout — ".encode() + b"\xff" + " Größe".encode(), "text/plain")[0].text
+    assert text == "Café grout — \ufffd Größe"
+    assert extract("a \ufffd b".encode(), "text/plain")[0].text == "a \ufffd b"
+
+
 def test_normalize_dehyphenates_and_strips_repeated_headers() -> None:
     pages = [
         Page(

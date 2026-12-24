@@ -299,3 +299,69 @@ async def test_a_second_drop_or_a_timeout_still_fails_the_call(
     with pytest.raises(APITimeoutError):
         await collect(guarded([slot("m1", slow)], maker, org_a, app_settings))
     assert slow.calls == 1
+
+
+# Brief §9 M4: a fractional Retry-After fell through to the next UTC midnight.
+@pytest.mark.parametrize(
+    ("header", "seconds"),
+    [("7", 7), ("2.5", 3), (" 0.2 ", 1), ("Wed, 24 Dec 2026 12:00:30 GMT", 30)],
+)
+def test_open_until_honours_every_retry_after_form(header: str, seconds: int) -> None:
+    from app.infrastructure.llm.breaker import open_until
+
+    now = datetime(2026, 12, 24, 12, 0, 0, tzinfo=UTC)
+    assert open_until(header, now) == now + timedelta(seconds=seconds)
+
+
+@pytest.mark.parametrize("header", [None, "", "soon", "-5", "nan", "inf"])
+def test_open_until_without_a_usable_retry_after_waits_for_midnight(header: str | None) -> None:
+    from app.infrastructure.llm.breaker import open_until
+
+    now = datetime(2026, 12, 24, 12, 0, 0, tzinfo=UTC)
+    assert open_until(header, now) == datetime(2026, 12, 25, tzinfo=UTC)
+
+
+class RateLimitedMidStream(FakeChatModel):
+    async def _astream(self, *args: Any, **kwargs: Any) -> Any:
+        async for chunk in super()._astream(*args, **kwargs):
+            yield chunk
+            raise Provider429("30")
+
+
+# Brief §9 M4: a 429 after tokens had streamed failed the call but never tripped the breaker,
+# so every following request hit the same rate-limited model again.
+async def test_a_429_after_tokens_fails_the_call_and_still_opens_the_breaker(
+    maker: async_sessionmaker[AsyncSession], db: AsyncSession, org_a: User, app_settings: Settings
+) -> None:
+    g = guarded(
+        [slot("m1", RateLimitedMidStream(script=[AIMessage("partial answer")]))],
+        maker,
+        org_a,
+        app_settings,
+    )
+    with pytest.raises(Provider429):
+        await collect(g)
+    breaker = await db.scalar(select(LlmBreaker).where(LlmBreaker.model == "m1"))
+    assert breaker is not None
+    expected = datetime.now(UTC) + timedelta(seconds=30)
+    assert abs((breaker.open_until - expected).total_seconds()) < 5
+
+
+# Review R-M1: a huge Retry-After raised OverflowError (the breaker never tripped), and a
+# far-future date shut the model out for centuries. Anything over a week waits for midnight.
+@pytest.mark.parametrize(
+    "header", ["1e12", "300000000000", "1e300", "Fri, 31 Dec 9999 23:59:59 GMT", "8d", "700000"]
+)
+def test_open_until_caps_absurd_retry_after_at_midnight(header: str) -> None:
+    from app.infrastructure.llm.breaker import open_until
+
+    now = datetime(2026, 12, 24, 12, 0, 0, tzinfo=UTC)
+    assert open_until(header, now) == datetime(2026, 12, 25, tzinfo=UTC)
+
+
+def test_open_until_treats_a_past_or_zoneless_date_as_retry_now() -> None:
+    from app.infrastructure.llm.breaker import open_until
+
+    now = datetime(2026, 12, 24, 12, 0, 0, tzinfo=UTC)
+    assert open_until("Wed, 24 Dec 2026 11:59:58 GMT", now) == now
+    assert open_until("Wed, 24 Dec 2026 12:00:10 -0000", now) == now + timedelta(seconds=10)

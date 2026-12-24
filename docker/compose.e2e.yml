@@ -1,0 +1,24 @@
+# Isolated stack for smoke and Playwright: its own project, volumes and ports, the fake model, and
+# never the developer's env file. It runs beside the default `helix` stack. From the repo root:
+#
+#   export COMPOSE_PROJECT_NAME=helix-e2e COMPOSE_FILE=docker-compose.yml:docker/compose.e2e.yml
+#   export E2E_COMPOSE_PROJECT=helix-e2e WEB_URL=http://localhost:13000
+#   export SMOKE_WEB_URL=http://localhost:13000 SMOKE_API_URL=http://localhost:18000
+#   docker compose up --build -d --wait && scripts/smoke_compose.sh && pnpm e2e
+#   docker compose down -v   # removes only the helix-e2e project
+services:
+  db:
+    ports: !override
+      - "127.0.0.1:15432:5432"
+  api:
+    env_file: !reset []
+    environment:
+      LLM_PROVIDER: fake
+    ports: !override
+      - "127.0.0.1:18000:8000"
+  web:
+    ports: !override
+      - "127.0.0.1:13000:3000"
+  ollama:
+    ports: !override
+      - "127.0.0.1:21434:11434"

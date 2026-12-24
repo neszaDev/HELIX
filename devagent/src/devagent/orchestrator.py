@@ -13,12 +13,12 @@ import os
 import sqlite3
 from collections.abc import Callable
 from datetime import UTC, datetime
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import Any
 
 from devagent.config import Config
 from devagent.faults import fault_point
-from devagent.policy import Tier, classify, diff_gate
+from devagent.policy import Tier, classify, diff_class, diff_gate
 from devagent.redact import redact, redact_json_text
 from devagent.roles import validate
 from devagent.runtime.base import Assignment, Runtime, SessionResult, SessionStatus
@@ -437,7 +437,8 @@ class Orchestrator:
                 run_id=run["id"],
                 task_id=task["id"],
             )
-            if ran and not ok:
+            # a required gate that could not run is UNVERIFIED too, not a pass (review LOW)
+            if not ok and (ran or any(r.required for r in results)):
                 raise Halt(S.BLOCKED, f"workspace setup failed: {why}")
         return S.IMPLEMENT, f"workspace {ws.branch}"
 
@@ -460,6 +461,22 @@ class Orchestrator:
             aid = self._developer(run, "RED", {"phase_rule": "write tests only"}, finish=False)
             fault_point("after_red_session")
             ws = self._workspace(run)
+            # a missing test also "fails", so check the planned tests exist first (A0 M5)
+            changed = {f.path for f in self.workspaces.changed_files(ws)}
+            unwritten = [
+                t
+                for t in tests
+                if t.startswith("/")
+                or ".." in PurePosixPath(t).parts
+                or t not in changed
+                or (ws.path / t).is_symlink()
+                or not (ws.path / t).is_file()
+            ]
+            if unwritten:
+                self.store.end_attempt(aid, "BLOCKED")
+                raise Halt(
+                    S.BLOCKED, f"RED: planned tests not written in the worktree: {unwritten}"
+                )
             results = run_gates(
                 ws.path,
                 self.config.red_gates,
@@ -488,10 +505,14 @@ class Orchestrator:
             raise Halt(S.BLOCKED, "nothing to verify: no GREEN or FIX attempt")
         ws = self._workspace(run)
         tests = [t["path"] for t in plan.get("tests_to_add", [])]
+        # the diff decides which gates apply, not only the plan's claim (N1)
+        change = diff_class(
+            plan["change_class"], [f.path for f in self.workspaces.changed_files(ws)]
+        )
         results = run_gates(
             ws.path,
             [*self.config.red_gates, *self.config.gates],
-            plan["change_class"],
+            change,
             "PASS",
             self._dir(run, "logs"),
             tests,
@@ -638,7 +659,11 @@ class Orchestrator:
             )
         )
         lines = [f"# {task['title']}", "", f"Plan: {plan['summary']}", "", "## Gates", ""]
-        lines += [f"- {g['gate']}: {g['result']} (expect {g['expect']})" for g in gates]
+        lines += [
+            f"- {g['gate']}: {g['result']} (expect {g['expect']})"
+            + (f": {g['reason']}" if g["result"] != "PASS" and g["reason"] else "")
+            for g in gates
+        ]
         lines += ["", "## Deferred findings", ""]
         lines += [f"- {d['severity']} {d['file'] or ''}: {d['summary']}" for d in deferred] or [
             "- none"

@@ -1,6 +1,8 @@
 """Circuit breaker per (provider, model), in Postgres so every instance sees it."""
 
+import math
 from datetime import UTC, datetime, timedelta
+from email.utils import parsedate_to_datetime
 from typing import TYPE_CHECKING
 
 from sqlalchemy import DateTime, String, select
@@ -22,11 +24,26 @@ class LlmBreaker(Base):
     reason: Mapped[str] = mapped_column(String(50))
 
 
+MAX_RETRY_AFTER_S = 7 * 86400  # longer is not a real wait: treat it like a missing header
+
+
 def open_until(retry_after: str | None, now: datetime | None = None) -> datetime:
-    """Retry-After seconds when given, else the next UTC midnight (daily free quotas reset)."""
+    """Retry-After (seconds, fractional too, or an HTTP date) when usable, else the next UTC
+    midnight (daily free quotas reset)."""
     now = now or datetime.now(UTC)
-    if retry_after and retry_after.strip().isdigit():
-        return now + timedelta(seconds=int(retry_after))
+    value = (retry_after or "").strip()
+    try:
+        seconds = float(value)
+    except ValueError:
+        try:
+            when = parsedate_to_datetime(value)
+            # a zone-less date (-0000) is UTC; a past one (clock skew) means retry now
+            when = when if when.tzinfo else when.replace(tzinfo=UTC)
+            seconds = max(0.0, (when - now).total_seconds())
+        except (TypeError, ValueError, OverflowError):
+            seconds = -1.0
+    if 0 <= seconds <= MAX_RETRY_AFTER_S:  # also rejects nan, inf and absurd values
+        return now + timedelta(seconds=math.ceil(seconds))
     tomorrow = (now + timedelta(days=1)).date()
     return datetime(tomorrow.year, tomorrow.month, tomorrow.day, tzinfo=UTC)
 

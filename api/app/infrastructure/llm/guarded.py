@@ -152,6 +152,10 @@ class GuardedModel:
                 await self._record(slot, started, "ERROR", error_code=code)
                 if reason and acc is None:
                     raise ToolCallRejected(reason) from exc
+                if retry_after is not None:
+                    # text already reached the user, so fail; the next calls skip this model
+                    async with self.maker() as db:
+                        await trip(db, slot, open_until(retry_after), "rate_limited")
                 raise
             async with self.maker() as db:
                 await trip(db, slot, open_until(retry_after), "rate_limited")

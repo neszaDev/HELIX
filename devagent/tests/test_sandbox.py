@@ -96,11 +96,14 @@ def test_the_repo_config_parses_and_routes_every_gate(tmp_path: Path) -> None:
     assert cfg.sandbox is not None and cfg.sandbox.postgres is not None
     by = {g.name: g for g in (*cfg.setup, *cfg.red_gates, *cfg.gates)}
     assert [n for n, g in by.items() if g.host] == ["whitespace"]
-    for n in ("stack-up", "smoke", "e2e", "web-build", "bundle-secrets"):
+    for n in ("stack-up", "smoke"):
         assert by[n].unsupported, n
+    assert not by["e2e"].unsupported and by["e2e"].services == ("postgres",)  # N8a
+    assert not by["web-build"].unsupported and not by["bundle-secrets"].unsupported  # N8a
     assert by["api-pytest"].services == ("postgres",)
     assert by["api-new-tests"].services == ("postgres",)
-    assert all(g.precheck is None for g in by.values())  # host prechecks are gone
+    # host prechecks are gone; these run in the sandbox: e2e's script, fonts the image lacks
+    assert [n for n, g in by.items() if g.precheck] == ["web-build", "e2e"]
     # pnpm 11 reads only the pnpm_config_ spelling; npm_config_ left `pnpm test` reinstalling
     assert ("pnpm_config_verify_deps_before_run", "false") in cfg.sandbox.env
 

@@ -91,8 +91,9 @@ async def upload(
     except IntegrityError:
         await db.rollback()
         raise ApiError(409, "duplicate_document", DUPLICATE) from None
-    await ingest(db, org_id, doc.id)
-    return await get_document(db, org_id, doc.id)
+    doc_id = doc.id  # the row can be deleted during ingestion: never reload it to read the id
+    await ingest(db, org_id, doc_id)
+    return await get_document(db, org_id, doc_id)
 
 
 async def retry(db: AsyncSession, org_id: uuid.UUID, doc_id: uuid.UUID) -> Document:

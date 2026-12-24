@@ -57,4 +57,51 @@ def test_repo_config_loads() -> None:
     assert cfg.limits == Limits()
     assert {g.name for g in cfg.red_gates} == {"api-new-tests", "web-new-tests"}
     assert "api-pytest" in {g.name for g in cfg.gates}
-    assert cfg.discovery_ref == "HEAD"  # the brief lives on the devagent branch only
+    assert cfg.discovery_ref == "HEAD"  # discovery follows the checkout (A1)
+
+
+# N2 (discovery 2026-12-24): a compose gate can never name the developer's default project.
+@pytest.mark.parametrize(
+    "cmd",
+    [
+        '["docker", "compose", "up", "-d"]',
+        '["docker", "compose", "-p", "helix", "up"]',
+        '["docker", "compose", "--project-name", "helix-dev", "-f", "x.yml", "up"]',
+    ],
+)
+def test_compose_gate_must_name_the_isolated_project(tmp_path: Path, cmd: str) -> None:
+    (tmp_path / "c.toml").write_text(
+        f'base_branch = "m"\n[[gates]]\nname = "stack"\ncommand = {cmd}\n'
+        'unsupported = "no socket"\n'
+    )
+    with pytest.raises(ConfigError, match="helix-e2e"):
+        load_config(tmp_path / "c.toml", repo=tmp_path)
+
+
+def test_compose_gate_on_the_isolated_project_loads(tmp_path: Path) -> None:
+    (tmp_path / "c.toml").write_text(
+        'base_branch = "m"\n[[gates]]\nname = "stack"\n'
+        'command = ["docker", "compose", "-p", "helix-e2e", "-f",'
+        ' "docker-compose.yml", "-f", "docker/compose.e2e.yml", "up"]\nunsupported = "no socket"\n'
+    )
+    assert load_config(tmp_path / "c.toml", repo=tmp_path).gates[0].name == "stack"
+
+
+def test_repo_config_has_no_gate_on_the_default_stack() -> None:
+    repo = Path(__file__).resolve().parents[2]
+    cfg = load_config(repo / "devagent" / "config.toml", repo=repo)
+    stack = {g.name: g for g in cfg.gates}["stack-up"]
+    assert stack.command[stack.command.index("-p") + 1] == "helix-e2e"
+    assert {g.name for g in cfg.gates if "infra" in g.classes} >= {"stack-up", "smoke"}
+
+
+def test_repo_config_builds_the_web_app_offline() -> None:
+    # N8a: fonts are captured into the image from layout.tsx, so the build runs with no network
+    repo = Path(__file__).resolve().parents[2]
+    cfg = load_config(repo / "devagent" / "config.toml", repo=repo)
+    gates = {g.name: g for g in cfg.gates}
+    assert gates["web-build"].unsupported is None
+    assert gates["bundle-secrets"].unsupported is None
+    assert cfg.sandbox is not None and "src/app/layout.tsx" in cfg.sandbox.build_files
+    assert gates["web-build"].command[0] == "/opt/fonts/with-fonts"
+    assert "NEXT_FONT_GOOGLE_MOCKED_RESPONSES=" in (repo / cfg.sandbox.dockerfile).read_text()

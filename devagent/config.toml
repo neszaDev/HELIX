@@ -5,7 +5,7 @@
 base_branch = "m9-deploy-readiness"          # Q2: agent branches start here; never merged by devagent
 worktree_root = "../Customer_support.worktrees"  # Q3: outside the repo
 state_dir = ".devagent"                       # git-ignored; protected path
-discovery_ref = "HEAD"                        # A1: the brief exists only on the devagent branch
+discovery_ref = "HEAD"                        # A1; the brief is on base too since e288098
 
 [limits]                                      # AD-11 defaults
 tasks_per_run = 5
@@ -22,6 +22,9 @@ sessions_per_run = 40
 image = "devagent-gates"
 dockerfile = "devagent/sandbox/Dockerfile"
 manifests = ["package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml", "api/pyproject.toml", "api/uv.lock", "api/.python-version"]
+# its next/font/google calls decide the fonts captured into the image; a task may edit it, so it
+# is not in the tag: the web-build and e2e prechecks catch a font the image lacks (R-M4)
+build_files = ["src/app/layout.tsx"]
 node_modules = true
 cache_dirs = ["node_modules/.vite-temp", "node_modules/.vite", "node_modules/.cache"]
 memory = "4g"
@@ -102,35 +105,43 @@ name = "web-typecheck"
 command = ["pnpm", "typecheck"]
 classes = ["web"]
 
-# next/font/google downloads the fonts during `next build`; the sandbox has no network.
+# next/font/google downloads the fonts during `next build`; the sandbox has no network, so the
+# image carries the captured Google responses and with-fonts serves them on loopback (N8a).
 [[gates]]
 name = "web-build"
-command = ["env", "API_ORIGIN=http://localhost:8000", "pnpm", "build"]
+command = ["/opt/fonts/with-fonts", "env", "API_ORIGIN=http://localhost:8000", "pnpm", "build"]
 classes = ["web"]
 timeout_s = 1200
-unsupported = "next build fetches Google Fonts and the sandbox has no network"
+precheck = ["env", "NODE_PATH=/work/node_modules", "node", "/opt/fonts/capture.cjs", "--check", "src"]
 
 [[gates]]
 name = "bundle-secrets"
 command = ["scripts/check_bundle_secrets.sh"]
 classes = ["web"]
-unsupported = "scans the web-build output, which the sandbox cannot produce offline"
 
 # The Compose stack needs the host Docker socket, which no sandbox is given.
+# N2: only the isolated `helix-e2e` project (config refuses any other), and only for
+# infra changes (a "mixed" diff), which these unsupported gates therefore block.
+# API and web changes are covered by the in-sandbox e2e gate instead.
 [[gates]]
 name = "stack-up"
-command = ["docker", "compose", "-p", "helix", "up", "-d", "--build", "--wait"]
-classes = ["api", "web"]
+command = ["docker", "compose", "-p", "helix-e2e", "-f", "docker-compose.yml", "-f",
+           "docker/compose.e2e.yml", "up", "-d", "--build", "--wait"]
+classes = ["infra"]
 unsupported = "needs the host Docker socket"
 
 [[gates]]
 name = "smoke"
 command = ["scripts/smoke_compose.sh"]
-classes = ["api", "web"]
+classes = ["infra"]
 unsupported = "needs the host Docker socket"
 
+# API, web and Chromium in one gate container beside the throwaway Postgres (N8a). A worktree
+# cut from a base without the script, or using a font the image lacks: UNVERIFIED, never a pass.
 [[gates]]
 name = "e2e"
-command = ["pnpm", "e2e"]
+command = ["scripts/e2e_sandbox.sh"]
 classes = ["api", "web"]
-unsupported = "needs the host Docker socket"
+timeout_s = 1800
+services = ["postgres"]
+precheck = ["sh", "-c", "test -x scripts/e2e_sandbox.sh && NODE_PATH=/work/node_modules node /opt/fonts/capture.cjs --check src"]

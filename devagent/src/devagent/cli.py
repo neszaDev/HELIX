@@ -28,7 +28,7 @@ from devagent.runtime.mock import MockRuntime
 from devagent.sandbox import SandboxError, build
 from devagent.states import TERMINAL, State
 from devagent.store import Store
-from devagent.tasks import discover, enqueue
+from devagent.tasks import Candidate, discover, enqueue
 from devagent.workspace import Workspaces
 
 _EXIT = {
@@ -150,7 +150,11 @@ def cmd_loop(args: argparse.Namespace) -> int:
             _loop_stop(store, str(e), runs, 2)
             raise
         if not args.no_discover:
-            found, excluded = discover(ws, cfg.discovery_ref)
+            try:
+                found, excluded = _discover(ws, cfg.discovery_ref)
+            except Refused as e:
+                _loop_stop(store, str(e), runs, 2)
+                raise
             enqueue(store, found, excluded)
         if store.next_pending_task() is None:
             return _loop_stop(store, "no pending tasks", runs, code)
@@ -338,9 +342,15 @@ def cmd_task_add(args: argparse.Namespace) -> int:
     return 0
 
 
+def _discover(ws: Workspaces, ref: str) -> tuple[list[Candidate], list[Candidate]]:
+    if ws.rev(ref) is None:  # else no document is read and "no work" looks like done (A1 #11)
+        raise Refused(f"discovery_ref {ref!r} is not a commit in this repository")
+    return discover(ws, ref)
+
+
 def cmd_discover(args: argparse.Namespace) -> int:
     cfg, store, ws = _setup(args)
-    found, excluded = discover(ws, cfg.discovery_ref)
+    found, excluded = _discover(ws, cfg.discovery_ref)
     known = {
         c.dedupe_key
         for c in found

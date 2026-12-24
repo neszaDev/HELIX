@@ -732,6 +732,134 @@ Evidence: API pytest 251 pass, ruff and mypy clean (100 files); Vitest 183, lint
 - Real HELIX loops (mock runtime): runs `3f1ee2d8` and `53b3da87` stopped at "max runs reached (2)"; run `819d8851` stopped at "no pending tasks". No containers were left, and the checkout stayed clean.
 - Not verified: a loop with the Claude runtime. It would spend shared usage, and A2 already verified the runtime on real tasks.
 
+## 2026-12-24 · Merge of devagent A0–A3 into `m9-deploy-readiness`, and e2e isolation
+
+- Merge commit `e288098` (`--no-ff`, parents `8646956` and `c16619b`), authorized by the author. The pre-merge audit found linear ancestry (20 commits, 0 behind) and additions only. No product code changed (`src/`, `api/`, `docker/`, `.claude/`, `env/` untouched). gitleaks found no leaks over the range, and `git fsck` was clean.
+- Post-merge gates on `e288098`:
+  - API pytest: 258 passed.
+  - ruff, format and mypy were clean.
+  - Vitest: 185 passed. Lint, typecheck and build were clean.
+  - devagent: 519 passed.
+  - Smoke passed, and Playwright passed 33 of 33, both on a separate stack with the fake model.
+- Cleanup:
+  - the 10 devagent task worktrees and their `agent/*` branches were deleted after the gates;
+  - their commits are kept in `.devagent/archive/task-branches-2026-12-24.bundle`, with a manifest next to it;
+  - a verified copy is in `../Customer_support.archive/devagent-task-branches/` (sha256 identical; `git bundle verify` passes in an empty repo; all 10 commits reachable).
+- Problem found during the gates: the Playwright `sql` helper ran `docker compose exec`, which targets the working directory's project. Four tests sent their SQL to the developer's default `helix` database. One test upserted and then deleted its own `llm_breakers` row there, and afterwards only the two existing `groq` rows remained.
+- Fix (branch `m9-e2e-isolation`, commit `654b8bc`):
+  - `docker/compose.e2e.yml` defines the `helix-e2e` project. It has its own ports and the fake model, and `env_file` is reset, so the developer's env file is never loaded. A scratch check showed Compose no longer opens the file.
+  - `tests/e2e/isolation.ts` checks the target and fails closed.
+  - `sql()` uses `docker exec` on that project's db container.
+  - Playwright global setup refuses any other target before a browser opens.
+  - The smoke script refuses a URL that is not the current project's web.
+  - CI's e2e job uses `helix-e2e`.
+- Evidence for the fix, with the developer stack running:
+  - 9 Vitest guard tests, seen RED, mutation-checked.
+  - Three e2e refusals before any test ran.
+  - The smoke script refused a mixed target.
+  - SMOKE PASSED (16 checks) and e2e 33 passed.
+  - The developer's containers were unchanged: same ids, same start times.
+  - Vitest 194 passed; lint, typecheck, build and actionlint were clean.
+- Limits:
+  - `m9-e2e-isolation` is not merged into `m9-deploy-readiness`.
+  - The CI change is checked by actionlint only, not by a CI run, because nothing is pushed.
+  - The HELIX Definition of Done is unchanged: the real-model evaluation is still incomplete (see its box below).
+- Runtime readiness (2026-12-24, no session started, no usage spent):
+  - `claude auth status` reports `loggedIn`, `claude.ai`, `firstParty`, and an expiry of 2027-01-01T12:08Z. devagent's `check_auth` accepts it for a 30-minute session.
+  - `/login` is not needed yet. devagent refuses sessions whose deadline falls within a day of expiry: from 2026-12-31T11:38Z for a 30-minute session.
+  - A3 loop recovery after a kill -9 is now tested (`docs/agent/A3_PLAN.md`). devagent: 520 passed.
+
+## 2026-12-24 · devagent gate hardening and an isolated API test target (branch `m9-e2e-isolation`)
+
+Findings from the read-only discovery report of 2026-12-24 (N1–N6), fixed test-first. No product behaviour changed.
+- N1, commit `3ef6058`. Before: a required gate reported SKIPPED (unsupported) counted as met, and the Planner's claimed change class chose the gates. `state.db` shows the web RED gate SKIPPED 20 times and `web-build`, `bundle-secrets`, `stack-up`, `smoke` and `e2e` SKIPPED 10 times each, with every task still DONE (none of those was a web task). Now:
+  - a required gate that did not run makes the task UNVERIFIED, which blocks it;
+  - VERIFY takes the class from the diff's paths (`policy.diff_class`), and an unknown path makes it `mixed`, which needs every gate;
+  - the task report gives the reason for each non-PASS gate.
+  - Tests: `devagent/tests/test_n1_gates.py`, 16 tests, seen RED first.
+- N2, commit `1fa9bf3`. The `stack-up` gate named `-p helix`, the author's own stack. `load_config` now refuses any compose gate without `-p helix-e2e`. `stack-up` and `smoke` apply only to `mixed` diffs and stay unsupported, because the sandbox has no Docker socket. 4 new config tests.
+- Ruling (N2): the in-sandbox e2e gate (N8a, not built yet) is the functional check for API and web changes, and `e2e` stays required for both. Consequence: API and web tasks are BLOCKED until N8a works, and cannot complete today.
+- N4. API tests defaulted to `localhost:5432`, the developer's database, where they drop and recreate `helix_test` and `helix_migrate_test`. Now:
+  - `pg_target` in `api/tests/conftest.py` refuses a missing `TEST_PG`;
+  - it refuses loopback or `host.docker.internal` on `:5432`, unless `CI=true`;
+  - `recreate_database` refuses any name that does not end in `_test`;
+  - CI's API job sets `TEST_PG` for its own service.
+  - Tests: `api/tests/test_pg_target.py`, 10 tests, seen RED first.
+- N5 and N6. The brief's §6 commands (DB query, stack, rebuild, Postgres for tests) now target `helix-e2e`. Fixed the stale Vitest count in brief §1 (185 → 194), the `discovery_ref` comments, the README API row and wiki `dev-loop.md` / `devagent.md`.
+- Gates:
+  - devagent: 541 passed; ruff, format and mypy clean.
+  - API pytest: 268 passed against `helix-e2e-db-1` on `:15432`; ruff, format and mypy clean.
+  - Refusals checked by hand: with no `TEST_PG`, and with `TEST_PG` on `localhost:5432`, the suite stops at collection with the guard message.
+  - actionlint: clean. gitleaks: no leaks in the staged changes.
+  - The developer's `helix-*` containers were not touched.
+- Limits:
+  - The `.claude/CLAUDE.md` API command has no `TEST_PG`. It is protected, so the author must update it; until then the command fails closed.
+  - The CI change is checked by actionlint only, because nothing is pushed.
+  - None of this is on `m9-deploy-readiness`, the base the agent's worktrees are cut from (N3). That merge needs the author's approval.
+
+## 2026-12-24 · devagent: web-build and e2e run inside the sandbox (N8a, branch `m9-e2e-isolation`)
+
+- Part 1, commit `e0db1c3`: `web-build` and `bundle-secrets` are supported offline.
+  - The sandbox image captures the Google Fonts CSS and font files at build time, with Next's own parser, URL builder and fetcher, from `src/app/layout.tsx` (a build file since review R-M4; see the next entry).
+  - `/opt/fonts/with-fonts` serves the captured files on the gate container's loopback, because Turbopack fetches every font file over HTTP.
+  - No product code changed, and the gate still runs the same `next build`.
+  - Evidence, on a worktree of `m9-deploy-readiness` in the no-network sandbox: web-build exit 0 and bundle-secrets exit 0. All 10 emitted woff2 files are byte-identical to those fetched from Google on the host.
+  - The first attempt, which pointed the CSS at local file paths, failed under Turbopack. That failure is why the loopback server exists.
+- Part 2: the `e2e` gate is supported. `scripts/e2e_sandbox.sh`:
+  - migrates, seeds and records the showcase on the sandbox's throwaway Postgres;
+  - starts uvicorn and the standalone web build of the worktree;
+  - runs Playwright with Chromium (headless shell) from the image;
+  - runs in one gate container on an internal network with no Docker socket.
+- Guards:
+  - `tests/e2e/isolation.ts` has a sandbox target that requires `DEVAGENT_SANDBOX=1` and `/.dockerenv` and refuses a host database (10 Vitest tests, seen RED first);
+  - the script refuses to run outside the sandbox;
+  - a precheck makes the gate UNVERIFIED on worktrees without the script.
+- Gates:
+  - e2e gate in the sandbox, on a worktree of `HEAD` plus these changes: **33 passed (1.9 min)**, exit 0;
+  - on a worktree of `m9-deploy-readiness`: `e2e` UNVERIFIED ("precheck failed"), and `met` returns `UNVERIFIED: e2e`;
+  - `test_a_gate_beside_postgres_cannot_reach_the_developer_stack` passed. Its control: a plain container reached `host.docker.internal` on 5432, 8000 and 3000. Mutation: without `--internal`, it failed with `REACHED host.docker.internal:5432`;
+  - the developer's `helix-db-1`, `helix-api-1` and `helix-web-1` had the same ids and start times before and after; no gate container or network was left;
+  - devagent: 543 passed; ruff, format and mypy clean;
+  - Vitest: 204 passed; lint and typecheck clean; shellcheck clean.
+- Limits:
+  - Gates read the base branch's manifests and scripts. Until `m9-e2e-isolation` is merged into `m9-deploy-readiness`, every agent worktree gets `e2e` UNVERIFIED, so API and web tasks block. That merge needs the author's approval (N3).
+  - ~~A task that edits `src/app/layout.tsx` gets UNVERIFIED gates until `devagent sandbox build` is rerun.~~ Wrong: with `layout.tsx` in the tag, no image could match the task's worktree, even after a rebuild (the build reads the base branch). Corrected by R-M4 in the next entry.
+  - The gate container shares the sandbox limits (4 GB, 4 CPUs). The run above fitted, but no margin was measured.
+
+## 2026-12-24 · Autonomous execution window: mock proof run, deferred-finding triage, minors, independent review (branch `m9-e2e-isolation`)
+
+- Mock proof run `ee98cc44` (scratch config, base `m9-e2e-isolation`, `tasks_per_run = 1`): COMPLETED. An API task went PLAN, RED, GREEN, VERIFY (api-pytest, ruff, format, mypy and e2e PASS in the sandbox), REVIEW, then commit `8182fc0`. Audit chain ok. The branch was bundled to `.devagent/scratch-n8a/proof-branch.bundle`; the worktree and branch were removed.
+- Phase 2 triage of the A0–A3 deferred findings (each checked against the code):
+  - fixed, commit `78075b9`: M5, M8 and #11 (`tests/test_phase2_fixes.py`, each seen RED);
+  - already resolved: M4;
+  - deferred: M2, M3 (unreachable), M6, M9, #8, #10, #14, the A2 usage-limit sample and hook timeout (need real sessions), the A3 loop-level stop, S4 (images pinned by tag);
+  - needs the author: M7 (binary files and `.dockerignore` in the diff gate);
+  - kept as decided: D12–D14, D16, D17.
+- Phase 3, brief §9 minors: all 33 were still open. Fixed, each with a test seen RED first:
+  - M-16 `3e47341`: `Retry-After` with fractional seconds or an HTTP date;
+  - M-15 `aac2335`: a 429 after streamed tokens trips the breaker;
+  - M-08 `157b360`: a document deleted mid-ingestion returns 404, not 500;
+  - M-09 `2db7651`: a long filename keeps its extension;
+  - M-20 `dc85a10`: order numbers and SKUs are validated and upper-cased;
+  - M-10 (next commit): one bad byte in a UTF-8 TXT file no longer switches the whole file to cp1252; only a file with no valid UTF-8 multibyte character falls back (`test_extract_txt_keeps_utf8_when_one_byte_is_bad`, RED showed `CafÃ©`; API 291 passed).
+  - The security-model items (M-03, M-04, M-05, M-07, M-30, M-31, SC-4 and others) need the author's approval and were not touched.
+- Independent review of `09696ef..dc85a10` (reviewer agent, fresh context): PASS, no CRITICAL or HIGH. MEDIUM findings and what was done:
+  - R-M1, commit `27c524c`: a huge `Retry-After` overflowed or opened the breaker for years. Capped at 7 days; a past date retries now; a zoneless date is UTC. API 290 passed.
+  - R-M2: RED could be faked by a collection error (pytest exit 2, 4 or 5). `met(…, "FAIL")` now needs exit 1.
+  - R-M3: an `api` plus `web` diff was `mixed`, so the infra gates blocked it. It is now `api+web`: both gate sets, not infra.
+  - R-M4: `layout.tsx` as a manifest put it in the image tag, so a task that edited it could never match an image. It is now a `build_files` entry: in the build context, not the tag.
+  - R-M5: a font call the image did not capture failed web-build as FAIL. `capture.cjs --check src` is now the web-build and e2e precheck, so it is UNVERIFIED.
+  - LOW, fixed: a required setup gate that could not run (unsupported) let the task proceed. It now blocks.
+  - R-M6, not fixed: git-ignored files are invisible to the diff but can change gate results (for example a self-ignoring `api/.gitignore` plus `ruff.toml`). It touches the security model, so it needs the author.
+  - Other LOW findings, deferred: the compose check reads only the first `-p`; `pg_target` does not refuse `0.0.0.0` or `localhost.`; the CLAUDE.md API command lacks `TEST_PG` (protected file, the author's change).
+- Evidence for R-M2 to R-M5 and the setup fix:
+  - devagent full suite: 558 passed; ruff, format and mypy clean;
+  - e2e gate in the sandbox on the same worktree: precheck exit 0, then 33 passed (1.8 min);
+  - sandbox image `devagent-gates:5a027a17db8a6bf9` rebuilt; on a scratch worktree of `27c524c`: web-build precheck exit 0, e2e precheck exit 0; with an added `Lobster` font call both prechecks exit 1 (`fonts not in the image (run devagent sandbox build): src/app/extra-font.ts: Lobster`); web-build exit 0 and bundle-secrets exit 0 on the clean tree.
+- Limits:
+  - Phase 5 (the first real Claude run) did not start. It needs `m9-e2e-isolation` merged into `m9-deploy-readiness`, which needs the author.
+  - The font precheck reads `src/` only. A font call outside `src/` would still fail as FAIL, not UNVERIFIED.
+
 ## Definition of Done (master prompt §11)
 
 - [x] Product documentation exists (`PRODUCT.md`, `docs/PRD.md`)

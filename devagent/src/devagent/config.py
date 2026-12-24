@@ -55,6 +55,7 @@ class Sandbox:
     image: str
     dockerfile: str
     manifests: tuple[str, ...] = ()  # their content names the image tag
+    build_files: tuple[str, ...] = ()  # build context only, outside the tag (review R-M4)
     node_modules: bool = False  # mount the image's /work/node_modules read-only
     cache_dirs: tuple[str, ...] = ()  # worktree-relative paths given a tmpfs
     env: tuple[tuple[str, str], ...] = ()
@@ -130,7 +131,17 @@ def _gate(raw: dict[str, Any]) -> Gate:
         raise ConfigError(f"gate {name}: a host gate may only run `git diff` (ARCHITECTURE §15)")
     if set(gate.services) - _SERVICES:
         raise ConfigError(f"gate {name}: unknown service in {list(gate.services)}")
+    if "compose" in gate.command and _compose_project(gate.command) != "helix-e2e":
+        # N2: a gate must never rebuild or recreate the developer's default `helix` stack
+        raise ConfigError(f"gate {name}: a compose gate must name `-p helix-e2e`")
     return gate
+
+
+def _compose_project(cmd: tuple[str, ...]) -> str | None:
+    for flag in ("-p", "--project-name"):
+        if flag in cmd[:-1]:
+            return cmd[cmd.index(flag) + 1]
+    return None
 
 
 def _rel(key: str, value: Any) -> str:
@@ -159,6 +170,7 @@ def _sandbox(raw: dict[str, Any] | None) -> Sandbox | None:
             image=str(raw["image"]),
             dockerfile=str(raw["dockerfile"]),
             manifests=tuple(_rel("manifests", m) for m in raw.get("manifests", [])),
+            build_files=tuple(_rel("build_files", f) for f in raw.get("build_files", [])),
             node_modules=raw.get("node_modules", False) is True,
             cache_dirs=tuple(_rel("cache_dirs", c) for c in raw.get("cache_dirs", [])),
             env=_env("env", raw.get("env", {})),

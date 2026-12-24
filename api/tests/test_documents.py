@@ -253,3 +253,39 @@ async def test_doc_numbers_never_reused(admin: AsyncClient) -> None:
     assert (first["code"], second["code"]) == ("DOC-01", "DOC-02")
     assert (await admin.delete(f"{DOCS}/{second['id']}")).status_code == 204
     assert (await upload(admin, "c.txt", b"Third.", "text/plain")).json()["code"] == "DOC-03"
+
+
+# Brief §9 M2: a document deleted while it was being ingested made the upload return 500.
+async def test_a_document_deleted_mid_ingestion_returns_404_not_500(
+    admin: AsyncClient, monkeypatch: pytest.MonkeyPatch, migrated_test_db: str
+) -> None:
+    from app.modules.ingestion import pipeline
+
+    original = pipeline.embed_passages
+
+    def delete_then_embed(texts: list[str]) -> list[list[float]]:
+        eng = create_engine(migrated_test_db)
+        with eng.begin() as conn:
+            conn.execute(text("delete from documents where filename = 'gone.pdf'"))
+        eng.dispose()
+        return original(texts)
+
+    monkeypatch.setattr(pipeline, "embed_passages", delete_then_embed)
+    r = await upload(admin, "gone.pdf", make_pdf(POLICY))
+    assert r.status_code == 404, r.text
+
+
+# Brief §9 M2: a name over 200 characters was cut through its extension, so a valid PDF was
+# rejected as an unsupported file.
+def test_safe_filename_keeps_the_extension_of_a_long_name() -> None:
+    from app.modules.documents.validation import safe_filename
+
+    name = safe_filename("a" * 300 + ".PDF")
+    assert len(name) == 200 and name.endswith(".PDF") and name.startswith("a")
+    assert safe_filename("b" * 250) == "b" * 200  # no suffix: plain cut
+
+
+async def test_a_long_pdf_name_uploads(admin: AsyncClient) -> None:
+    r = await upload(admin, "p" * 240 + ".pdf", make_pdf(POLICY))
+    assert r.status_code == 201, r.text
+    assert r.json()["filename"].endswith(".pdf")
