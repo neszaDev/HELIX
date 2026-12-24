@@ -15,7 +15,7 @@ Last updated: 2026-12-24, at `b166dbd` plus branch `product-api`.
 | 5 | Workflow completion (UX) | Playwright e2e: 33 passed | `docs/PROGRESS.md` N8a entry | A run that times out or errors leaves no reply in the conversation. A refused first send leaves an empty conversation. Focus is lost when the composer is disabled. | M-17, queued as Phase 5 task 1. It is waiting for plan approval. |
 | 6 | Performance and reliability | No latency or load measurement exists | — | 10 history messages can exceed the token budget. A missing `GROQ_API_KEY` fails on the first chat, not at startup. Readiness returns 503 on an unmigrated database. | M-19 (history budget), then M-22. |
 | 7 | Security and tenant isolation | Foreign-org 404 tests in the API suite. Authenticated JSON is `no-store` (branch `product-api`). | `api/tests`, `docs/PROGRESS.md` | No RateLimit headers, no Origin check, no rate limit on register, replay or the password check. Session and CSRF are not rotated after a password change. | Each of these changes the security model, so each needs the author's approval. |
-| 8 | Evaluation coverage | Retrieval 60, answer 24, agent 22 cases | `api/evals/datasets/*.jsonl` | A failed eval returns 201. The judge cache key lacks the context hash and the judge model. A suite exception drops scored rows. | M-32 and M-29 (both API-only). M-13 changes the API contract, so it needs approval. |
+| 8 | Evaluation coverage | Retrieval 60, answer 24, agent 22 cases | `api/evals/datasets/*.jsonl` | A failed eval returns 201. The judge cache key lacks the context hash and the judge model. A suite exception dropped scored rows (fixed on `product-api`). | M-29 (judge cache key, API-only). M-13 changes the API contract, so it needs approval. |
 
 ## Blocked on the author
 

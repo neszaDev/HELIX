@@ -217,6 +217,32 @@ async def test_suite_stops_on_quota_and_keeps_scored_cases(
     assert await db.scalar(waiting) == 0
 
 
+async def test_an_unexpected_case_error_keeps_the_cases_already_scored(
+    db: AsyncSession, demo: Any, app_settings: Settings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # brief §9 M8: one exception in a case used to drop every row the suite had scored
+    from app.modules.evaluations import suites
+
+    real, calls = suites.run_case, 0
+
+    async def third_case_breaks(*args: Any, **kwargs: Any) -> Any:
+        nonlocal calls
+        calls += 1
+        if calls == 3:
+            raise RuntimeError("boom")
+        return await real(*args, **kwargs)
+
+    monkeypatch.setattr(suites, "run_case", third_case_breaks)
+    run = await full(db, demo, app_settings, FakeChatModel())
+    assert run.status == "FAILED" and run.summary["stopped"] == "internal_error"
+    rows = list(
+        await db.scalars(
+            select(EvaluationResult.category).where(EvaluationResult.evaluation_run_id == run.id)
+        )
+    )
+    assert rows.count("retrieval") >= 40 and rows.count("answer") == 2
+
+
 class JudgeRateLimitedOnce(FakeChatModel):
     tripped: bool = False
 

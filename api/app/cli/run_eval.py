@@ -14,6 +14,7 @@ import asyncio
 import json
 import sys
 from datetime import date
+from typing import Any
 
 from app.cli.business_data import seed_business_data
 from app.cli.seed import seed_demo, seed_demo_documents
@@ -23,6 +24,12 @@ from app.infrastructure.llm.factory import build_slots
 from app.modules.evaluations import service
 from app.modules.evaluations.runner import EVALS_DIR
 from app.modules.evaluations.schemas import EvalConfig
+
+
+def failed(run: Any) -> bool:
+    """Only a quota stop is a clean partial run; a crashed case (internal_error) fails CI."""
+    stopped = run.summary.get("stopped") if run.summary else None
+    return run.status != "COMPLETED" and stopped != "quota_exceeded"
 
 
 async def main(args: argparse.Namespace) -> int:
@@ -57,7 +64,7 @@ async def main(args: argparse.Namespace) -> int:
             await service.set_baseline(db, run)
         rows = await service.results(db, run.id)
     await engine.dispose()
-    if run.status != "COMPLETED" and not (run.summary and run.summary.get("stopped")):
+    if failed(run):
         print(f"evaluation {run.id} {run.status}", file=sys.stderr)
         return 1
     if args.suite in ("full", "agent"):

@@ -3,6 +3,7 @@
 import asyncio
 import hashlib
 import json
+import logging
 import math
 import statistics
 import time
@@ -30,6 +31,8 @@ from app.modules.tools.search_knowledge import search_knowledge
 
 Ref = tuple[str, int | None]
 OK_STATUSES = ("SUCCEEDED", "AWAITING_APPROVAL", "APPROVED")
+
+log = logging.getLogger("helix.evaluations")
 
 
 def load_cases(path: Path) -> list[dict[str, Any]]:
@@ -211,33 +214,40 @@ async def run_suites(
     for i, (kind, case) in enumerate(work):
         if i and pace_s:
             await asyncio.sleep(pace_s)
-        started = time.perf_counter()
-        outcome = await run_case(maker, settings, slots, auth, conv.id, case["question"])
-        if outcome.error_code == "quota_exceeded":
-            wait = await _breaker_wait(maker, slots)
-            if wait > MAX_BREAKER_WAIT_S:
-                stopped = "quota_exceeded"
-                break
-            await asyncio.sleep(wait + 1)
+        try:
+            started = time.perf_counter()
             outcome = await run_case(maker, settings, slots, auth, conv.id, case["question"])
             if outcome.error_code == "quota_exceeded":
-                stopped = "quota_exceeded"
-                break
-        latency = round((time.perf_counter() - started) * 1000)
-        if kind == "answer":
-            row = await _score_answer(judge_model, case, outcome, cache)
-            if row["details"].get("judge_error") == "quota_exceeded":
-                # The judge shares the breakers: wait out a short limit once, as a case does.
                 wait = await _breaker_wait(maker, slots)
-                if wait <= MAX_BREAKER_WAIT_S:
-                    await asyncio.sleep(wait + 1)
-                    row = await _score_answer(judge_model, case, outcome, cache)
-            answers.append(row | {"latency_ms": latency})
-            if row["details"].get("judge_error") == "quota_exceeded":
-                stopped = "quota_exceeded"
-                break
-        else:
-            agents.append(_score_agent(case, outcome) | {"latency_ms": latency})
+                if wait > MAX_BREAKER_WAIT_S:
+                    stopped = "quota_exceeded"
+                    break
+                await asyncio.sleep(wait + 1)
+                outcome = await run_case(maker, settings, slots, auth, conv.id, case["question"])
+                if outcome.error_code == "quota_exceeded":
+                    stopped = "quota_exceeded"
+                    break
+            latency = round((time.perf_counter() - started) * 1000)
+            if kind == "answer":
+                row = await _score_answer(judge_model, case, outcome, cache)
+                if row["details"].get("judge_error") == "quota_exceeded":
+                    # The judge shares the breakers: wait out a short limit once, as a case does.
+                    wait = await _breaker_wait(maker, slots)
+                    if wait <= MAX_BREAKER_WAIT_S:
+                        await asyncio.sleep(wait + 1)
+                        row = await _score_answer(judge_model, case, outcome, cache)
+                answers.append(row | {"latency_ms": latency})
+                if row["details"].get("judge_error") == "quota_exceeded":
+                    stopped = "quota_exceeded"
+                    break
+            else:
+                agents.append(_score_agent(case, outcome) | {"latency_ms": latency})
+        except Exception as exc:  # keep what was scored; type only, never the message
+            log.warning(
+                "evaluation case failed case=%s error=%s", case.get("id"), type(exc).__name__
+            )
+            stopped = "internal_error"
+            break
     summary: dict[str, Any] = {
         "faithfulness": _mean(answers, "faithfulness"),
         "citation_correctness": _mean(answers, "citation_correctness"),
