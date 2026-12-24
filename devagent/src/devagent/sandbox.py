@@ -365,14 +365,19 @@ def _wait(cmd: list[str], name: str, timeout_s: int, log: Path) -> tuple[int | N
 
 
 def build_image(
-    dockerfile: bytes, files: Sequence[tuple[str, bytes]], image: str, log: Path
+    dockerfile: bytes,
+    files: Sequence[tuple[str, bytes]],
+    image: str,
+    log: Path,
+    build_files: Sequence[tuple[str, bytes]] = (),
 ) -> str:
     """Build `image:<content tag>` from a Dockerfile and manifest files. Manifests can run code
-    at build time (lifecycle scripts, build backends), so callers pass the base branch's only."""
+    at build time (lifecycle scripts, build backends), so callers pass the base branch's only.
+    `build_files` join the context but not the tag: a task may edit them (review R-M4)."""
     ref = f"{image}:{image_tag(dockerfile, files)}"
     with tempfile.TemporaryDirectory(prefix="devagent-build-") as ctx:
         (Path(ctx) / "Dockerfile").write_bytes(dockerfile)
-        for path, data in files:
+        for path, data in (*files, *build_files):
             (Path(ctx) / path).parent.mkdir(parents=True, exist_ok=True)
             (Path(ctx) / path).write_bytes(data)
         with log.open("wb") as out:
@@ -398,7 +403,8 @@ def build(cfg: Config, log: Path) -> str:
         raise SandboxError("no [sandbox] section in the config")
     sb = cfg.sandbox
     files = [(m, _git_show(cfg.repo, ref, m)) for m in sb.manifests]
-    image = build_image((cfg.repo / sb.dockerfile).read_bytes(), files, sb.image, log)
+    extra = [(f, _git_show(cfg.repo, ref, f)) for f in sb.build_files]
+    image = build_image((cfg.repo / sb.dockerfile).read_bytes(), files, sb.image, log, extra)
     if sb.node_modules:
         vol = f"devagent-nm-{image.rsplit(':', 1)[1]}"
         _docker("volume", "rm", "-f", vol)

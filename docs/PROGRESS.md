@@ -800,7 +800,7 @@ Findings from the read-only discovery report of 2026-12-24 (N1–N6), fixed test
 ## 2026-12-24 · devagent: web-build and e2e run inside the sandbox (N8a, branch `m9-e2e-isolation`)
 
 - Part 1, commit `e0db1c3`: `web-build` and `bundle-secrets` are supported offline.
-  - The sandbox image captures the Google Fonts CSS and font files at build time, with Next's own parser, URL builder and fetcher, from `src/app/layout.tsx` (now a manifest).
+  - The sandbox image captures the Google Fonts CSS and font files at build time, with Next's own parser, URL builder and fetcher, from `src/app/layout.tsx` (a build file since review R-M4; see the next entry).
   - `/opt/fonts/with-fonts` serves the captured files on the gate container's loopback, because Turbopack fetches every font file over HTTP.
   - No product code changed, and the gate still runs the same `next build`.
   - Evidence, on a worktree of `m9-deploy-readiness` in the no-network sandbox: web-build exit 0 and bundle-secrets exit 0. All 10 emitted woff2 files are byte-identical to those fetched from Google on the host.
@@ -823,8 +823,41 @@ Findings from the read-only discovery report of 2026-12-24 (N1–N6), fixed test
   - Vitest: 204 passed; lint and typecheck clean; shellcheck clean.
 - Limits:
   - Gates read the base branch's manifests and scripts. Until `m9-e2e-isolation` is merged into `m9-deploy-readiness`, every agent worktree gets `e2e` UNVERIFIED, so API and web tasks block. That merge needs the author's approval (N3).
-  - A task that edits `src/app/layout.tsx` gets UNVERIFIED gates until `devagent sandbox build` is rerun.
+  - ~~A task that edits `src/app/layout.tsx` gets UNVERIFIED gates until `devagent sandbox build` is rerun.~~ Wrong: with `layout.tsx` in the tag, no image could match the task's worktree, even after a rebuild (the build reads the base branch). Corrected by R-M4 in the next entry.
   - The gate container shares the sandbox limits (4 GB, 4 CPUs). The run above fitted, but no margin was measured.
+
+## 2026-12-24 · Autonomous execution window: mock proof run, deferred-finding triage, minors, independent review (branch `m9-e2e-isolation`)
+
+- Mock proof run `ee98cc44` (scratch config, base `m9-e2e-isolation`, `tasks_per_run = 1`): COMPLETED. An API task went PLAN, RED, GREEN, VERIFY (api-pytest, ruff, format, mypy and e2e PASS in the sandbox), REVIEW, then commit `8182fc0`. Audit chain ok. The branch was bundled to `.devagent/scratch-n8a/proof-branch.bundle`; the worktree and branch were removed.
+- Phase 2 triage of the A0–A3 deferred findings (each checked against the code):
+  - fixed, commit `78075b9`: M5, M8 and #11 (`tests/test_phase2_fixes.py`, each seen RED);
+  - already resolved: M4;
+  - deferred: M2, M3 (unreachable), M6, M9, #8, #10, #14, the A2 usage-limit sample and hook timeout (need real sessions), the A3 loop-level stop, S4 (images pinned by tag);
+  - needs the author: M7 (binary files and `.dockerignore` in the diff gate);
+  - kept as decided: D12–D14, D16, D17.
+- Phase 3, brief §9 minors: all 33 were still open. Fixed, each with a test seen RED first:
+  - M-16 `3e47341`: `Retry-After` with fractional seconds or an HTTP date;
+  - M-15 `aac2335`: a 429 after streamed tokens trips the breaker;
+  - M-08 `157b360`: a document deleted mid-ingestion returns 404, not 500;
+  - M-09 `2db7651`: a long filename keeps its extension;
+  - M-20 `dc85a10`: order numbers and SKUs are validated and upper-cased.
+  - The security-model items (M-03, M-04, M-05, M-07, M-30, M-31, SC-4 and others) need the author's approval and were not touched.
+- Independent review of `09696ef..dc85a10` (reviewer agent, fresh context): PASS, no CRITICAL or HIGH. MEDIUM findings and what was done:
+  - R-M1, commit `27c524c`: a huge `Retry-After` overflowed or opened the breaker for years. Capped at 7 days; a past date retries now; a zoneless date is UTC. API 290 passed.
+  - R-M2: RED could be faked by a collection error (pytest exit 2, 4 or 5). `met(…, "FAIL")` now needs exit 1.
+  - R-M3: an `api` plus `web` diff was `mixed`, so the infra gates blocked it. It is now `api+web`: both gate sets, not infra.
+  - R-M4: `layout.tsx` as a manifest put it in the image tag, so a task that edited it could never match an image. It is now a `build_files` entry: in the build context, not the tag.
+  - R-M5: a font call the image did not capture failed web-build as FAIL. `capture.cjs --check src` is now the web-build and e2e precheck, so it is UNVERIFIED.
+  - LOW, fixed: a required setup gate that could not run (unsupported) let the task proceed. It now blocks.
+  - R-M6, not fixed: git-ignored files are invisible to the diff but can change gate results (for example a self-ignoring `api/.gitignore` plus `ruff.toml`). It touches the security model, so it needs the author.
+  - Other LOW findings, deferred: the compose check reads only the first `-p`; `pg_target` does not refuse `0.0.0.0` or `localhost.`; the CLAUDE.md API command lacks `TEST_PG` (protected file, the author's change).
+- Evidence for R-M2 to R-M5 and the setup fix:
+  - devagent full suite: 558 passed; ruff, format and mypy clean;
+  - e2e gate in the sandbox on the same worktree: precheck exit 0, then 33 passed (1.8 min);
+  - sandbox image `devagent-gates:5a027a17db8a6bf9` rebuilt; on a scratch worktree of `27c524c`: web-build precheck exit 0, e2e precheck exit 0; with an added `Lobster` font call both prechecks exit 1 (`fonts not in the image (run devagent sandbox build): src/app/extra-font.ts: Lobster`); web-build exit 0 and bundle-secrets exit 0 on the clean tree.
+- Limits:
+  - Phase 5 (the first real Claude run) did not start. It needs `m9-e2e-isolation` merged into `m9-deploy-readiness`, which needs the author.
+  - The font precheck reads `src/` only. A font call outside `src/` would still fail as FAIL, not UNVERIFIED.
 
 ## Definition of Done (master prompt §11)
 

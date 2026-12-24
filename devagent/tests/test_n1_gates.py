@@ -82,7 +82,7 @@ def test_unsupported_gates_are_required_under_mixed(tmp_path: Path) -> None:
     ("planned", "paths", "expected"),
     [
         ("api", ["api/app/x.py", "api/tests/test_x.py"], "api"),
-        ("api", ["src/app/page.tsx"], "mixed"),  # the plan said api; the diff is web too
+        ("api", ["src/app/page.tsx"], "api+web"),  # the plan said api; the diff is web too
         ("docs", ["src/components/a.tsx"], "web"),  # a docs claim cannot hide a web change
         ("docs", ["docs/PRD.md", "wiki/x.md", "README.md"], "docs"),
         ("web", ["tests/e2e/a.spec.ts", "playwright.config.ts"], "web"),
@@ -90,7 +90,9 @@ def test_unsupported_gates_are_required_under_mixed(tmp_path: Path) -> None:
         ("api", ["docker/compose.e2e.yml"], "mixed"),  # anything unrecognised needs every gate
         ("api", ["scripts/smoke_compose.sh"], "mixed"),
         ("web", [], "web"),
-        ("mixed", ["api/app/x.py"], "mixed"),
+        ("mixed", ["api/app/x.py"], "api"),  # the diff, not the claim, sets the gates
+        ("mixed", [], "mixed"),
+        ("web", ["api/app/x.py", "src/a.tsx", "docs/x.md"], "api+web"),
     ],
 )
 def test_diff_class(planned: str, paths: list[str], expected: str) -> None:

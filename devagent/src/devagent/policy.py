@@ -127,7 +127,9 @@ DOC_PATHS = ("docs/**", "wiki/**", "*.md")
 
 
 def diff_class(planned: str, paths: Iterable[str]) -> str:
-    found = {planned}
+    """The change class the diff proves: api, web, docs, api+web, or mixed for any path outside
+    those (which needs every gate). A plan's claim can widen it, never narrow it."""
+    found = {planned} - {"mixed"}
     for p in paths:
         if match_any(p, API_PATHS):
             found.add("api")
@@ -139,6 +141,8 @@ def diff_class(planned: str, paths: Iterable[str]) -> str:
             return "mixed"
     if len(found) > 1:
         found.discard("docs")  # docs ride along with a code change
+    if found == {"api", "web"}:
+        return "api+web"
     return found.pop() if len(found) == 1 else "mixed"
 
 

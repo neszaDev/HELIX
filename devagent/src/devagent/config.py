@@ -55,6 +55,7 @@ class Sandbox:
     image: str
     dockerfile: str
     manifests: tuple[str, ...] = ()  # their content names the image tag
+    build_files: tuple[str, ...] = ()  # build context only, outside the tag (review R-M4)
     node_modules: bool = False  # mount the image's /work/node_modules read-only
     cache_dirs: tuple[str, ...] = ()  # worktree-relative paths given a tmpfs
     env: tuple[tuple[str, str], ...] = ()
@@ -169,6 +170,7 @@ def _sandbox(raw: dict[str, Any] | None) -> Sandbox | None:
             image=str(raw["image"]),
             dockerfile=str(raw["dockerfile"]),
             manifests=tuple(_rel("manifests", m) for m in raw.get("manifests", [])),
+            build_files=tuple(_rel("build_files", f) for f in raw.get("build_files", [])),
             node_modules=raw.get("node_modules", False) is True,
             cache_dirs=tuple(_rel("cache_dirs", c) for c in raw.get("cache_dirs", [])),
             env=_env("env", raw.get("env", {})),

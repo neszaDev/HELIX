@@ -35,3 +35,6 @@ Updated `devagent.md` (new section on the discovery audit; SKIPPED gates; discov
 
 ## [2026-12-24] ingest | sandbox web-build and e2e gate (N8a)
 Updated `devagent.md` (offline fonts, the Turbopack HTTP fetch, the e2e gate and its proofs) from commit `e0db1c3`, `scripts/e2e_sandbox.sh`, `tests/e2e/isolation.ts` and the 2026-12-24 PROGRESS entry.
+
+## [2026-12-24] ingest | review fixes R-M1 to R-M5
+Updated `devagent.md` (image tag vs build files, RED exit code, `api+web` class; the stale offline-fonts lesson) from `devagent/config.toml`, `devagent/sandbox/Dockerfile`, `verify.met`, `policy.diff_class` and the 2026-12-24 execution-window PROGRESS entry.

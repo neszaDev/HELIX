@@ -102,8 +102,8 @@ def test_the_repo_config_parses_and_routes_every_gate(tmp_path: Path) -> None:
     assert not by["web-build"].unsupported and not by["bundle-secrets"].unsupported  # N8a
     assert by["api-pytest"].services == ("postgres",)
     assert by["api-new-tests"].services == ("postgres",)
-    # host prechecks are gone; e2e's runs in the sandbox, for worktrees without its script
-    assert [n for n, g in by.items() if g.precheck] == ["e2e"]
+    # host prechecks are gone; these run in the sandbox: e2e's script, fonts the image lacks
+    assert [n for n, g in by.items() if g.precheck] == ["web-build", "e2e"]
     # pnpm 11 reads only the pnpm_config_ spelling; npm_config_ left `pnpm test` reinstalling
     assert ("pnpm_config_verify_deps_before_run", "false") in cfg.sandbox.env
 

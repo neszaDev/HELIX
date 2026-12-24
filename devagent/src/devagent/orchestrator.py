@@ -437,7 +437,8 @@ class Orchestrator:
                 run_id=run["id"],
                 task_id=task["id"],
             )
-            if ran and not ok:
+            # a required gate that could not run is UNVERIFIED too, not a pass (review LOW)
+            if not ok and (ran or any(r.required for r in results)):
                 raise Halt(S.BLOCKED, f"workspace setup failed: {why}")
         return S.IMPLEMENT, f"workspace {ws.branch}"
 

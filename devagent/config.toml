@@ -21,8 +21,10 @@ sessions_per_run = 40
 [sandbox]
 image = "devagent-gates"
 dockerfile = "devagent/sandbox/Dockerfile"
-manifests = ["package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml", "api/pyproject.toml", "api/uv.lock", "api/.python-version",
-             "src/app/layout.tsx"]  # its next/font/google calls decide the fonts captured into the image
+manifests = ["package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml", "api/pyproject.toml", "api/uv.lock", "api/.python-version"]
+# its next/font/google calls decide the fonts captured into the image; a task may edit it, so it
+# is not in the tag: the web-build and e2e prechecks catch a font the image lacks (R-M4)
+build_files = ["src/app/layout.tsx"]
 node_modules = true
 cache_dirs = ["node_modules/.vite-temp", "node_modules/.vite", "node_modules/.cache"]
 memory = "4g"
@@ -110,6 +112,7 @@ name = "web-build"
 command = ["/opt/fonts/with-fonts", "env", "API_ORIGIN=http://localhost:8000", "pnpm", "build"]
 classes = ["web"]
 timeout_s = 1200
+precheck = ["env", "NODE_PATH=/work/node_modules", "node", "/opt/fonts/capture.cjs", "--check", "src"]
 
 [[gates]]
 name = "bundle-secrets"
@@ -134,11 +137,11 @@ classes = ["infra"]
 unsupported = "needs the host Docker socket"
 
 # API, web and Chromium in one gate container beside the throwaway Postgres (N8a). A worktree
-# cut from a base without the script cannot run it: UNVERIFIED, never a pass.
+# cut from a base without the script, or using a font the image lacks: UNVERIFIED, never a pass.
 [[gates]]
 name = "e2e"
 command = ["scripts/e2e_sandbox.sh"]
 classes = ["api", "web"]
 timeout_s = 1800
 services = ["postgres"]
-precheck = ["test", "-x", "scripts/e2e_sandbox.sh"]
+precheck = ["sh", "-c", "test -x scripts/e2e_sandbox.sh && NODE_PATH=/work/node_modules node /opt/fonts/capture.cjs --check src"]

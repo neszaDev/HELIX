@@ -22,8 +22,9 @@ RUN pnpm install --frozen-lockfile && rm -rf /root/.cache /root/.local/share/pnp
 # builder and fetcher, then read back through Next's NEXT_FONT_GOOGLE_MOCKED_RESPONSES hook.
 # Turbopack fetches each font file in that CSS over HTTP, so the CSS points at a loopback server
 # that /opt/fonts/with-fonts runs inside the gate container only. Real Google CSS and font files,
-# same request URLs. The fonts follow the base branch's layout.tsx (a manifest), so a task that
-# changes it gets UNVERIFIED gates until the image is rebuilt.
+# same request URLs. The fonts follow the base branch's layout.tsx (a build file, outside the
+# tag). `capture.cjs --check src` is the web-build and e2e precheck: a font call in the worktree
+# that the image did not capture makes those gates UNVERIFIED, never FAIL (review R-M4, R-M5).
 COPY <<"EOF" /opt/fonts/capture.cjs
 "use strict";
 const crypto = require("node:crypto");
@@ -54,7 +55,35 @@ async function fontCalls(file) {
   return calls;
 }
 
+function fontUrl(call) {
+  const f = validateGoogleFontFunctionCall(call.import, call.arguments[0]);
+  return getGoogleFontsUrl(f.fontFamily, getFontAxes(f.fontFamily, f.weights, f.styles, f.selectedVariableAxes), f.display);
+}
+
+function* sources(dir) {
+  for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+    const p = path.join(dir, e.name);
+    if (e.isDirectory()) yield* sources(p);
+    else if (/\.[cm]?[jt]sx?$/.test(e.name) && fs.readFileSync(p, "utf8").includes("next/font/google")) yield p;
+  }
+}
+
+// --check <dir>: every next/font/google call under dir must have a captured response
+async function check(dir) {
+  await swc.loadBindings();
+  const mock = require("/opt/fonts/mock.cjs");
+  const missing = [];
+  for (const file of sources(dir)) {
+    for (const call of await fontCalls(file)) if (!(fontUrl(call) in mock)) missing.push(`${file}: ${call.import}`);
+  }
+  if (missing.length) {
+    console.error(`fonts not in the image (run devagent sandbox build): ${missing.join(", ")}`);
+    process.exit(1);
+  }
+}
+
 async function main() {
+  if (process.argv[2] === "--check") return check(process.argv[3]);
   const sep = process.argv.indexOf("--");
   const files = process.argv.slice(2, sep);
   const out = process.argv[sep + 1];
@@ -64,8 +93,7 @@ async function main() {
   const mock = {};
   for (const file of files) {
     for (const call of await fontCalls(file)) {
-      const f = validateGoogleFontFunctionCall(call.import, call.arguments[0]);
-      const url = getGoogleFontsUrl(f.fontFamily, getFontAxes(f.fontFamily, f.weights, f.styles, f.selectedVariableAxes), f.display);
+      const url = fontUrl(call);
       if (url in mock) continue;
       let css = (await fetchResource(url, false, `fetch ${url}`)).toString("utf8");
       for (const [, remote] of [...css.matchAll(/url\((https:\/\/[^)]+)\)/g)]) {

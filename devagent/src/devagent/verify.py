@@ -135,7 +135,7 @@ def run_gates(
     results: list[GateResult] = []
     refusal: list[str | None] = []  # the executor's preflight, asked once per call
     for gate in gates:
-        if change_class != "mixed" and not ({"any", change_class} & gate.classes):
+        if change_class != "mixed" and not ({"any", *change_class.split("+")} & gate.classes):
             reason = f"not required for change class {change_class}"
             results.append(_skip(gate, expect, reason, required=False))
             continue
@@ -218,4 +218,9 @@ def met(results: Sequence[GateResult], expect: str) -> tuple[bool, str]:
     wrong = [r.gate for r in ran if r.result != expect]
     if wrong:
         return False, f"expected {expect} from {', '.join(wrong)}"
+    # RED: pytest exits 2, 4 or 5 for a collection error, bad usage or no tests
+    if expect == "FAIL":
+        odd = [f"{r.gate} (exit {r.exit_code})" for r in ran if r.exit_code != 1]
+        if odd:
+            return False, f"not a test failure: {', '.join(odd)}"
     return True, ""
