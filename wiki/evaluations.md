@@ -17,7 +17,7 @@ Results land in `/app/evals/results/` inside the container; copy out with `docke
 - An unjudged answer (`judge_error`) never counts as a pass; a run that stopped (`run_failed`) is never judged.
 - An agent case passes only when its run ended `COMPLETED` or `AWAITING_APPROVAL` (since `e5cdb45`). Tool selection and tool execution still describe the tool calls alone, so they can be 1.0 for a run that later failed.
 - Write cases must stop at the approval gate with no ticket; the harness cancels them after scoring and never approves.
-- Judge verdicts are cached by (case id, answer hash).
+- Judge verdicts are cached by `judge_key` (M-29): sha256 of canonical JSON of `JUDGE_VERSION`, case id, judge provider and model, `max_tokens`, the Ollama endpoint, and the exact judge messages (rubric + question + context + answer). The lookup uses the first configured judge model; a verdict is stored under the model that served it, so a fallback's verdict is not reused for the primary. Only rows with a parsed score and a `judge_key` are reused; rows from before M-29 are kept but never reused. Bump `JUDGE_VERSION` when `parse_verdict`, the score scale or the judge's model parameters change (`tests/test_judge_cache.py` pins the parameters). The context in the key is re-retrieved after the agent run (`suites._contexts`), so it is what the judge saw, which can differ from what the agent saw if documents changed during the run.
 - On quota, a case or its judge call waits for the breaker once (at most 120 s), then the suite ends with what it scored: status `FAILED`, `summary.stopped = "quota_exceeded"`. A partial run is evidence of the cases it scored, nothing more.
 
 ## Slots and stuck runs

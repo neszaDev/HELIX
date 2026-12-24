@@ -13,7 +13,7 @@ from app.infrastructure.llm.guarded import GuardedModel
 from app.modules.agent.models import LlmCall
 from app.modules.auth.models import User
 from app.modules.evaluations.corpus import corpus_pages
-from app.modules.evaluations.judge import JUDGE_MARKER, judge, parse_verdict
+from app.modules.evaluations.judge import JUDGE_MARKER, judge, judge_messages, parse_verdict
 from app.modules.evaluations.suites import (
     approval_compliance,
     citation_correctness,
@@ -106,7 +106,8 @@ async def test_judge_call_is_recorded_without_tools(
         app_settings,
         purpose="eval_judge",
     )
-    verdict = await judge(model, "How long?", "| Returns within 30 days.", "30 days [DOC-01 p.1]")
+    messages = judge_messages("How long?", "| Returns within 30 days.", "30 days [DOC-01 p.1]")
+    verdict, _ = await judge(model, messages)
     await engine.dispose()
     assert verdict is not None and verdict.score == 1.0
     row = await db.scalar(select(LlmCall).where(LlmCall.organization_id == org_a.organization_id))
@@ -183,7 +184,7 @@ async def test_full_eval_persists_all_seven_metrics(
     assert await db.scalar(select(func.count()).select_from(SupportTicket)) == 0
 
 
-async def test_judge_is_cached_by_answer_hash(
+async def test_judge_is_cached_by_judge_key(
     db: AsyncSession, demo: Any, app_settings: Settings
 ) -> None:
     judged = select(func.count()).where(LlmCall.purpose == "eval_judge")

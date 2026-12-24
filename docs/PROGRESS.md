@@ -918,6 +918,59 @@ Findings from the read-only discovery report of 2026-12-24 (N1–N6), fixed test
 - gitleaks over `b166dbd..4021404` (12 commits): no leaks. The devagent audit chain is intact.
 - No push, deploy, provisioning, DNS change, Groq call or `env/.env` access. The source branches and every backup are kept.
 
+## 2026-12-24 · M-29: a judge verdict is reused only when every input is identical (branch `product-judge-cache`, from `6680de2`)
+
+- **Problem.**
+  - `service._judge_cache` rebuilt the cache from every stored answer row of the org, keyed by `(case_id, sha256(answer))`.
+  - The same answer was therefore reused after the retrieved context, the judge model or provider, the rubric (`judge.SYSTEM`), the question text or `max_tokens` changed. Its old `faithfulness` score went into a new run's summary.
+- **Cache identity contract.** `judge_key` is the sha256 hex of `json.dumps(inputs, sort_keys=True, separators=(",", ":"), ensure_ascii=False)` (`api/app/modules/evaluations/judge.py`). The inputs are:
+  - `version`, the `JUDGE_VERSION` constant;
+  - `case`, the case id;
+  - `provider` and `model`, the judge slot;
+  - `max_tokens`, `llm_max_output_tokens`;
+  - `endpoint`, `ollama_base_url` for Ollama and `""` otherwise;
+  - `messages`, the exact judge messages as `[type, content]`: the rubric, then the prompt holding the question, the context in ranked order and the answer.
+
+  Properties:
+  - Sorted keys make the key independent of dict order.
+  - Per-field JSON quoting rules out boundary collisions.
+  - No setting or secret beyond these inputs is used.
+- **Reuse rules.**
+  - The lookup uses the first configured judge slot. A verdict is stored under the slot that actually served it (`GuardedModel.call` falls back when breakers are open), so a fallback's verdict is reused only when that model is first.
+  - Only rows with a parsed `faithfulness` and a `judge_key` are reused. A quota stop or an unparseable reply stores no key.
+  - The SQL filters on `details ? 'judge_key'` and orders by run start, so the newest verdict wins.
+- **Not in the key (ruling).** The case's expected references. The judge never sees them, and `citation_correctness` and `passed` are recomputed from them every run: `test_changed_expected_refs_rescore_citations_and_keep_the_verdict`.
+- **Compatibility.**
+  - Rows written before M-29 have no `judge_key`. They are kept, not deleted, and never reused, so the first run after this change judges every answer again.
+  - `answer_sha` stays. `judge_key` and `judge_model` are new keys in the free-form `details` of answer rows (`EvalResultOut.details: dict[str, Any]`), so the change is additive. The web table reads only `judge_rationale` and `judge_error`.
+  - `JUDGE_VERSION` must be bumped when `parse_verdict`, the score scale or the judge's model parameters change. `test_judge_model_settings_are_pinned_to_the_judge_version` fails if temperature, reasoning or retries change; a comment in `llm/factory.py` points to it.
+- **Tests** (`api/tests/test_judge_cache.py`, 25 tests, fake model, no network). They cover:
+  - same inputs give the same key and reuse;
+  - each input changes the key: context, answer, question, model, provider, `max_tokens`, endpoint, case;
+  - context order, rubric and version change the key;
+  - a boundary collision such as `"ab"+"c"` vs `"a"+"bc"` cannot happen;
+  - dict order does not change the key;
+  - the key's fields are exactly the listed inputs;
+  - changed context, answer, model or rubric are judged again;
+  - changed expected references rescore citations and keep the verdict;
+  - an unparseable verdict is not reusable;
+  - a fallback verdict is not reused for the first model;
+  - stored rows without a key are not reused;
+  - model settings are pinned.
+
+  `test_judge_is_cached_by_answer_hash` was renamed to `test_judge_is_cached_by_judge_key`.
+- **Evidence.**
+  - RED: `ImportError: cannot import name 'judge_inputs'`. After the review, `TypeError` for the new endpoint argument, and `ValueError: LLM_MODEL is required` in the pin test's setup, which was fixed in the test.
+  - Mutation checks, each failing at least one test: messages reduced to their types (9 tests); `model` (3), `provider` (2), `max_tokens` (2), `version` (2) or `endpoint` (2) removed from the key; `sort_keys` dropped (1); the verdict stored under the first slot's key instead of the serving slot's (1).
+  - Results: API 336 passed, 0 failed, 0 skipped; ruff, format and `mypy app` clean (helix-e2e Postgres :15432).
+- **Independent review** (fresh-context reviewer): no CRITICAL or HIGH findings.
+  - MEDIUM, fixed: the Ollama endpoint was missing from the key, and nothing enforced a version bump on model-setting changes. Now the endpoint is in the key, a tripwire test pins the settings, and `factory.py` has a comment.
+  - LOW, fixed: no fallback test; the duplicate-key row order was arbitrary (now newest wins); the query loaded every row (now `has_key` in SQL); the stale test name.
+  - LOW, documented: the context is re-retrieved after the agent run, so the key covers what the judge saw, which can differ from what the agent saw if documents changed mid-run. `judge_key` is visible in eval API responses; it is a one-way hash.
+- **Limits.**
+  - The version bump for code-level judge semantics such as `parse_verdict` is manual; the tripwire test only covers model parameters.
+  - No real-model run was made, so a cache hit or miss against Groq is unverified.
+
 ## Definition of Done (master prompt §11)
 
 - [x] Product documentation exists (`PRODUCT.md`, `docs/PRD.md`)

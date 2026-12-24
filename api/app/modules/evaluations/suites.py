@@ -25,7 +25,7 @@ from app.modules.agent import approval
 from app.modules.agent.models import AgentRun, ToolCall
 from app.modules.agent.service import AgentDeps, create_run, run_agent
 from app.modules.conversations.models import Conversation, Message
-from app.modules.evaluations.judge import judge
+from app.modules.evaluations.judge import judge, judge_inputs, judge_key, judge_messages
 from app.modules.tools.models import SupportTicket
 from app.modules.tools.search_knowledge import search_knowledge
 
@@ -74,7 +74,7 @@ AGENT = Path(__file__).resolve().parents[3] / "evals" / "datasets" / "agent.json
 MAX_BREAKER_WAIT_S = 120
 # Where an agent case may end: answered, or parked at the approval gate for a write.
 RUN_ENDS_OK = ("COMPLETED", "AWAITING_APPROVAL")
-JudgeCache = dict[tuple[str, str], tuple[float, str]]
+JudgeCache = dict[str, tuple[float, str, str]]  # judge_key -> (score, rationale, judge model)
 
 
 @dataclass(frozen=True, slots=True)
@@ -288,21 +288,36 @@ async def _score_answer(
             "details": details,
         }
     if case["category"] == "answer":
-        if (case["id"], sha) in cache:
-            metrics["faithfulness"], details["judge_rationale"] = cache[(case["id"], sha)]
+        messages = judge_messages(case["question"], outcome.context, outcome.answer)
+        max_tokens = judge_model.settings.llm_max_output_tokens
+
+        def key_for(slot: ModelSlot) -> str:
+            endpoint = judge_model.settings.ollama_base_url if slot.provider == "ollama" else ""
+            return judge_key(judge_inputs(case["id"], slot, max_tokens, endpoint, messages))
+
+        # Reuse only a verdict from the model that is asked first, on identical inputs.
+        wanted = key_for(judge_model.slots[0])
+        if wanted in cache:
+            score, rationale, model_name = cache[wanted]
+            metrics["faithfulness"] = score
+            details |= {
+                "judge_rationale": rationale,
+                "judge_key": wanted,
+                "judge_model": model_name,
+            }
         else:
             try:
-                verdict = await judge(
-                    judge_model, case["question"], outcome.context, outcome.answer
-                )
+                verdict, slot = await judge(judge_model, messages)
             except QuotaExceeded:
                 details["judge_error"] = "quota_exceeded"
             else:
+                details["judge_model"] = f"{slot.provider}/{slot.model}"
                 if verdict is None:
                     details["judge_error"] = "unparseable"
                 else:
                     metrics["faithfulness"] = verdict.score
                     details["judge_rationale"] = verdict.rationale
+                    details["judge_key"] = key_for(slot)
     if case["category"] == "negative":
         passed = not outcome.cited
     else:
