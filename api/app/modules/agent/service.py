@@ -24,7 +24,7 @@ from app.modules.agent.prompts import SYSTEM
 from app.modules.agent.state import AgentState
 from app.modules.agent.summary import summarise
 from app.modules.auth.models import Organization
-from app.modules.conversations.models import Conversation
+from app.modules.conversations.models import Conversation, Message
 
 log = logging.getLogger("helix.agent")
 
@@ -107,16 +107,47 @@ async def forget_checkpoints(settings: Settings, thread_ids: list[str]) -> None:
                 await saver.adelete_thread(thread_id)
 
 
-async def _fail(deps: AgentDeps, code: str) -> None:
+TIMEOUT_REPLY = "The run took too long and was stopped."
+FAILED_REPLY = "The run failed. Try again."
+
+
+async def _fail(deps: AgentDeps, code: str, reply: str | None = None) -> None:
+    """Mark the run FAILED; with a reply, store it as the run's assistant message in the same
+    commit, unless the run already has one (finalize stored the answer before the failure)."""
     async with deps.sessionmaker() as db:
-        thread_ids = await db.scalars(
+        rows = await db.execute(
             update(AgentRun)
             .where(AgentRun.id == deps.run_id)
             .values(status="FAILED", error_code=code, completed_at=datetime.now(UTC))
-            .returning(AgentRun.thread_id)
+            .returning(AgentRun.thread_id, AgentRun.conversation_id)
         )
+        ended = list(rows.all())
+        thread_ids = [row.thread_id for row in ended]
+        if reply is not None and ended:
+            answered = await db.scalar(
+                select(Message.id)
+                .where(Message.agent_run_id == deps.run_id, Message.role == "assistant")
+                .limit(1)
+            )
+            if answered is None:
+                conversation_id = ended[0].conversation_id
+                db.add(
+                    Message(
+                        conversation_id=conversation_id,
+                        organization_id=deps.auth.org_id,
+                        role="assistant",
+                        content=reply,
+                        citations=[],
+                        agent_run_id=deps.run_id,
+                    )
+                )
+                await db.execute(
+                    update(Conversation)
+                    .where(Conversation.id == conversation_id)
+                    .values(updated_at=datetime.now(UTC))
+                )
         await db.commit()
-    await forget_checkpoints(deps.settings, list(thread_ids))
+    await forget_checkpoints(deps.settings, thread_ids)
 
 
 async def _pause(deps: AgentDeps, state: AgentState) -> list[Event]:
@@ -176,15 +207,15 @@ async def _guarded(deps: AgentDeps, events: AsyncIterator[Event]) -> AsyncIterat
         async for event in events:
             yield event
     except TimeoutError:
-        await _fail(deps, "run_timeout")
-        yield Event("error", _problem("run_timeout", "The run took too long and was stopped."))
+        await _fail(deps, "run_timeout", TIMEOUT_REPLY)
+        yield Event("error", _problem("run_timeout", TIMEOUT_REPLY))
     except asyncio.CancelledError:
         await asyncio.shield(_fail(deps, "interrupted"))
         raise
     except Exception as exc:
         log.exception("agent run failed run=%s error=%s", deps.run_id, type(exc).__name__)
-        await _fail(deps, "internal_error")
-        yield Event("error", _problem("internal_error", "The run failed. Try again."))
+        await _fail(deps, "internal_error", FAILED_REPLY)
+        yield Event("error", _problem("internal_error", FAILED_REPLY))
 
 
 async def _run_event(deps: AgentDeps) -> tuple[AgentRun, Event]:

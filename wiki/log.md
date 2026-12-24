@@ -41,3 +41,9 @@ Updated `devagent.md` (image tag vs build files, RED exit code, `api+web` class;
 
 ## [2026-12-24] ingest | TXT decoding (brief §9 M2)
 No page covers ingestion decoding; the fix is recorded in commit `d6fae80`, `api/app/modules/ingestion/extract.py` and the 2026-12-24 execution-window PROGRESS entry.
+
+## [2026-12-24] ingest | failed runs store a reply (brief §9 M4)
+Updated `llm-providers.md` (a run ending in `internal_error` or `run_timeout` stores an assistant message; `interrupted` does not) from `api/app/modules/agent/service.py` (`_fail`) and the 2026-12-24 execution-window PROGRESS entry.
+
+## [2026-12-24] ingest | agent task Agent run that times out or errors stores an assistant message in its conversation (devagent task 6e963e26)
+Recorded by devagent run b961e02c on `agent/6e963e26-c816-40fd-afa9-cee565d7d8e4-agent-run-that-times-out-or-errors-store`; evidence in `docs/PROGRESS.md`.
