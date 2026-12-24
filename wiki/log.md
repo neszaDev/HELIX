@@ -4,3 +4,22 @@ Append-only. One entry per change, newest last: `## [YYYY-MM-DD] <ingest|query|l
 
 ## [2026-12-23] ingest | wiki created
 Seeded from M0–M9 and the 2026-12-23 work: `docs/PROGRESS.md`, `docs/EVAL_REPORT.md`, `docs/ADR.md`, the code under `api/app` and `src/`, and runs `dcff7c0e`, `df57d3a6`, `699c4b68`. Pages: codebase-map, llm-providers, evaluations, dev-loop, ui-patterns.
+
+## [2026-12-23] ingest | devagent A0
+Added `devagent.md` from `docs/agent/ARCHITECTURE.md` (§13), `docs/agent/A0_PLAN.md`, the code under `devagent/src/devagent/`, and the devagent A0 entry in `docs/PROGRESS.md`. Listed it in `index.md`.
+
+## [2026-12-23] ingest | devagent A1 and two independent reviews
+Updated `devagent.md` (status, commands with `PYTHONPATH=src`, discovery, review lessons) from `docs/agent/A1_PLAN.md`, `docs/agent/ARCHITECTURE.md` §14, the code under `devagent/src/devagent/` and the devagent A1 entry in `docs/PROGRESS.md`.
+
+
+## [2026-12-24] ingest | devagent container sandbox and its review
+Updated `devagent.md` (status, commands, `sandbox.py`, sandbox lessons) from `docs/agent/ARCHITECTURE.md` §15, the commits `b7f10ee`, `48b1d84`, `32434f2` on `agent-a2`, and runs `c421f794` and `c238df95` in `.devagent/state.db`. Added the second-review lessons (R1 case alias, R2, R3) from commit `b8aafc4`.
+
+## [2026-12-24] ingest | devagent sandbox third verification
+Updated `devagent.md` (V1 symlinked HEAD and commondir, V3 inherited git variables) from commit `6ec8ed3`, `docs/agent/ARCHITECTURE.md` §15 and run `cc13136a`.
+
+## [2026-12-24] ingest | devagent Claude runtime (A2)
+Updated `devagent.md` (status, runtime lessons) from `docs/agent/A2_PLAN.md`, commits `572ea4b`..`dc92f67`, and runs `48440db5`, `4ad10421` in `.devagent/state.db`.
+
+## [2026-12-24] ingest | devagent loop and prune (A3)
+Updated `devagent.md` (status, commands, loop lessons) from `docs/agent/A3_PLAN.md`, commits `6f868a9` and `121a6dc`, and runs `3f1ee2d8`, `53b3da87`, `819d8851` in `.devagent/state.db`.

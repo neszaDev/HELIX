@@ -34,3 +34,6 @@ env/.env.*
 *.pem
 .pnp
 .pnp.*
+
+# devagent runtime state (SQLite, locks, artifacts)
+.devagent/

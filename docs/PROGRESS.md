@@ -619,6 +619,119 @@ Evidence: API pytest 251 pass, ruff and mypy clean (100 files); Vitest 183, lint
 - The evaluations list's key metric falls back to tool selection, so an agent-only run no longer shows "—". `keyMetric` moved to `EvalScoreboard.tsx` (Vitest, RED then GREEN).
 - Evidence after: API pytest 258 pass, ruff and mypy clean; Vitest 185, lint, typecheck, build, bundle scan clean; containers rebuilt, SMOKE PASSED, Playwright 33/33; detector `[]`. Not exercised against Groq.
 
+## 2026-12-23 · devagent A0: orchestrator foundation, mock runtime only (branch `agent-a0`, from `m9-deploy-readiness`)
+
+- Request: implement A0 of `docs/agent/A0_PLAN.md` with the mock runtime only. No Claude sessions, Groq calls, network or quota. Stop after A0; do not start A1.
+- Built: `devagent/`, a stdlib-only Python 3.12 package (uv, `package = false`) that runs an orchestrator-owned state machine (18 states) over SQLite (WAL, foreign keys). It has a hash-chained audit log (append-only at the application layer: triggers refuse UPDATE and DELETE, and `verify_audit_chain` checks the chain; SQLite itself is not immutable), a policy engine (DO_FREELY / ASK_FIRST / NEVER), a fail-closed PreToolUse hook, one git worktree per task under `../Customer_support.worktrees/`, a verification runner (PASS / FAIL / SKIPPED / UNVERIFIED, process-group kill on timeout, redacted logs), mechanical TDD (RED gates must fail, then pass in VERIFY), a scripted `MockRuntime`, a run lock with stale-lock detection, and `reconcile` / `resume` crash recovery. CLI: `start`, `resume`, `stop`, `status`, `reconcile`, `approve`, `reject`, `task add`, `hook pretooluse`. `start --runtime claude` is refused in A0. There is no merge, push, branch delete or reset code.
+- Also changed: `.gitignore` ignores `.devagent/`; `.dockerignore` excludes `devagent` and `.devagent` (the web build stage runs `COPY . .`). No HELIX product code changed.
+- Deviations D1–D11 from the approved design are listed in `docs/agent/ARCHITECTURE.md` §13. The author accepted all of them as written on 2026-12-23.
+- Bug found by AT-2 and fixed: resume after a stop between RED and GREEN went to VERIFY and blocked with "nothing to verify". Reconcile now goes to VERIFY only when a GREEN or FIX attempt exists. Regression test `test_reconcile_after_stop_between_red_and_green_continues_implement`; its RED evidence is the AT-2 failure, and it was written with the fix.
+- Ruling: `test_repo_config_loads` was written after `devagent/config.toml` (configuration is data, not test-first code).
+- Acceptance tests AT-1..AT-10 (`devagent/tests/test_cli_e2e.py`, names prefixed `test_atN_`): all PASSED, plus `test_at7_fix_attempts_bounded`, `test_concurrent_start_only_one_wins` and `test_start_refuses_while_a_run_is_halted`. They run against temp git repos with fake gates and include SIGKILL crash recovery (AT-3) and a fault seam that kills the process right after `git commit` (AT-4, `DEVAGENT_FAULT=after_commit`).
+- Evidence (`cd devagent`, `uv run --offline …`): pytest 267 passed; `ruff check` all passed; `ruff format --check` 32 files formatted; mypy no issues in 18 source files. HELIX after the change: API pytest 258 pass, ruff, format and mypy (100 files) clean; Vitest 185 pass, lint and typecheck clean; `docker compose build web` built.
+- Not run: the real HELIX gates in `devagent/config.toml` have never been run by devagent (the optional manual smoke was skipped); host `pnpm build`, bundle scan, Compose smoke and Playwright were not rerun; the web container still runs the image from before the rebuild. Mock step counters live in memory, so a resumed run restarts each script at its first step. A kill exactly during a SQLite write is covered only by AT-3/AT-4's approximations.
+
+## 2026-12-23 · devagent A1: task intelligence, plus two independent reviews (branch `agent-a1`, from `agent-a0`)
+
+- Request: the author's continuous-execution authorization (A1 → A2 → A3, stopping only at a real boundary). Plan: `docs/agent/A1_PLAN.md`, written inside the approved design.
+- Built (mock runtime only):
+  - `tasks.py` and `devagent discover [--dry-run] [--json]`. Discovery reads four sources from `discovery_ref`: unchecked Definition of Done items, `shortcut:` comments, brief §9 deferred minors and brief §9 next actions. NEVER-tier items are excluded and audited; Groq or real-model items are queued at priority 95. On this repo (dry run): 39 would be queued, 1 excluded ("Deployment").
+  - The Planner gets `claude_md`, its source and up to 20 candidate files.
+  - Role prompts are in `devagent/src/devagent/prompts/`.
+  - RECORD writes a PROGRESS entry and a `wiki/log.md` entry into the task's own commit (idempotent, redacted, one line per field, refuses symlinks).
+  - Crash seam `DEVAGENT_FAULT=mid_tx:<STATE>`.
+- Bug found by AT-17 and fixed: a crash between task selection and the PLAN transition left the task IN_PROGRESS forever. RED evidence: with the fix disabled, AT-17 failed with `['IN_PROGRESS'] == ['DONE']`.
+- Independent review of A0 (`8646956..f6a270b`). Findings, fixes and the open decision are in `docs/agent/ARCHITECTURE.md` §14.
+  - Fixed: C1 (a worktree `.git` gitfile edit redirected commits to the main checkout), C2 (shell expansion let allowlisted commands read `env/.env`), I1–I9, and M1. Regression tests are in `devagent/tests/test_review_a0.py`. All were seen failing first, except M1, which was written with its fix.
+  - Open: C3 and I10. Gate and test commands run agent-written code with the author's privileges; that needs a sandbox decision before A2.
+- Independent review of A1. Fixed: findings 1–7, 9, 12 and 13 (`devagent/tests/test_review_a1.py`, each seen failing first).
+  - Two earlier review-fix tests asserted that plain `redact()` keeps JSON valid; finding 4 showed that approach leaks secret tails. They now call the structural `redact_json_text`, with the same assertions.
+  - One new assertion was corrected to check for a heading at line start, which is the real injection risk.
+  - Deferred minors: 8, 10, 11 and 14 from the A1 review; M2–M9 from the A0 review.
+- New deviations D12–D14 (ARCHITECTURE §14), listed for the author's review. D12 is a stricter command and path policy, D13 is `discovery_ref`, D14 makes an unreachable halt FAILED.
+- Acceptance AT-11..AT-17: all PASSED (`devagent/tests/test_a1.py`). Every A0 test still passes unchanged in substance; the `cli` fixture moved to `conftest.py`.
+- Evidence (`cd devagent`, `uv run --offline …`): pytest 329 passed; ruff all passed; `ruff format --check` clean; mypy no issues in 19 files.
+  - HELIX on `agent-a1` (product code identical to `m9-deploy-readiness`): `pnpm build` exit 0; bundle scan clean; `docker compose up -d --build --wait` exit 0 (containers recreated from the rebuilt images); SMOKE PASSED; Playwright 33 passed.
+- A0 open items:
+  - Resolved: host build, bundle scan, smoke and Playwright rerun; web container restarted; crash inside a SQLite write tested (AT-17, transition writes only); independent A0 review done.
+  - Must resolve before A2: real HELIX gates through devagent (A2's first real task), and C3.
+  - Deferred, with reasons:
+    - Mock step counters are in memory. The mock is test-only, and the real runtime has no script.
+    - The audit log is append-only at the application layer only; SQLite cannot be made physically immutable. Anchors now detect a truncated tail.
+    - The subscription login expires 2027-01-01T12:08Z. The AD-04 preflight is to block near expiry, and the author must `/login` before then.
+- Not done: A2 and A3. Stopped at the C3 boundary (changing the gate execution model is a security-architecture change, ASK_FIRST).
+
+## 2026-12-24 · devagent A2 part 1: container isolation for agent-triggered execution (branch `agent-a2`, from `agent-a1`)
+
+- Request: the author approved Option 1, container isolation (C3, I10), and asked for test-first implementation, security tests, real HELIX gates through devagent, and no fallback to host execution. Decision and boundary: `docs/agent/ARCHITECTURE.md` §15.
+- Built (commits `b7f10ee`, `48b1d84`, `32434f2`, `b8aafc4`, `b805351`, `6ec8ed3`):
+  - `sandbox.py` (`DockerSandbox`) and `devagent/sandbox/Dockerfile`. Every gate that runs repository code runs in a container with:
+    - only the worktree mounted, with its gitfile and every case alias read-only;
+    - `--network none`, or an internal network with a throwaway pgvector for `api-pytest`;
+    - a non-root user, a read-only root, `--cap-drop ALL`, `no-new-privileges`, and memory, CPU and PID limits;
+    - the gate's timeout, `--pull never`, and a read-only `node_modules` volume seeded from an image built from the base branch's manifests.
+  - Refused, so the gate is UNVERIFIED (never a host fallback): the main checkout or a home directory, anything outside the worktree root, env files, planted git metadata, a stale image, or a docker launch error.
+  - Host exceptions: only a pinned `git diff` and devagent's own git, through `Workspaces.host_git`. That git runs with the git dir pinned, fsmonitor and hooks off, no global or system config, and no inherited `GIT_*` variables.
+  - The Developer's Bash allowlist no longer has a test runner (D15). The Claude Code permissions and the container's permissions are separate (§15).
+  - Web-build and bundle-secrets are SKIPPED: `next/font/google` needs the network. Stack-up, smoke and e2e are SKIPPED: they need the host Docker socket.
+- Reviews, all by fresh reviewers (tables in §15):
+  - first: S1 CRITICAL, S2–S3 MEDIUM, S4–S5 LOW;
+  - second: R1 HIGH (case-alias gitfile rewrite), R2–R3 MEDIUM, R4–R5 LOW;
+  - third: V1 MEDIUM, V2–V5 LOW.
+  - All were fixed with a regression test seen failing first (`devagent/tests/test_review_sbx.py`). The third check confirmed that R1 and R3 hold under real probes.
+- Tests:
+  - `devagent/tests/test_sandbox.py` (unit);
+  - `test_sandbox_docker.py`: real-Docker boundary tests. Each was checked by removing its flag and watching it fail.
+- Evidence (`cd devagent`, `uv run --offline …`, at `6ec8ed3`): pytest 430 passed; ruff all passed; `ruff format --check` clean; mypy no issues in 20 files.
+- Real HELIX gates through devagent, mock runtime, sandboxed:
+  - Runs `c421f794`, `c238df95`, `f56eb574` and `cc13136a` COMPLETED.
+  - In the last run, RED api-new-tests FAILED (exit 2) and then PASSED. whitespace, api-pytest (with postgres), api-ruff, api-format, api-mypy, web-vitest, web-lint and web-typecheck PASSED. Seven gates were SKIPPED with their reasons.
+  - No container or network was left, and the volume count was unchanged.
+  - The first run's task `baf72932` is BLOCKED by the pnpm verify-deps bug, fixed in `48b1d84`.
+- Deferred, with reasons:
+  - The base images are pinned by tag, not by digest.
+  - 35+ dangling anonymous volumes predate this work and cannot be attributed, so they were not deleted.
+  - Moving to `next/font/local` would let web-build run in the sandbox; that is a product decision for the author.
+  - git-lfs, case-sensitive volumes and Linux hosts are untested.
+  - A global `core.excludesFile`, `commit.gpgsign` or `safe.directory` no longer applies to devagent's host git.
+- Not done: the Claude Code runtime (`docs/agent/A2_PLAN.md` T1–T3) and A3.
+
+## 2026-12-24 · devagent A2 part 2: the Claude Code runtime on real sessions (branch `agent-a2`)
+
+- Request: A2 under the continuous-execution authorization, after the sandbox boundary was verified. Plan: `docs/agent/A2_PLAN.md`.
+- Built (commits `572ea4b`, `b8bb73b`, `f458772`, `dc92f67`, plus the prompt and doc commit after them):
+  - `runtime/claude.py` `ClaudeCodeRuntime`. Before and after every session, `claude auth status` must report `claude.ai` and `firstParty`, with an expiry at least a day past the session deadline. There is no `--bare` and no API-key path.
+  - The child environment is an allowlist.
+  - Every session runs `--restricted --strict-mcp-config` with the role's tools and the Bash allowlist in the permission layer. A fail-closed PreToolUse hook (`python -P`, `|| exit 2`, 60 s timeout) sits in a per-session settings file.
+  - Sessions use `--json-schema`, and `--session-id`, or `--resume` for FIX.
+  - The stream is read live. A bad `init` event, a usage limit or overage kills the process group at once, and the group is killed after every session.
+  - CLI: `devagent start --runtime claude [--claude-bin B]` refuses before any state when the login is not usable. FIX resumes the last developer session.
+  - Rulings D16 (the Planner reads files from its inputs) and D17 (memory files need approval) are listed for the author's review.
+- Independent review of the runtime: verdict FAIL, with C1 CRITICAL (the hook imported modules from the worktree) and M2–M6, L7–L9. All were fixed with tests seen failing first (`devagent/tests/test_review_a2.py`), and the key fixes were mutation-checked. Table: `docs/agent/A2_PLAN.md`.
+- Tests:
+  - `devagent/tests/test_claude_runtime.py`, against a fake `claude` that spends no usage;
+  - `test_a2_wiring.py`;
+  - `test_review_a2.py`.
+- Evidence (`cd devagent`, `uv run --offline …`): pytest 500 passed, excluding the new A3 tests, which were RED at this point and are committed with A3. ruff and `ruff format --check` were clean; mypy reported no issues in 21 files.
+- Real sessions: runs `48440db5` and `4ad10421` COMPLETED, each one trivial task with four OK sessions. The A2 checklist held: auth stayed `claude.ai`, the `init` events listed only the role's tools, and denies appeared in both the transcript and the audit. Details are in `docs/agent/A2_PLAN.md`.
+  - The first run found that the Reviewer could not read its artifact paths. Fixed in `dc92f67` and verified in the second run.
+  - Reported usage was 0.68 and 0.54 USD (as reported by the CLI; subscription, not billed).
+- Not verified:
+  - how a real usage-limit rejection looks in stream-json;
+  - how the CLI treats a hook timeout.
+- Risk: the subscription login expires 2027-01-01T12:08Z. Because of the one-day margin, devagent refuses sessions from 2026-12-31T12:08Z; run `/login` before then. The runs share the author's usage (seven-day utilization was 0.7 at the first probe).
+
+## 2026-12-24 · devagent A3: the bounded loop and artifact pruning (branch `agent-a2`)
+
+- Request: A3 under the continuous-execution authorization. Plan: `docs/agent/A3_PLAN.md`.
+- Built (commits `6f868a9`, `121a6dc`):
+  - `devagent loop --runtime R --max-runs N` (N from 1 to 20, required). Before each run it checks that no run is live, that the audit chain holds and that the main checkout is clean. It then discovers work and starts one run. It stops at the first boundary, and every stop is audited as `loop_stop`. There is no wait and no retry between runs.
+  - `devagent prune --before YYYY-MM-DD [--apply]`. It removes only old regular files under the artifacts directory, and keeps the plans, diffs and reports that the `artifacts` table registers. It holds the run lock, refuses a future date, and audits the pruned run ids.
+- Independent review: verdict PASS, no CRITICAL or HIGH. Findings M1–M3 and L5–L8 were fixed with tests seen failing first. M4 is recorded as rulings. Table: `docs/agent/A3_PLAN.md`.
+- Evidence (`cd devagent`, `uv run --offline …`): pytest 519 passed serially, 0 skipped, including real-Docker sandbox tests. ruff, `ruff format --check` and mypy were clean.
+- Real HELIX loops (mock runtime): runs `3f1ee2d8` and `53b3da87` stopped at "max runs reached (2)"; run `819d8851` stopped at "no pending tasks". No containers were left, and the checkout stayed clean.
+- Not verified: a loop with the Claude runtime. It would spend shared usage, and A2 already verified the runtime on real tasks.
+
 ## Definition of Done (master prompt §11)
 
 - [x] Product documentation exists (`PRODUCT.md`, `docs/PRD.md`)
