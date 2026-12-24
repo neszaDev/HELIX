@@ -1,18 +1,20 @@
-import { execFileSync } from "node:child_process";
 import { join } from "node:path";
 
 import { test as base, expect, type Locator, type Page } from "@playwright/test";
 
+import { docker, e2eTarget, type Target } from "./isolation";
+
 // Next 16 keeps visited pages in a hidden <Activity>; only the visible copy counts.
 export const v = (locator: Locator) => locator.filter({ visible: true });
 
-export const sql = (query: string) =>
-  // Synchronous, so it blocks Playwright's own timeouts: bound it.
-  execFileSync("docker", ["compose", "exec", "-T", "db", "psql", "-U", "helix", "-d", "helix", "-Atc", query], {
-    timeout: 20_000,
-  })
-    .toString()
-    .trim();
+let target: Target | undefined;
+
+// Every query goes to the db container of the checked e2e project, never `docker compose exec`
+// (which would pick whatever project the working directory names, usually the developer's).
+export const sql = (query: string) => {
+  target ??= e2eTarget(process.env, docker);
+  return docker(["exec", target.db, "psql", "-U", "helix", "-d", "helix", "-Atc", query]);
+};
 
 export async function signInDemo(page: Page, who: "Demo employee" | "Demo admin") {
   await page.goto("/login");

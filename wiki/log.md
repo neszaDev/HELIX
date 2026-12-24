@@ -23,3 +23,6 @@ Updated `devagent.md` (status, runtime lessons) from `docs/agent/A2_PLAN.md`, co
 
 ## [2026-12-24] ingest | devagent loop and prune (A3)
 Updated `devagent.md` (status, commands, loop lessons) from `docs/agent/A3_PLAN.md`, commits `6f868a9` and `121a6dc`, and runs `3f1ee2d8`, `53b3da87`, `819d8851` in `.devagent/state.db`.
+
+## [2026-12-24] ingest | e2e isolation
+Updated `dev-loop.md` (E2E row, the trap that sent e2e SQL to the default stack) from `tests/e2e/isolation.ts`, `docker/compose.e2e.yml` and the 2026-12-24 PROGRESS entry.

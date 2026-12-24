@@ -130,7 +130,7 @@ Run from the repo root unless the command `cd`s.
 | Web | `pnpm test && pnpm lint && pnpm typecheck && API_ORIGIN=http://localhost:8000 pnpm build` | |
 | Bundle secrets | `scripts/check_bundle_secrets.sh` | After a build |
 | Stack | `docker compose up -d --build --wait` then `scripts/smoke_compose.sh` | Default model is `fake` |
-| E2E | `pnpm e2e` | Needs the stack on :3000 and a prior smoke run (it records the replay showcase). About 1 minute for 33 tests |
+| E2E | `pnpm e2e` | Needs the isolated `helix-e2e` stack (`docker/compose.e2e.yml`, variables in its header) and a prior smoke run against it (it records the replay showcase). The suite refuses any other target. About 1 minute for 33 tests |
 | Rebuild one service | `docker compose up -d --build --wait web` (or `api`) | Containers run built images; forgetting this tests old code |
 | Workflows | `docker run --rm -v "$PWD:/repo" -w /repo rhysd/actionlint:latest -color` | Needs a git repo |
 | Secrets in history | `docker run --rm -v "$PWD:/repo" zricethezav/gitleaks:latest git /repo --redact --exit-code 1` | |
