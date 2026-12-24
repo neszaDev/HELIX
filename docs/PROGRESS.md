@@ -1062,6 +1062,13 @@ Findings from the read-only discovery report of 2026-12-24 (N1–N6), fixed test
   4. LOW: `normalize._HYPHEN_BREAK` joins a real hyphen at a PDF line wrap ("Rapid-set" becomes "Rapidset").
   5. LOW: documents are NFKC-normalised, queries are not.
 - Limits: fictional, 35 documents, labels by one author; the Kanok tenant has 8 chunks, so its numbers are weak; the Thai numbers come from 3 readable queries; exact cosine in memory, pinned to pgvector at test size only (the HNSW plan is not exercised).
+- Verification of `9000ea5` in the network-less devagent sandbox (`devagent-gates:5a027a17db8a6bf9`, its own Postgres service), from the branch worktree:
+  - API: pytest 369 passed, 0 failed, 0 skipped. On this platform (Linux aarch64) the committed-result test compares the full result. ruff, format and mypy exit 0.
+  - e2e: precheck 0, 33 passed (1.0 min).
+  - The first run, on `aa1ba43`, failed `test_benchmark_is_reproducible_and_isolated` (platform-specific scores, see the rulings); `9000ea5` fixes it.
+  - The `whitespace` gate exits 128 in the sandbox (the worktree's `.git` points into the unmounted main git directory). It is UNVERIFIED there; the host read-only `git diff --check 71436b1 9000ea5` exited 0.
+  - Web gates not run: no file under `src/`, `tests/` (Playwright) or the web config changed. Not run: `stack-up` and `smoke` (no infrastructure file changed), the devagent suite (no devagent file changed). No real-model run.
+- gitleaks over `71436b1..9000ea5`: no leaks. The devagent audit chain is ok.
 - No push, merge, deploy, DNS change, Groq call, paid service or `env/.env` access.
 
 ## Definition of Done (master prompt §11)
