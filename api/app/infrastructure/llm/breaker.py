@@ -1,6 +1,8 @@
 """Circuit breaker per (provider, model), in Postgres so every instance sees it."""
 
+import math
 from datetime import UTC, datetime, timedelta
+from email.utils import parsedate_to_datetime
 from typing import TYPE_CHECKING
 
 from sqlalchemy import DateTime, String, select
@@ -23,10 +25,19 @@ class LlmBreaker(Base):
 
 
 def open_until(retry_after: str | None, now: datetime | None = None) -> datetime:
-    """Retry-After seconds when given, else the next UTC midnight (daily free quotas reset)."""
+    """Retry-After (seconds, fractional too, or an HTTP date) when usable, else the next UTC
+    midnight (daily free quotas reset)."""
     now = now or datetime.now(UTC)
-    if retry_after and retry_after.strip().isdigit():
-        return now + timedelta(seconds=int(retry_after))
+    value = (retry_after or "").strip()
+    try:
+        seconds = float(value)
+    except ValueError:
+        try:
+            seconds = (parsedate_to_datetime(value) - now).total_seconds()
+        except (TypeError, ValueError):
+            seconds = -1.0
+    if 0 <= seconds < math.inf:
+        return now + timedelta(seconds=math.ceil(seconds))
     tomorrow = (now + timedelta(days=1)).date()
     return datetime(tomorrow.year, tomorrow.month, tomorrow.day, tzinfo=UTC)
 
