@@ -869,6 +869,11 @@ Findings from the read-only discovery report of 2026-12-24 (N1–N6), fixed test
 - Review: approved by the independent reviewer session.
 - Deferred findings: LOW The pattern's leading `\s?` also matches a newline, so a tool marker at the start of a line joins that line onto the one before it ("...\n[search_knowledge]" becomes "..."). Invalid DOC markers are stripped the same way, so this is consistent, but no test covers it.; LOW The pattern assumes the registry is not empty. With an empty REGISTRY, `(?:)` would match and strip any bare "[]" or "()". The registry is static and non-empty today, and test_registry_has_the_expected_tools guards this, so the risk is low.; LOW The log entry is tagged 'ingest', but the change is to RAG citations and answer post-processing, not ingestion. This is a labelling issue only.
 - Evidence: `.devagent/artifacts/9195086f-32e3-4309-baef-2bc9e21287ad/` (state.db run 9195086f).
+- Rulings on the review's LOW findings (author session; no code change):
+  - The leading `\s?` can join a line that starts with a tool marker onto the line before. Kept: invalid DOC markers are stripped the same way, so both kinds of marker stay consistent.
+  - An empty registry would build `(?:)` and strip a bare `[]` or `()`. Kept: the registry is static, and `test_registry_has_the_expected_tools` fails if it changes.
+  - The wiki log entry is tagged `ingest`. Kept: `ingest` is the CLAUDE.md wiki operation (a change recorded in the wiki), not document ingestion.
+  - Import cycle checked before resuming: no module in `api/app/modules/tools/` imports `rag.citations` or `agent.nodes`, and both import orders load. The implementer's lazy import inside `_tool_marker` is harmless.
 
 ## Definition of Done (master prompt §11)
 
