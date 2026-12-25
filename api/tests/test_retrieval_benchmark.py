@@ -443,8 +443,15 @@ def test_summaries_keep_metric_families_apart() -> None:
     assert unreadable["distinct_encodings"] == 1
     assert unreadable["positives"]["cases"] == 1
     # An unreadable no-answer query that is answered is a false positive, reported, not dropped.
-    assert unreadable["no_answer"]["false_positives"] == 1
-    assert unreadable["no_answer"]["false_positive_rate"] == 1.0
+    # Whole-dict compare: a dropped family fails as an assertion, not as a TypeError on None.
+    assert unreadable["no_answer"] == {
+        "cases": 1,
+        "false_positives": 1,
+        "false_positive_rate": 1.0,
+        "accuracy": 0.0,
+        "mean_best_score": 0.65,
+        "lure_top1_rate": None,
+    }, "unreadable no_answer"
     # all_cases pools readable and unreadable rows, under its own label.
     every = s["all_cases"]
     assert every["cases"] == 5
@@ -481,7 +488,9 @@ def test_threshold_boundary_matches_search_knowledge(
     """A chunk scoring exactly the threshold is kept (>=), as search_knowledge keeps it."""
     hit = [benchmark.Hit("d1", None, "fact", score)]
     m = benchmark.score_case(POSITIVE, hit, threshold=0.6)["metrics"]
-    assert m["grounded"] is kept and m["kept_doc_recall@5"] == float(kept)
+    assert m["grounded"] is kept and m["kept_doc_recall@5"] == float(kept), (
+        "grounded at the boundary"
+    )
     assert benchmark.score_case(ABSENT, hit, threshold=0.6)["metrics"]["false_positive"] is kept
     row = benchmark.threshold_sweep([score], [score], [0.6])[0]
     assert row["positive_grounded"] == float(kept) and row["negative_rejected"] == float(not kept)
@@ -569,7 +578,7 @@ def test_groups_split_rows_by_category_language_and_tenant() -> None:
     g = benchmark.groups(rows)
     assert list(g) == ["by_category", "by_language", "by_tenant"]
     assert list(g["by_category"]) == ["exact_match", "semantic"]
-    assert g["by_category"]["semantic"]["positives"]["cases"] == 2
+    assert g["by_category"]["semantic"]["positives"]["cases"] == 2, "by_category.semantic"
     assert g["by_category"]["semantic"]["positives"]["doc_recall@1"] == 0.25
     assert g["by_language"]["en"]["positives"]["doc_recall@1"] == 0.75
     assert g["by_language"]["th"]["positives"]["doc_recall@1"] == 0.0
@@ -667,7 +676,7 @@ def test_committed_summaries_reconcile_with_their_cases(size: int, overlap: int)
             relevant = [e["doc"] for e in expected]
             for k in benchmark.KS:
                 recall = round(recall_at_k(ranked, relevant, k), 4)
-                assert metrics[f"doc_recall@{k}"] == recall, c["case_id"]
+                assert metrics[f"doc_recall@{k}"] == recall, (c["case_id"], f"doc_recall@{k}")
         assert metrics["best_score"] == (c["retrieved"][0]["score"] if ranked else 0.0)
     # The sweep row at the run's threshold agrees with the readable families.
     threshold = committed["config"]["threshold"]  # type: ignore[index]
@@ -688,7 +697,8 @@ def test_committed_summaries_reconcile_with_their_cases(size: int, overlap: int)
 @pytest.mark.parametrize(("size", "overlap"), CONFIGS)
 def test_committed_scores_reproduce_exactly(size: int, overlap: int) -> None:
     fresh = benchmark.run(size, overlap, get_settings().similarity_threshold)
-    assert benchmark.result_text(fresh) == benchmark.result_path(size, overlap).read_text()
+    committed = benchmark.result_path(size, overlap).read_text()
+    assert benchmark.result_text(fresh) == committed, f"{size}/{overlap}: committed file differs"
 
 
 @pytest.mark.anyio

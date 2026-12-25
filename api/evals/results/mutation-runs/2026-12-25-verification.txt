@@ -1,0 +1,52 @@
+Retrieval v2 mutation harness: verification record, 2026-12-25
+Base commit 14dd7fd (branch product-retrieval-dataset-v2). Harness files as hashed in the two
+exported reports (harness.py 73460ca27182, mutations.py b90baa19b6a0,
+tests/test_retrieval_benchmark.py 917d2d4da2f6; source digest f2800a01a966...).
+Paths below are written relative to api/. Local temp and home paths are omitted.
+
+1. Exported harness runs (this directory)
+   20261225T024356Z-Darwin-arm64   baseline PASS (13 tests); CAUGHT 17, SKIPPED 1 (score-drift,
+                                   Linux aarch64 only), NOT_CAUGHT 0, ERROR 0, UNVERIFIED 0,
+                                   BASELINE_FAILED 0; source and git status unchanged; exit 0.
+   20261225T024416Z-Linux-aarch64  devagent-gates:5a027a17db8a6bf9, --network none, worktree
+                                   read-only; baseline PASS (14 tests); CAUGHT 18 of 18;
+                                   source unchanged; git status unavailable (no .git mounted).
+
+2. Break-check of the harness itself (scratch script, run 3, final harness)
+   Each line is one guard broken in a throwaway copy of the harness; the self-tests then ran
+   against that copy. "caught" means at least one self-test failed.
+   baseline (harness unmodified): 32 tests, 0 failed
+   any-failure-counts            caught    platform-ignored          caught
+   no-attribution                caught    baseline-ignored          caught
+   match-printed-source          caught    files-unchecked           caught
+   app-assertions-count          caught    secrets-copied            caught
+   exit-code-ignored             caught    counts-drop-one           caught
+   cleanup-only-on-success       caught    ok-without-caught         caught
+   delete-anything               caught    reason-unscrubbed         caught
+   copy-inside-source            caught    explanation-unscrubbed    caught
+   shared-pytest-tmp             caught    skipped-is-caught         caught
+   models-skipped-everywhere     caught
+   Result: 19 of 19 breaks caught.
+
+3. Cross-attribution probes (an edit run against another mutation's expect pattern)
+   links-edit-judged-as-not-recursive   UNVERIFIED
+   unrelated-boundary-assert            UNVERIFIED
+   threshold-edit-judged-as-sweep       UNVERIFIED
+   stale-200-edit-judged-as-retrieved   UNVERIFIED
+   Result: 0 false CAUGHT. Independent review finding H1 showed that the pre-fix harness
+   (expect matched against the whole pytest report) gave CAUGHT for unrelated failures; a
+   self-test reproduced it before the fix. No pre-fix probe log is kept.
+
+4. Gates after the last code change
+   Host, helix-e2e Postgres on :15432: pytest 422 tests, 419 passed, 0 failed, 3 skipped
+   (test_committed_scores_reproduce_exactly[*], Linux aarch64 only). ruff check, ruff format
+   --check (155 files), mypy app (102 files), mypy on evals/mutation and the self-test file: exit 0.
+   Sandbox (devagent-gates image): api-pytest exit 0 (422 passed, 0 skipped); api-ruff,
+   api-format, api-mypy exit 0. Harness self-tests in the sandbox: 32 passed.
+
+5. Earlier runs, superseded (produced by pre-fix harness versions; reports not kept)
+   Host, before the test strengthening: CAUGHT 16, SKIPPED 1, ERROR 1
+     (unreadable-no-answer-dropped failed with TypeError, not an assertion).
+   Linux, first run: CAUGHT 18 of 18, under the pre-review classification.
+   Host, before review fixes: CAUGHT 17, SKIPPED 1, under the pre-review classification.
+   Break-check run 1: 11 of 11; run 2: 17 of 17 (baseline 30 self-tests).

@@ -1105,6 +1105,49 @@ Findings from the read-only discovery report of 2026-12-24 (N1–N6), fixed test
 - Limits: fictional, 35 documents, labels by one author (L8 label nits left unchanged, not approved); Kanok has 8 chunks; only 3 Thai queries are readable; scores are reproducible per platform, not bit-identical across platforms; in-memory exact search is pinned to pgvector at test size only.
 - No push, merge, deploy, DNS change, Groq or real-model call, paid service, CI change or `env/.env` access.
 
+## 2026-12-25 · Retrieval v2 mutation harness: reproducible, isolated, committed (branch `product-retrieval-dataset-v2`)
+
+- Request: make the 18 retrieval v2 mutation checks reproducible from the repository. Each mutation runs in an isolated copy, never in the checkout. Statuses: CAUGHT, NOT_CAUGHT, BASELINE_FAILED, SKIPPED, ERROR, UNVERIFIED. Output: JSON and Markdown evidence. Not in scope: production retrieval, labels, metric definitions, the committed v2 result files, CI.
+- Built (status: implemented and tested):
+  - `api/evals/mutation/mutations.py`: the catalog, 18 `Mutation`s. Each has an id, description, rationale, the files it changes, the exact edit (`Sub`, `EditJson` or a function), its target pytest nodes, an anchored `expect` regex, and a platform. `EditJson` refuses a result file that does not round-trip byte for byte, so the only byte change is the edit itself.
+  - Reconstruction from `api/evals/results/retrieval-v2-mutation-check.txt`: 10 source substitutions and 2 result-field edits are textually identical to the record. The other 6 come from the 2026-12-25 scratch script, because the record names them but does not spell out the edit. The record is unchanged.
+  - `api/evals/mutation/harness.py` (`uv run python -m evals.mutation.harness run|list|export`):
+    - Copies: each mutation gets a fresh copy at `<tmp>/helix-mutation-*/api`. The copy leaves out `.venv`, the top-level `models`, caches, `.env*` and the reports directory. Copies are removed in a `finally`; SIGTERM and SIGHUP become `SystemExit`. `remove_copy` deletes only a directory with the harness prefix, directly under the system temp directory. A temp directory inside the source is refused.
+    - Runs: the edit must change exactly its declared files. Collection is checked. Then only the targets run (`--noconftest -p no:randomly -o addopts=`, own `--basetemp`, no Postgres needed), with a minimal environment and a timeout.
+    - CAUGHT needs all of these: the target failed with an `AssertionError` or pytest's `Failed` (from `pytest.raises`); the crash line is in the target test file; pytest exited 1; and `expect` matches pytest's `E ` explanation lines, not the printed source. Any other exception, collection or import failure, missing target, wrong file or timeout is ERROR. A failure that does not match is UNVERIFIED. NOT_CAUGHT needs exit 0. A platform mismatch is SKIPPED, never caught.
+    - Baseline before any mutation: the module imports from the copy; every target is collected; each committed file's `code_sha256` matches the copy's code; every eligible target passes, plus `test_committed_result_matches_this_benchmark` and `test_committed_summaries_reconcile_with_their_cases`. Otherwise every mutation is BASELINE_FAILED and none runs.
+    - Proof of no change: every file under `api/` is hashed before and after, plus `git status --porcelain` when git is present. Each report records `source_digest` and the hashes of the harness, catalog and target test file, so a report ties to exact code. Temp and home paths are scrubbed from report text.
+    - Reports go to the git-ignored `api/evals/mutation/reports/`. `export` copies a reviewed JSON and Markdown pair and refuses to overwrite.
+  - `api/tests/test_mutation_harness.py`: 32 self-tests on a fixture project. They cover:
+    - copies: the edit lands in the copy only; each mutation gets a fresh copy; copies are never inside the source; only top-level `models` is skipped; symlinked targets are refused; copies are removed after success, `RuntimeError` and `KeyboardInterrupt`; only harness copies can be deleted; `.env` is never copied or hashed;
+    - classification: `pytest.raises` regressions count; a survivor is NOT_CAUGHT; collection failure, import failure, missing target, wrong file, an edit that does not apply, an app-code assertion and a timeout are ERROR; an unrelated assertion, or a label that appears only in printed source, is UNVERIFIED;
+    - runs and baseline: each run gets its own pytest temp directory; a failing baseline or a baseline helper error stops every mutation; a Linux-only mutation is SKIPPED and not applied elsewhere;
+    - reports: the report records the digest and scrubs temp paths and edit errors; the counts reconcile; export refuses to overwrite and needs both files; `ok()` needs at least one CAUGHT and never counts SKIPPED;
+    - catalog: it still applies to today's code, and its targets exist.
+  - `api/tests/test_retrieval_benchmark.py`, additive only: the unreadable `no_answer` check is now a whole-dict compare (it was two field asserts). Assertion messages were added to the boundary, grouping, reconcile and strict-score asserts, so each mutation fails on its own text. No assertion was removed or weakened.
+  - Evidence committed in `api/evals/results/mutation-runs/`: `20261225T024356Z-Darwin-arm64.{json,md}` and `20261225T024416Z-Linux-aarch64.{json,md}` (written by `harness export`), plus `2026-12-25-verification.txt` (break-check, cross-attribution probes, gate counts, superseded runs).
+  - Docs: `api/evals/mutation/README.md`, a pointer in `api/evals/README.md`, reproduce lines in `docs/EVAL_REPORT.md` §6, `wiki/evaluations.md`, `wiki/log.md`, and the `.gitignore` entry for `api/evals/mutation/reports/`.
+- Ordering, disclosed: the first draft of the harness was written before its self-tests. To compensate, a scratch script broke harness guards one at a time, in a copy, and ran the self-tests against each break. Final run: 19 of 19 breaks caught; the unmodified harness passed 32 of 32. Every fix after the first draft went RED then GREEN.
+- Findings while building:
+  - `unreadable-no-answer-dropped`: the target failed with `TypeError: 'NoneType' object is not subscriptable`, not an assertion. The scratch script counted any failure, so its "caught" here was not attributable. The whole-dict compare above fixed it; the mutation is now CAUGHT through an assertion.
+  - Independent review 1. H1 (high): `expect` was matched against the whole pytest report, so unrelated failures could count as CAUGHT. It was reproduced as a failing self-test first, then fixed with the rule above. Four cross-attribution probes (one mutation's edit judged by another's pattern) now give UNVERIFIED. M1: added `source_digest` and file hashes. M2: docs reworded. Low findings fixed: L1–L6, L8–L10. L7 (SIGHUP added; an interrupted `rmtree` can still leave a copy) and L11 accepted.
+  - Independent review 2: no critical, high or medium findings. Fixed: unscrubbed edit-error and home paths (RED test first), patterns that depended on set order, mypy errors in the self-test file. Documented: baseline and mutations run in different processes. Accepted: stale-file patterns do not pin the differing value; exception classes are matched by bare name.
+- Results:
+  - macOS host (Darwin arm64, Python 3.12.14): baseline PASS (13 tests, 13.7 s). CAUGHT 17, SKIPPED 1 (`score-drift`, Linux aarch64 only), NOT_CAUGHT 0, ERROR 0, UNVERIFIED 0, BASELINE_FAILED 0. Wall time for the 18 mutations: 69.8 s. Checkout unchanged by file hashes and by git status; every copy removed.
+  - Linux aarch64 (`devagent-gates:5a027a17db8a6bf9`, `--network none`, worktree read-only, only an output directory writable, Python 3.12.16): baseline PASS (14 tests, 10.4 s, strict test included). CAUGHT 18 of 18, `score-drift` included. Wall time: 107.7 s. Checkout unchanged by file hashes; git status unavailable there (no `.git` mounted). Both reports show the same source digest and file hashes.
+  - Superseded runs from earlier harness versions are listed in the verification file and not kept.
+- Verification:
+  - Host, helix-e2e Postgres on :15432, not the user's containers: full API suite 422 tests, 419 passed, 0 failed, 3 skipped (`test_committed_scores_reproduce_exactly[*]`). `ruff check .`, `ruff format --check .` (155 files) and `mypy app` (102 files) exit 0. mypy on `evals/mutation` and the self-test file exits 0.
+  - Sandbox gates: api-pytest exit 0 with 422 passed and 0 skipped; api-ruff, api-format and api-mypy exit 0. Harness self-tests in the sandbox: 32 passed.
+  - Not run: e2e and web gates (no web, API route or infrastructure file changed).
+- Rulings (reversible):
+  - The self-tests live in `api/tests/` (pytest `testpaths`), so the suite and the gate run them.
+  - Targets run with `--noconftest`, so a target that needs a conftest fixture would be ERROR, not CAUGHT. None of the 18 needs one.
+  - Exit 0 allows SKIPPED. The report shows it, and it is never counted as caught. On macOS, `score-drift` stays unverified unless a Linux aarch64 run exists; the sandbox run above covers it.
+  - Assertion messages were added to existing benchmark asserts so attribution does not depend on printed source.
+- Limits: not in CI. Mutations run one at a time. The `expect` patterns depend on assertion text, so a reworded assertion gives UNVERIFIED, not a false CAUGHT. Baseline and mutations run in separate processes. Two runs in the same second share a run id.
+- No push, merge, deploy, DNS change, Groq or real-model call, paid service, CI change, label or dataset change, production retrieval change, change to the v2 result files, or `env/.env` access.
+
 ## Definition of Done (master prompt §11)
 
 - [x] Product documentation exists (`PRODUCT.md`, `docs/PRD.md`)

@@ -77,3 +77,6 @@ Updated `evaluations.md` (v2 suite and command; traps: version covers the corpus
 
 ## [2026-12-25] ingest | retrieval v2 review fixes
 Updated `evaluations.md` (v2 traps: all three result files checked on every platform, `CODE_FILES` import check, unreadable and all-case blocks, measured platform drift, strict test skipped off Linux aarch64) from `api/app/modules/evaluations/benchmark.py`, `api/tests/test_retrieval_benchmark.py`, `api/evals/README.md` and the PROGRESS entry "Retrieval v2 review fixes".
+
+## [2026-12-25] ingest | retrieval v2 mutation harness
+Updated `evaluations.md` (v2 traps: the `api/evals/mutation/` harness, isolated copies, CAUGHT needs an assertion matching `expect`, `score-drift` SKIPPED off Linux aarch64, whole-value asserts) from `api/evals/mutation/{harness,mutations}.py`, `api/tests/test_mutation_harness.py` and the PROGRESS entry "Retrieval v2 mutation harness".

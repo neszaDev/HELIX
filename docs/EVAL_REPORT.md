@@ -172,6 +172,10 @@ docker compose exec api python -m app.cli.run_eval --suite full --pace-s 20
 # The committed files come from the devagent-gates image (Linux aarch64, --network none); elsewhere the scores differ slightly.
 cd api && uv run --offline python -m app.cli.run_benchmark --chunk-size 400 --overlap 60 --threshold 0.60
 
+# Mutation check of the v2 benchmark tests: 18 regressions, each in a temporary copy of api/ (no DB).
+# On macOS score-drift is SKIPPED (Linux aarch64 only); run it in the devagent-gates image for all 18.
+cd api && uv run --offline python -m evals.mutation.harness run
+
 # Only the 22 agent cases (no retrieval, no judge): fits one day's free quota
 docker compose exec api python -m app.cli.run_eval --suite agent --pace-s 20
 ```

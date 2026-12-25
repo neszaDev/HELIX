@@ -197,3 +197,9 @@ model files, library versions and text give scores that differ by up to 1.3e-3 o
 So on macOS, or on the GitHub `ubuntu-latest` (x86_64) runner, a score change from an unhashed
 cause shows up as 3 skipped tests, not as a pass. To regenerate the files, run the CLI in the
 `devagent-gates` image with no network and only `api/evals/results` writable.
+
+**Mutation check.** `api/evals/mutation/` holds a harness that applies 18 deliberate regressions,
+each in its own temporary copy of `api/`, and checks that the test written for each one fails
+through an assertion. The strict score mutation needs Linux aarch64 and is reported as SKIPPED
+elsewhere. See `api/evals/mutation/README.md`. `results/retrieval-v2-mutation-check.txt` is the
+historical 2026-12-25 record, made before the harness existed.

@@ -37,3 +37,6 @@ env/.env.*
 
 # devagent runtime state (SQLite, locks, artifacts)
 .devagent/
+
+# mutation harness run reports (export reviewed ones with `harness export`)
+api/evals/mutation/reports/

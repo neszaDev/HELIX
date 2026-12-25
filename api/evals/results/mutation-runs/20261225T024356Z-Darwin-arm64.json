@@ -1,0 +1,716 @@
+{
+  "run_id": "20261225T024356Z-Darwin-arm64",
+  "git": {
+    "commit": "14dd7fd613822829d5649fd78c239e933f608d08",
+    "branch": "product-retrieval-dataset-v2",
+    "status": "M .gitignore\n M api/evals/README.md\n M api/tests/test_retrieval_benchmark.py\n M docs/EVAL_REPORT.md\n M docs/PROGRESS.md\n M wiki/evaluations.md\n M wiki/log.md\n?? api/evals/mutation/\n?? api/evals/results/mutation-runs/\n?? api/tests/test_mutation_harness.py"
+  },
+  "git_unchanged": true,
+  "versions": {
+    "python": "3.12.14",
+    "fastembed": "0.10.0",
+    "numpy": "2.5.5",
+    "onnxruntime": "1.32.0",
+    "pypdf": "7.4.2",
+    "pytest": "9.2.0",
+    "tokenizers": "0.23.3"
+  },
+  "platform": "Darwin-arm64",
+  "python": "3.12.14",
+  "baseline": {
+    "tests": [
+      "tests/test_retrieval_benchmark.py::test_committed_result_matches_this_benchmark",
+      "tests/test_retrieval_benchmark.py::test_committed_summaries_reconcile_with_their_cases",
+      "tests/test_retrieval_benchmark.py::test_code_fingerprint_covers_every_app_module_the_benchmark_imports",
+      "tests/test_retrieval_benchmark.py::test_versions_come_from_the_running_environment",
+      "tests/test_retrieval_benchmark.py::test_committed_result_matches_this_benchmark[400-60]",
+      "tests/test_retrieval_benchmark.py::test_model_fingerprint_hashes_the_loaded_snapshot_only",
+      "tests/test_retrieval_benchmark.py::test_committed_result_matches_this_benchmark[700-100]",
+      "tests/test_retrieval_benchmark.py::test_committed_result_matches_this_benchmark[200-30]",
+      "tests/test_retrieval_benchmark.py::test_committed_summaries_reconcile_with_their_cases[200-30]",
+      "tests/test_retrieval_benchmark.py::test_committed_summaries_reconcile_with_their_cases[700-100]",
+      "tests/test_retrieval_benchmark.py::test_threshold_boundary_matches_search_knowledge[equal]",
+      "tests/test_retrieval_benchmark.py::test_chance_baseline_uses_the_case_tenants_visible_pool",
+      "tests/test_retrieval_benchmark.py::test_groups_split_rows_by_category_language_and_tenant",
+      "tests/test_retrieval_benchmark.py::test_summaries_keep_metric_families_apart",
+      "tests/test_retrieval_benchmark.py::test_committed_summaries_reconcile_with_their_cases[400-60]"
+    ],
+    "problems": [],
+    "missing": {},
+    "imports_from_copy": true,
+    "collected": 47,
+    "facts": {
+      "code_sha256_computed": "a30d328c513179d5e8573b5d3f01f2290a46290e8add1c70283373cd5155bd62",
+      "result_files": {
+        "evals/results/retrieval-v2-c200-o30.json": {
+          "sha256": "44704386ba47f8bac421c65e577e6945ad5080b3417d2ad2f19f9b0851e18648",
+          "code_sha256": "a30d328c513179d5e8573b5d3f01f2290a46290e8add1c70283373cd5155bd62",
+          "model_sha256": "dcc52dedc73755de62156d8cce48d99856550891584e3a4a35d23f6f178fa9a8",
+          "platform": "Linux-aarch64",
+          "dataset": "2-edf9fe9c"
+        },
+        "evals/results/retrieval-v2-c400-o60.json": {
+          "sha256": "dc8a91c0b125066ccb9df44d551b518120471109c25ab2fb1a307e87e4c9355d",
+          "code_sha256": "a30d328c513179d5e8573b5d3f01f2290a46290e8add1c70283373cd5155bd62",
+          "model_sha256": "dcc52dedc73755de62156d8cce48d99856550891584e3a4a35d23f6f178fa9a8",
+          "platform": "Linux-aarch64",
+          "dataset": "2-edf9fe9c"
+        },
+        "evals/results/retrieval-v2-c700-o100.json": {
+          "sha256": "84cdd6c1f3c6c071c52d8ff084040d0802fb36d31fe6068b5d92fe7176935dde",
+          "code_sha256": "a30d328c513179d5e8573b5d3f01f2290a46290e8add1c70283373cd5155bd62",
+          "model_sha256": "dcc52dedc73755de62156d8cce48d99856550891584e3a4a35d23f6f178fa9a8",
+          "platform": "Linux-aarch64",
+          "dataset": "2-edf9fe9c"
+        }
+      }
+    },
+    "timeout": false,
+    "exit_code": 0,
+    "duration_s": 13.7,
+    "stderr_tail": "",
+    "command": "python -m pytest --noconftest -p no:randomly -p no:cacheprovider -o addopts= --basetemp=<tmp>/pytest --junitxml=<tmp>/junit.xml tests/test_retrieval_benchmark.py::test_committed_result_matches_this_benchmark tests/test_retrieval_benchmark.py::test_committed_summaries_reconcile_with_their_cases tests/test_retrieval_benchmark.py::test_code_fingerprint_covers_every_app_module_the_benchmark_imports tests/test_retrieval_benchmark.py::test_versions_come_from_the_running_environment tests/test_retrieval_benchmark.py::test_committed_result_matches_this_benchmark[400-60] tests/test_retrieval_benchmark.py::test_model_fingerprint_hashes_the_loaded_snapshot_only tests/test_retrieval_benchmark.py::test_committed_result_matches_this_benchmark[700-100] tests/test_retrieval_benchmark.py::test_committed_result_matches_this_benchmark[200-30] tests/test_retrieval_benchmark.py::test_committed_summaries_reconcile_with_their_cases[200-30] tests/test_retrieval_benchmark.py::test_committed_summaries_reconcile_with_their_cases[700-100] tests/test_retrieval_benchmark.py::test_threshold_boundary_matches_search_knowledge[equal] tests/test_retrieval_benchmark.py::test_chance_baseline_uses_the_case_tenants_visible_pool tests/test_retrieval_benchmark.py::test_groups_split_rows_by_category_language_and_tenant tests/test_retrieval_benchmark.py::test_summaries_keep_metric_families_apart tests/test_retrieval_benchmark.py::test_committed_summaries_reconcile_with_their_cases[400-60]",
+    "outcomes": {
+      "test_committed_result_matches_this_benchmark[200-30]": "passed",
+      "test_committed_result_matches_this_benchmark[400-60]": "passed",
+      "test_committed_result_matches_this_benchmark[700-100]": "passed",
+      "test_committed_summaries_reconcile_with_their_cases[200-30]": "passed",
+      "test_committed_summaries_reconcile_with_their_cases[400-60]": "passed",
+      "test_committed_summaries_reconcile_with_their_cases[700-100]": "passed",
+      "test_code_fingerprint_covers_every_app_module_the_benchmark_imports": "passed",
+      "test_versions_come_from_the_running_environment": "passed",
+      "test_model_fingerprint_hashes_the_loaded_snapshot_only": "passed",
+      "test_threshold_boundary_matches_search_knowledge[equal]": "passed",
+      "test_chance_baseline_uses_the_case_tenants_visible_pool": "passed",
+      "test_groups_split_rows_by_category_language_and_tenant": "passed",
+      "test_summaries_keep_metric_families_apart": "passed"
+    },
+    "status": "PASS"
+  },
+  "mutations": [
+    {
+      "id": "threshold",
+      "description": "default similarity threshold changed",
+      "rationale": "committed results would describe a threshold the product no longer uses",
+      "target_files": [
+        "app/core/config.py"
+      ],
+      "tests": [
+        "tests/test_retrieval_benchmark.py::test_committed_result_matches_this_benchmark"
+      ],
+      "expect": "Differing items:\\n(?:\\{[^\\n]*\\n)*?\\{'threshold': 0\\.6\\} != \\{'threshold': 0\\.65\\}",
+      "platform": "any",
+      "expected": "CAUGHT",
+      "change": "app/core/config.py: 'similarity_threshold: float = 0.60' -> 'similarity_threshold: float = 0.65'",
+      "files_modified": [
+        "app/core/config.py"
+      ],
+      "collect_check": {
+        "exit_code": 0,
+        "collected": 47
+      },
+      "timeout": false,
+      "exit_code": 1,
+      "duration_s": 11.6,
+      "stderr_tail": "",
+      "command": "python -m pytest --noconftest -p no:randomly -p no:cacheprovider -o addopts= --basetemp=<tmp>/pytest --junitxml=<tmp>/junit.xml tests/test_retrieval_benchmark.py::test_committed_result_matches_this_benchmark",
+      "outcomes": {
+        "test_committed_result_matches_this_benchmark[200-30]": "failed: AssertionError: assert {'chunk_size'...pth': 10, ...} == {'chunk_size'...pth': 10, ...}\n\nOmitting 9 identical items, use -vv to show\nDiffering items:\n{'threshold': 0.6} != {'threshold': 0.65}\n{'code_sha256': 'a30d328c513179d5e8573b5d3f01f2290a46290e8add1c70283373cd5155bd62'} != {'code_sha256': 'c0d4246baef228ee788fef134d27a5fd4fc407a80dfd7ed4449eaa902bf3c0ab'}\nUse -v to get more diff",
+        "test_committed_result_matches_this_benchmark[400-60]": "failed: AssertionError: assert {'chunk_size'...pth': 10, ...} == {'chunk_size'...pth': 10, ...}\n\nOmitting 9 identical items, use -vv to show\nDiffering items:\n{'threshold': 0.6} != {'threshold': 0.65}\n{'code_sha256': 'a30d328c513179d5e8573b5d3f01f2290a46290e8add1c70283373cd5155bd62'} != {'code_sha256': 'c0d4246baef228ee788fef134d27a5fd4fc407a80dfd7ed4449eaa902bf3c0ab'}\nUse -v to get more diff",
+        "test_committed_result_matches_this_benchmark[700-100]": "failed: AssertionError: assert {'chunk_size'...pth': 10, ...} == {'chunk_size'...pth': 10, ...}\n\nOmitting 9 identical items, use -vv to show\nDiffering items:\n{'threshold': 0.6} != {'threshold': 0.65}\n{'code_sha256': 'a30d328c513179d5e8573b5d3f01f2290a46290e8add1c70283373cd5155bd62'} != {'code_sha256': 'c0d4246baef228ee788fef134d27a5fd4fc407a80dfd7ed4449eaa902bf3c0ab'}\nUse -v to get more diff"
+      },
+      "status": "CAUGHT",
+      "reason": "test_committed_result_matches_this_benchmark[200-30], test_committed_result_matches_this_benchmark[400-60], test_committed_result_matches_this_benchmark[700-100] failed as expected",
+      "cleanup": "removed",
+      "wall_s": 12.8
+    },
+    {
+      "id": "sweep-grid",
+      "description": "threshold sweep grid changed",
+      "rationale": "the committed sweep would no longer be the grid the runner sweeps",
+      "target_files": [
+        "app/modules/evaluations/runner.py"
+      ],
+      "tests": [
+        "tests/test_retrieval_benchmark.py::test_committed_result_matches_this_benchmark"
+      ],
+      "expect": "Differing items:\\n(?:\\{[^\\n]*\\n)*?\\{'sweep': \\[",
+      "platform": "any",
+      "expected": "CAUGHT",
+      "change": "app/modules/evaluations/runner.py: 'for i in range(11)]' -> 'for i in range(10)]'",
+      "files_modified": [
+        "app/modules/evaluations/runner.py"
+      ],
+      "collect_check": {
+        "exit_code": 0,
+        "collected": 47
+      },
+      "timeout": false,
+      "exit_code": 1,
+      "duration_s": 9.1,
+      "stderr_tail": "",
+      "command": "python -m pytest --noconftest -p no:randomly -p no:cacheprovider -o addopts= --basetemp=<tmp>/pytest --junitxml=<tmp>/junit.xml tests/test_retrieval_benchmark.py::test_committed_result_matches_this_benchmark",
+      "outcomes": {
+        "test_committed_result_matches_this_benchmark[200-30]": "failed: AssertionError: assert {'chunk_size'...pth': 10, ...} == {'chunk_size'...pth': 10, ...}\n\nOmitting 9 identical items, use -vv to show\nDiffering items:\n{'sweep': [0.3, 0.35, 0.4, 0.45, 0.5, 0.55, ...]} != {'sweep': [0.3, 0.35, 0.4, 0.45, 0.5, 0.55, ...]}\n{'code_sha256': 'a30d328c513179d5e8573b5d3f01f2290a46290e8add1c70283373cd5155bd62'} != {'code_sha256': 'c67f0309a36bf4180627c9410b098730a18ed63e120",
+        "test_committed_result_matches_this_benchmark[400-60]": "failed: AssertionError: assert {'chunk_size'...pth': 10, ...} == {'chunk_size'...pth': 10, ...}\n\nOmitting 9 identical items, use -vv to show\nDiffering items:\n{'sweep': [0.3, 0.35, 0.4, 0.45, 0.5, 0.55, ...]} != {'sweep': [0.3, 0.35, 0.4, 0.45, 0.5, 0.55, ...]}\n{'code_sha256': 'a30d328c513179d5e8573b5d3f01f2290a46290e8add1c70283373cd5155bd62'} != {'code_sha256': 'c67f0309a36bf4180627c9410b098730a18ed63e120",
+        "test_committed_result_matches_this_benchmark[700-100]": "failed: AssertionError: assert {'chunk_size'...pth': 10, ...} == {'chunk_size'...pth': 10, ...}\n\nOmitting 9 identical items, use -vv to show\nDiffering items:\n{'sweep': [0.3, 0.35, 0.4, 0.45, 0.5, 0.55, ...]} != {'sweep': [0.3, 0.35, 0.4, 0.45, 0.5, 0.55, ...]}\n{'code_sha256': 'a30d328c513179d5e8573b5d3f01f2290a46290e8add1c70283373cd5155bd62'} != {'code_sha256': 'c67f0309a36bf4180627c9410b098730a18ed63e120"
+      },
+      "status": "CAUGHT",
+      "reason": "test_committed_result_matches_this_benchmark[200-30], test_committed_result_matches_this_benchmark[400-60], test_committed_result_matches_this_benchmark[700-100] failed as expected",
+      "cleanup": "removed",
+      "wall_s": 10.2
+    },
+    {
+      "id": "code-input-missing",
+      "description": "a score-relevant file left out of the code fingerprint",
+      "rationale": "a chunking change would no longer mark the committed results stale",
+      "target_files": [
+        "app/modules/evaluations/benchmark.py"
+      ],
+      "tests": [
+        "tests/test_retrieval_benchmark.py::test_code_fingerprint_covers_every_app_module_the_benchmark_imports"
+      ],
+      "expect": "Extra items in the left set:\\n'modules/ingestion/chunk\\.py'",
+      "platform": "any",
+      "expected": "CAUGHT",
+      "change": "app/modules/evaluations/benchmark.py: '    \"modules/ingestion/chunk.py\",\\n' -> ''",
+      "files_modified": [
+        "app/modules/evaluations/benchmark.py"
+      ],
+      "collect_check": {
+        "exit_code": 0,
+        "collected": 47
+      },
+      "timeout": false,
+      "exit_code": 1,
+      "duration_s": 1.3,
+      "stderr_tail": "",
+      "command": "python -m pytest --noconftest -p no:randomly -p no:cacheprovider -o addopts= --basetemp=<tmp>/pytest --junitxml=<tmp>/junit.xml tests/test_retrieval_benchmark.py::test_code_fingerprint_covers_every_app_module_the_benchmark_imports",
+      "outcomes": {
+        "test_code_fingerprint_covers_every_app_module_the_benchmark_imports": "failed: AssertionError: assert {'cli/pdf.py'...rpus.py', ...} == {'cli/pdf.py'...rpus.py', ...}\n\nExtra items in the left set:\n'modules/ingestion/chunk.py'\nUse -v to get more diff"
+      },
+      "status": "CAUGHT",
+      "reason": "test_code_fingerprint_covers_every_app_module_the_benchmark_imports failed as expected",
+      "cleanup": "removed",
+      "wall_s": 2.5
+    },
+    {
+      "id": "version-missing",
+      "description": "a library left out of the versions block",
+      "rationale": "a pypdf upgrade could change extraction without any recorded version changing",
+      "target_files": [
+        "app/modules/evaluations/benchmark.py"
+      ],
+      "tests": [
+        "tests/test_retrieval_benchmark.py::test_versions_come_from_the_running_environment"
+      ],
+      "expect": "Extra items in the left set:\\n'pypdf'",
+      "platform": "any",
+      "expected": "CAUGHT",
+      "change": "app/modules/evaluations/benchmark.py: '\"onnxruntime\", \"pypdf\", \"tokenizers\")' -> '\"onnxruntime\", \"tokenizers\")'",
+      "files_modified": [
+        "app/modules/evaluations/benchmark.py"
+      ],
+      "collect_check": {
+        "exit_code": 0,
+        "collected": 47
+      },
+      "timeout": false,
+      "exit_code": 1,
+      "duration_s": 1.2,
+      "stderr_tail": "",
+      "command": "python -m pytest --noconftest -p no:randomly -p no:cacheprovider -o addopts= --basetemp=<tmp>/pytest --junitxml=<tmp>/junit.xml tests/test_retrieval_benchmark.py::test_versions_come_from_the_running_environment",
+      "outcomes": {
+        "test_versions_come_from_the_running_environment": "failed: AssertionError: assert {'fastembed',... 'tokenizers'} <= {'fastembed',... 'tokenizers'}\n\nExtra items in the left set:\n'pypdf'"
+      },
+      "status": "CAUGHT",
+      "reason": "test_versions_come_from_the_running_environment failed as expected",
+      "cleanup": "removed",
+      "wall_s": 2.9
+    },
+    {
+      "id": "version-changed",
+      "description": "a library version differs from the one the results were made with",
+      "rationale": "results made with another numpy would pass as current",
+      "target_files": [
+        "evals/results/retrieval-v2-c400-o60.json"
+      ],
+      "tests": [
+        "tests/test_retrieval_benchmark.py::test_committed_result_matches_this_benchmark[400-60]"
+      ],
+      "expect": "Differing items:\\n\\{'numpy': '2\\.5\\.4'\\} != \\{'numpy': ",
+      "platform": "any",
+      "expected": "CAUGHT",
+      "change": "evals/results/retrieval-v2-c400-o60.json: versions.numpy -> 2.5.4",
+      "files_modified": [
+        "evals/results/retrieval-v2-c400-o60.json"
+      ],
+      "collect_check": {
+        "exit_code": 0,
+        "collected": 47
+      },
+      "timeout": false,
+      "exit_code": 1,
+      "duration_s": 4.0,
+      "stderr_tail": "",
+      "command": "python -m pytest --noconftest -p no:randomly -p no:cacheprovider -o addopts= --basetemp=<tmp>/pytest --junitxml=<tmp>/junit.xml tests/test_retrieval_benchmark.py::test_committed_result_matches_this_benchmark[400-60]",
+      "outcomes": {
+        "test_committed_result_matches_this_benchmark[400-60]": "failed: AssertionError: assert {'fastembed':... '7.4.2', ...} == {'fastembed':... '7.4.2', ...}\n\nOmitting 4 identical items, use -vv to show\nDiffering items:\n{'numpy': '2.5.4'} != {'numpy': '2.5.5'}\nUse -v to get more diff"
+      },
+      "status": "CAUGHT",
+      "reason": "test_committed_result_matches_this_benchmark[400-60] failed as expected",
+      "cleanup": "removed",
+      "wall_s": 5.3
+    },
+    {
+      "id": "model-fp-not-recursive",
+      "description": "model fingerprint skips nested files",
+      "rationale": "the ONNX weights sit in a subfolder; a weight change would go unnoticed",
+      "target_files": [
+        "app/modules/evaluations/benchmark.py"
+      ],
+      "tests": [
+        "tests/test_retrieval_benchmark.py::test_model_fingerprint_hashes_the_loaded_snapshot_only"
+      ],
+      "expect": "assert '([0-9a-f]{64})' != '\\1'\\n\\+\\s+where '\\1' = <function model_fingerprint",
+      "platform": "any",
+      "expected": "CAUGHT",
+      "change": "app/modules/evaluations/benchmark.py: 'snapshot.rglob(\"*\")' -> 'snapshot.glob(\"*\")'",
+      "files_modified": [
+        "app/modules/evaluations/benchmark.py"
+      ],
+      "collect_check": {
+        "exit_code": 0,
+        "collected": 47
+      },
+      "timeout": false,
+      "exit_code": 1,
+      "duration_s": 1.2,
+      "stderr_tail": "",
+      "command": "python -m pytest --noconftest -p no:randomly -p no:cacheprovider -o addopts= --basetemp=<tmp>/pytest --junitxml=<tmp>/junit.xml tests/test_retrieval_benchmark.py::test_model_fingerprint_hashes_the_loaded_snapshot_only",
+      "outcomes": {
+        "test_model_fingerprint_hashes_the_loaded_snapshot_only": "failed: AssertionError: assert '991e9d6d0dca12ae0ed3109581ed8823480c2b95ecd462f7e56d2a7b7715ddef' != '991e9d6d0dca12ae0ed3109581ed8823480c2b95ecd462f7e56d2a7b7715ddef'\n+  where '991e9d6d0dca12ae0ed3109581ed8823480c2b95ecd462f7e56d2a7b7715ddef' = <function model_fingerprint at 0x10c40db20>(PosixPath('<tmp>/pytest/test_model_fingerprint_hashes_0/models/models--x/snapshots/rev1'), PosixPath('<tmp>/pytest/tes"
+      },
+      "status": "CAUGHT",
+      "reason": "test_model_fingerprint_hashes_the_loaded_snapshot_only failed as expected",
+      "cleanup": "removed",
+      "wall_s": 2.4
+    },
+    {
+      "id": "model-fp-wrong",
+      "description": "committed model fingerprint differs from the loaded model",
+      "rationale": "results from another model snapshot would pass as current",
+      "target_files": [
+        "evals/results/retrieval-v2-c700-o100.json"
+      ],
+      "tests": [
+        "tests/test_retrieval_benchmark.py::test_committed_result_matches_this_benchmark[700-100]"
+      ],
+      "expect": "Differing items:\\n\\{'model_sha256': '0{64}'\\} != \\{'model_sha256': '[0-9a-f]{64}'\\}\\nUse -v",
+      "platform": "any",
+      "expected": "CAUGHT",
+      "change": "evals/results/retrieval-v2-c700-o100.json: model_sha256 -> 000…",
+      "files_modified": [
+        "evals/results/retrieval-v2-c700-o100.json"
+      ],
+      "collect_check": {
+        "exit_code": 0,
+        "collected": 47
+      },
+      "timeout": false,
+      "exit_code": 1,
+      "duration_s": 4.3,
+      "stderr_tail": "",
+      "command": "python -m pytest --noconftest -p no:randomly -p no:cacheprovider -o addopts= --basetemp=<tmp>/pytest --junitxml=<tmp>/junit.xml tests/test_retrieval_benchmark.py::test_committed_result_matches_this_benchmark[700-100]",
+      "outcomes": {
+        "test_committed_result_matches_this_benchmark[700-100]": "failed: AssertionError: assert {'chunk_size'...pth': 10, ...} == {'chunk_size'...pth': 10, ...}\n\nOmitting 10 identical items, use -vv to show\nDiffering items:\n{'model_sha256': '0000000000000000000000000000000000000000000000000000000000000000'} != {'model_sha256': 'dcc52dedc73755de62156d8cce48d99856550891584e3a4a35d23f6f178fa9a8'}\nUse -v to get more diff"
+      },
+      "status": "CAUGHT",
+      "reason": "test_committed_result_matches_this_benchmark[700-100] failed as expected",
+      "cleanup": "removed",
+      "wall_s": 6.0
+    },
+    {
+      "id": "stale-after-code-change",
+      "description": "code changed, only 400/60 regenerated (200/30 and 700/100 stale)",
+      "rationale": "two of three committed files would describe code that no longer exists",
+      "target_files": [
+        "app/modules/evaluations/metrics.py",
+        "evals/results/retrieval-v2-c400-o60.json"
+      ],
+      "tests": [
+        "tests/test_retrieval_benchmark.py::test_committed_result_matches_this_benchmark[200-30]"
+      ],
+      "expect": "Differing items:\\n\\{'code_sha256': '[0-9a-f]{64}'\\} != \\{'code_sha256': '[0-9a-f]{64}'\\}\\nUse -v",
+      "platform": "any",
+      "expected": "CAUGHT",
+      "change": "metrics.py: comment appended; only retrieval-v2-c400-o60.json given the new code_sha256",
+      "files_modified": [
+        "app/modules/evaluations/metrics.py",
+        "evals/results/retrieval-v2-c400-o60.json"
+      ],
+      "collect_check": {
+        "exit_code": 0,
+        "collected": 47
+      },
+      "timeout": false,
+      "exit_code": 1,
+      "duration_s": 5.4,
+      "stderr_tail": "",
+      "command": "python -m pytest --noconftest -p no:randomly -p no:cacheprovider -o addopts= --basetemp=<tmp>/pytest --junitxml=<tmp>/junit.xml tests/test_retrieval_benchmark.py::test_committed_result_matches_this_benchmark[200-30]",
+      "outcomes": {
+        "test_committed_result_matches_this_benchmark[200-30]": "failed: AssertionError: assert {'chunk_size'...pth': 10, ...} == {'chunk_size'...pth': 10, ...}\n\nOmitting 10 identical items, use -vv to show\nDiffering items:\n{'code_sha256': 'a30d328c513179d5e8573b5d3f01f2290a46290e8add1c70283373cd5155bd62'} != {'code_sha256': 'aecdb62a76f6d8281a68b44b300d0729803b129e6576434a50ffd0b8273cacaa'}\nUse -v to get more diff"
+      },
+      "status": "CAUGHT",
+      "reason": "test_committed_result_matches_this_benchmark[200-30] failed as expected",
+      "cleanup": "removed",
+      "wall_s": 7.3
+    },
+    {
+      "id": "stale-200",
+      "description": "200/30 case metric no longer matches its summary",
+      "rationale": "a hand-edited or partly regenerated 200/30 file would pass",
+      "target_files": [
+        "evals/results/retrieval-v2-c200-o30.json"
+      ],
+      "tests": [
+        "tests/test_retrieval_benchmark.py::test_committed_summaries_reconcile_with_their_cases[200-30]"
+      ],
+      "expect": "Differing items:\\n\\{'positives': \\{[^\\n]*'doc_recall@1': ",
+      "platform": "any",
+      "expected": "CAUGHT",
+      "change": "evals/results/retrieval-v2-c200-o30.json: cases[0].metrics.doc_recall@1 flipped",
+      "files_modified": [
+        "evals/results/retrieval-v2-c200-o30.json"
+      ],
+      "collect_check": {
+        "exit_code": 0,
+        "collected": 47
+      },
+      "timeout": false,
+      "exit_code": 1,
+      "duration_s": 1.2,
+      "stderr_tail": "",
+      "command": "python -m pytest --noconftest -p no:randomly -p no:cacheprovider -o addopts= --basetemp=<tmp>/pytest --junitxml=<tmp>/junit.xml tests/test_retrieval_benchmark.py::test_committed_summaries_reconcile_with_their_cases[200-30]",
+      "outcomes": {
+        "test_committed_summaries_reconcile_with_their_cases[200-30]": "failed: AssertionError: assert {'positives':... 0.1395}, ...} == {'positives':... 0.1395}, ...}\n\nOmitting 4 identical items, use -vv to show\nDiffering items:\n{'positives': {'cases': 133, 'found@5': 128, 'missed@5': 5, 'doc_recall@1': 0.6717, ...}} != {'positives': {'cases': 133, 'found@5': 128, 'missed@5': 5, 'doc_recall@1': 0.6679, ...}}\n{'all_cases': {'cases': 178, 'positives': {'cases': 155, 'found@5':"
+      },
+      "status": "CAUGHT",
+      "reason": "test_committed_summaries_reconcile_with_their_cases[200-30] failed as expected",
+      "cleanup": "removed",
+      "wall_s": 2.4
+    },
+    {
+      "id": "stale-700",
+      "description": "700/100 case metric no longer matches its summary",
+      "rationale": "a hand-edited or partly regenerated 700/100 file would pass",
+      "target_files": [
+        "evals/results/retrieval-v2-c700-o100.json"
+      ],
+      "tests": [
+        "tests/test_retrieval_benchmark.py::test_committed_summaries_reconcile_with_their_cases[700-100]"
+      ],
+      "expect": "Differing items:\\n\\{'positives': \\{[^\\n]*'doc_recall@1': ",
+      "platform": "any",
+      "expected": "CAUGHT",
+      "change": "evals/results/retrieval-v2-c700-o100.json: cases[0].metrics.doc_recall@1 flipped",
+      "files_modified": [
+        "evals/results/retrieval-v2-c700-o100.json"
+      ],
+      "collect_check": {
+        "exit_code": 0,
+        "collected": 47
+      },
+      "timeout": false,
+      "exit_code": 1,
+      "duration_s": 1.2,
+      "stderr_tail": "",
+      "command": "python -m pytest --noconftest -p no:randomly -p no:cacheprovider -o addopts= --basetemp=<tmp>/pytest --junitxml=<tmp>/junit.xml tests/test_retrieval_benchmark.py::test_committed_summaries_reconcile_with_their_cases[700-100]",
+      "outcomes": {
+        "test_committed_summaries_reconcile_with_their_cases[700-100]": "failed: AssertionError: assert {'positives':... 0.1395}, ...} == {'positives':... 0.1395}, ...}\n\nOmitting 4 identical items, use -vv to show\nDiffering items:\n{'positives': {'cases': 133, 'found@5': 127, 'missed@5': 6, 'doc_recall@1': 0.6554, ...}} != {'positives': {'cases': 133, 'found@5': 127, 'missed@5': 6, 'doc_recall@1': 0.6516, ...}}\n{'all_cases': {'cases': 178, 'positives': {'cases': 155, 'found@5':"
+      },
+      "status": "CAUGHT",
+      "reason": "test_committed_summaries_reconcile_with_their_cases[700-100] failed as expected",
+      "cleanup": "removed",
+      "wall_s": 2.4
+    },
+    {
+      "id": "boundary-gt",
+      "description": "threshold compared with > instead of >=",
+      "rationale": "the benchmark would drop chunks that search_knowledge keeps",
+      "target_files": [
+        "app/modules/evaluations/benchmark.py"
+      ],
+      "tests": [
+        "tests/test_retrieval_benchmark.py::test_threshold_boundary_matches_search_knowledge[equal]"
+      ],
+      "expect": "grounded at the boundary\\nassert \\(False is True\\)",
+      "platform": "any",
+      "expected": "CAUGHT",
+      "change": "app/modules/evaluations/benchmark.py: '>= threshold' -> '> threshold' (x3)",
+      "files_modified": [
+        "app/modules/evaluations/benchmark.py"
+      ],
+      "collect_check": {
+        "exit_code": 0,
+        "collected": 47
+      },
+      "timeout": false,
+      "exit_code": 1,
+      "duration_s": 1.1,
+      "stderr_tail": "",
+      "command": "python -m pytest --noconftest -p no:randomly -p no:cacheprovider -o addopts= --basetemp=<tmp>/pytest --junitxml=<tmp>/junit.xml tests/test_retrieval_benchmark.py::test_threshold_boundary_matches_search_knowledge[equal]",
+      "outcomes": {
+        "test_threshold_boundary_matches_search_knowledge[equal]": "failed: AssertionError: grounded at the boundary\nassert (False is True)"
+      },
+      "status": "CAUGHT",
+      "reason": "test_threshold_boundary_matches_search_knowledge[equal] failed as expected",
+      "cleanup": "removed",
+      "wall_s": 2.3
+    },
+    {
+      "id": "chance-pool",
+      "description": "chance baseline pool off by one chunk",
+      "rationale": "the random-ranking baseline every recall is compared with would be wrong",
+      "target_files": [
+        "app/modules/evaluations/benchmark.py"
+      ],
+      "tests": [
+        "tests/test_retrieval_benchmark.py::test_chance_baseline_uses_the_case_tenants_visible_pool"
+      ],
+      "expect": "Differing items:\\n\\{'chance_doc_recall@\\d+': ",
+      "platform": "any",
+      "expected": "CAUGHT",
+      "change": "app/modules/evaluations/benchmark.py: '    total = sum(pool.values())\\n' -> '    total = sum(pool.values()) + 1\\n'",
+      "files_modified": [
+        "app/modules/evaluations/benchmark.py"
+      ],
+      "collect_check": {
+        "exit_code": 0,
+        "collected": 47
+      },
+      "timeout": false,
+      "exit_code": 1,
+      "duration_s": 1.0,
+      "stderr_tail": "",
+      "command": "python -m pytest --noconftest -p no:randomly -p no:cacheprovider -o addopts= --basetemp=<tmp>/pytest --junitxml=<tmp>/junit.xml tests/test_retrieval_benchmark.py::test_chance_baseline_uses_the_case_tenants_visible_pool",
+      "outcomes": {
+        "test_chance_baseline_uses_the_case_tenants_visible_pool": "failed: AssertionError: assert {'chance_doc_...call@10': 1.0} == {'chance_doc_...call@10': 1.0}\n\nOmitting 1 identical items, use -vv to show\nDiffering items:\n{'chance_doc_recall@3': 0.4583} != {'chance_doc_recall@3': 0.5089}\n{'chance_doc_recall@5': 0.6944} != {'chance_doc_recall@5': 0.7589}\n{'chance_doc_recall@1': 0.1667} != {'chance_doc_recall@1': 0.1875}\nUse -v to get more diff"
+      },
+      "status": "CAUGHT",
+      "reason": "test_chance_baseline_uses_the_case_tenants_visible_pool failed as expected",
+      "cleanup": "removed",
+      "wall_s": 2.2
+    },
+    {
+      "id": "grouping",
+      "description": "groups summarize all rows instead of the group's",
+      "rationale": "per-category, language and tenant numbers would all equal the overall numbers",
+      "target_files": [
+        "app/modules/evaluations/benchmark.py"
+      ],
+      "tests": [
+        "tests/test_retrieval_benchmark.py::test_groups_split_rows_by_category_language_and_tenant"
+      ],
+      "expect": "by_category\\.semantic\\nassert 3 == 2",
+      "platform": "any",
+      "expected": "CAUGHT",
+      "change": "app/modules/evaluations/benchmark.py: '{v: summarize([r for r in rows if r[field] == v]) for v in values}' -> '{v: summarize(rows) for v in values}'",
+      "files_modified": [
+        "app/modules/evaluations/benchmark.py"
+      ],
+      "collect_check": {
+        "exit_code": 0,
+        "collected": 47
+      },
+      "timeout": false,
+      "exit_code": 1,
+      "duration_s": 1.0,
+      "stderr_tail": "",
+      "command": "python -m pytest --noconftest -p no:randomly -p no:cacheprovider -o addopts= --basetemp=<tmp>/pytest --junitxml=<tmp>/junit.xml tests/test_retrieval_benchmark.py::test_groups_split_rows_by_category_language_and_tenant",
+      "outcomes": {
+        "test_groups_split_rows_by_category_language_and_tenant": "failed: AssertionError: by_category.semantic\nassert 3 == 2"
+      },
+      "status": "CAUGHT",
+      "reason": "test_groups_split_rows_by_category_language_and_tenant failed as expected",
+      "cleanup": "removed",
+      "wall_s": 2.1
+    },
+    {
+      "id": "unreadable-no-answer-dropped",
+      "description": "unreadable no-answer rows dropped from their outcomes",
+      "rationale": "the two unreadable false positives (v2-na-013, v2-na-016) would vanish from the report",
+      "target_files": [
+        "app/modules/evaluations/benchmark.py"
+      ],
+      "tests": [
+        "tests/test_retrieval_benchmark.py::test_summaries_keep_metric_families_apart"
+      ],
+      "expect": "unreadable no_answer\\nassert None == ",
+      "platform": "any",
+      "expected": "CAUGHT",
+      "change": "app/modules/evaluations/benchmark.py: '            **_families(unreadable),\\n' -> '            **_families([r for r in unreadable if \"grounded\" in r[\"metrics\"]]),\\n'",
+      "files_modified": [
+        "app/modules/evaluations/benchmark.py"
+      ],
+      "collect_check": {
+        "exit_code": 0,
+        "collected": 47
+      },
+      "timeout": false,
+      "exit_code": 1,
+      "duration_s": 1.0,
+      "stderr_tail": "",
+      "command": "python -m pytest --noconftest -p no:randomly -p no:cacheprovider -o addopts= --basetemp=<tmp>/pytest --junitxml=<tmp>/junit.xml tests/test_retrieval_benchmark.py::test_summaries_keep_metric_families_apart",
+      "outcomes": {
+        "test_summaries_keep_metric_families_apart": "failed: AssertionError: unreadable no_answer\nassert None == {'cases': 1, 'false_positives': 1, 'false_positive_rate': 1.0, 'accuracy': 0.0, ...}"
+      },
+      "status": "CAUGHT",
+      "reason": "test_summaries_keep_metric_families_apart failed as expected",
+      "cleanup": "removed",
+      "wall_s": 2.1
+    },
+    {
+      "id": "score-drift",
+      "description": "one committed retrieved score shifted by 1e-4 (only the strict test sees it)",
+      "rationale": "committed scores that the model no longer produces would pass; only the strict byte-for-byte test can see it, and it runs on Linux aarch64 only",
+      "target_files": [
+        "evals/results/retrieval-v2-c400-o60.json"
+      ],
+      "tests": [
+        "tests/test_retrieval_benchmark.py::test_committed_scores_reproduce_exactly[400-60]"
+      ],
+      "expect": "400/60: committed file differs",
+      "platform": "Linux-aarch64",
+      "expected": "CAUGHT",
+      "status": "SKIPPED",
+      "reason": "needs Linux-aarch64; this is Darwin-arm64; not caught, not run",
+      "cleanup": "n/a",
+      "wall_s": 0.0
+    },
+    {
+      "id": "code-root-missing",
+      "description": "benchmark.py left out of the code fingerprint, then a scoring change",
+      "rationale": "a scoring change in benchmark.py would leave every committed file looking current",
+      "target_files": [
+        "app/modules/evaluations/benchmark.py",
+        "evals/results/retrieval-v2-c200-o30.json",
+        "evals/results/retrieval-v2-c400-o60.json",
+        "evals/results/retrieval-v2-c700-o100.json"
+      ],
+      "tests": [
+        "tests/test_retrieval_benchmark.py::test_code_fingerprint_covers_every_app_module_the_benchmark_imports"
+      ],
+      "expect": "Extra items in the left set:\\n'modules/evaluations/benchmark\\.py'",
+      "platform": "any",
+      "expected": "CAUGHT",
+      "change": "benchmark.py removed from CODE_FILES; ndcg@5 computed at 4; all three files given the new code_sha256",
+      "files_modified": [
+        "app/modules/evaluations/benchmark.py",
+        "evals/results/retrieval-v2-c200-o30.json",
+        "evals/results/retrieval-v2-c400-o60.json",
+        "evals/results/retrieval-v2-c700-o100.json"
+      ],
+      "collect_check": {
+        "exit_code": 0,
+        "collected": 47
+      },
+      "timeout": false,
+      "exit_code": 1,
+      "duration_s": 1.0,
+      "stderr_tail": "",
+      "command": "python -m pytest --noconftest -p no:randomly -p no:cacheprovider -o addopts= --basetemp=<tmp>/pytest --junitxml=<tmp>/junit.xml tests/test_retrieval_benchmark.py::test_code_fingerprint_covers_every_app_module_the_benchmark_imports",
+      "outcomes": {
+        "test_code_fingerprint_covers_every_app_module_the_benchmark_imports": "failed: AssertionError: assert {'cli/pdf.py'...rpus.py', ...} == {'cli/pdf.py'...rics.py', ...}\n\nExtra items in the left set:\n'modules/evaluations/benchmark.py'\nUse -v to get more diff"
+      },
+      "status": "CAUGHT",
+      "reason": "test_code_fingerprint_covers_every_app_module_the_benchmark_imports failed as expected",
+      "cleanup": "removed",
+      "wall_s": 2.6
+    },
+    {
+      "id": "model-fp-links-allowed",
+      "description": "model fingerprint silently skips linked directories and dangling links",
+      "rationale": "files behind a linked directory would be left out of the model hash",
+      "target_files": [
+        "app/modules/evaluations/benchmark.py"
+      ],
+      "tests": [
+        "tests/test_retrieval_benchmark.py::test_model_fingerprint_hashes_the_loaded_snapshot_only"
+      ],
+      "expect": "Failed: DID NOT RAISE RuntimeError",
+      "platform": "any",
+      "expected": "CAUGHT",
+      "change": "app/modules/evaluations/benchmark.py: '        if path.is_symlink() and not path.is_file():\\n' -> '        if False:\\n'",
+      "files_modified": [
+        "app/modules/evaluations/benchmark.py"
+      ],
+      "collect_check": {
+        "exit_code": 0,
+        "collected": 47
+      },
+      "timeout": false,
+      "exit_code": 1,
+      "duration_s": 1.0,
+      "stderr_tail": "",
+      "command": "python -m pytest --noconftest -p no:randomly -p no:cacheprovider -o addopts= --basetemp=<tmp>/pytest --junitxml=<tmp>/junit.xml tests/test_retrieval_benchmark.py::test_model_fingerprint_hashes_the_loaded_snapshot_only",
+      "outcomes": {
+        "test_model_fingerprint_hashes_the_loaded_snapshot_only": "failed: Failed: DID NOT RAISE RuntimeError"
+      },
+      "status": "CAUGHT",
+      "reason": "test_model_fingerprint_hashes_the_loaded_snapshot_only failed as expected",
+      "cleanup": "removed",
+      "wall_s": 2.1
+    },
+    {
+      "id": "retrieved-tampered",
+      "description": "a case's ranking edited without its metrics",
+      "rationale": "a committed ranking that its own metrics contradict would pass",
+      "target_files": [
+        "evals/results/retrieval-v2-c400-o60.json"
+      ],
+      "tests": [
+        "tests/test_retrieval_benchmark.py::test_committed_summaries_reconcile_with_their_cases[400-60]"
+      ],
+      "expect": "\\('v2-ex-001', 'doc_recall@\\d+'\\)\\nassert ",
+      "platform": "any",
+      "expected": "CAUGHT",
+      "change": "evals/results/retrieval-v2-c400-o60.json: cases[0].retrieved: first doc swapped with the next different doc",
+      "files_modified": [
+        "evals/results/retrieval-v2-c400-o60.json"
+      ],
+      "collect_check": {
+        "exit_code": 0,
+        "collected": 47
+      },
+      "timeout": false,
+      "exit_code": 1,
+      "duration_s": 1.2,
+      "stderr_tail": "",
+      "command": "python -m pytest --noconftest -p no:randomly -p no:cacheprovider -o addopts= --basetemp=<tmp>/pytest --junitxml=<tmp>/junit.xml tests/test_retrieval_benchmark.py::test_committed_summaries_reconcile_with_their_cases[400-60]",
+      "outcomes": {
+        "test_committed_summaries_reconcile_with_their_cases[400-60]": "failed: AssertionError: ('v2-ex-001', 'doc_recall@1')\nassert 0.5 == 0.0"
+      },
+      "status": "CAUGHT",
+      "reason": "test_committed_summaries_reconcile_with_their_cases[400-60] failed as expected",
+      "cleanup": "removed",
+      "wall_s": 2.2
+    }
+  ],
+  "counts": {
+    "CAUGHT": 17,
+    "NOT_CAUGHT": 0,
+    "BASELINE_FAILED": 0,
+    "SKIPPED": 1,
+    "ERROR": 0,
+    "UNVERIFIED": 0
+  },
+  "total": 18,
+  "source_digest": "f2800a01a966d5584259c55a6b4dd99cac156ab00a7ea02f3638201af3889a9b",
+  "harness_files": {
+    "evals/mutation/harness.py": "73460ca271823ed3586953743ea7c46c51272aef73e9265bf7bc9eefac3de75c",
+    "evals/mutation/mutations.py": "b90baa19b6a090402c72180ce5d6d8136709e983c7a81734c0a5d8d776258784",
+    "tests/test_retrieval_benchmark.py": "917d2d4da2f6b878236870f610f7a8f5e586766b10663e987c73c22ee358bf81"
+  },
+  "source_unchanged": true
+}
