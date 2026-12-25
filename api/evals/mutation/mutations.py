@@ -1,7 +1,8 @@
 """The retrieval benchmark mutation catalog: 18 regressions, each with the test that must catch it.
 
 Recovered from the 2026-12-25 run recorded in evals/results/retrieval-v2-mutation-check.txt: every
-edit below is the edit that file lists under "change:". Paths are relative to api/.
+edit below is the edit that file lists under "change:", except score-drift, which moved from rank 1
+to rank 10 on 2026-12-25 (README.md, Platforms). Paths are relative to api/.
 """
 
 from __future__ import annotations

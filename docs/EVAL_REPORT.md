@@ -128,7 +128,7 @@ By category at 400/60 (answerable cases only):
 | thai (readable) | 6 | 0.75 | 1.0 | 1.0 | 0.5 | 0.9167 | 0.871 |
 | boundary | 13 | 0.4231 | 0.9231 | 0.9231 | 0.3846 | 0.6585 | 0.7186 |
 
-By tenant at 400/60: bricklore (116 answerable) doc recall@5 0.9411, kept 0.829, MRR 0.8583; kanok (17 readable answerable) 0.8235, kept 0.3529, MRR 0.7451. Kanok has only 8 chunks, fewer than the 10 ranked, so its chance recall@5 is 0.625: its numbers are weak evidence. By query language: en 126 answerable (recall@5 0.922), mixed 5 (1.0), th 2 readable (1.0). "Readable" means at least one known token: the readable Thai-language queries keep only digits or punctuation (`v2-me-011` `20`, `v2-th-007` `3 , 000`, `v2-na-014` `0 %`), and the readable `thai`-category cases rank on Latin SKUs such as `kn-fc12`. Their Thai words are still `[UNK]`, so these numbers do not show Thai being understood.
+By tenant at 400/60: bricklore (116 answerable) doc recall@5 0.9411, kept 0.829, MRR 0.8583; kanok (17 readable answerable) 0.8235, kept 0.3529, MRR 0.7451. Kanok has only 8 chunks, fewer than the 10 ranked, so its chance recall@5 is 0.625: its numbers are weak evidence. By query language: en 126 answerable (recall@5 0.922), mixed 5 (1.0), th 2 readable (1.0). "Readable" means at least one known token: the readable Thai-language queries keep only digits or punctuation (`v2-me-011` `20`, `v2-th-007` `3 , 000`, `v2-na-014` `0 %`), and the six readable `thai`-category cases rank on Latin-script words (e-tax invoice, Rangsit, LINE, Smartboard, the SKU KN-FC12) or digits. Their Thai words are still `[UNK]`, so these numbers do not show Thai being understood.
 
 Threshold sweep at 400/60 (readable answerable cases grounded vs. readable no-answer and hidden-answer cases rejected):
 

@@ -1,5 +1,6 @@
 """Self-tests for the retrieval mutation harness (evals/mutation), on a tiny fixture project."""
 
+import ast
 import dataclasses
 import json
 import re
@@ -289,7 +290,7 @@ def test_a_module_that_hangs_on_import_is_an_error_and_still_reported(project: P
     hang = Sub("app/calc.py", "LIMIT = 10", "LIMIT = __import__('time').sleep(120) or 10")
     r = go(project, [mut("hang", hang), mut("gt", GT)], timeout=15)
     assert [row["status"] for row in rows(r)] == ["ERROR", "CAUGHT"], rows(r)
-    assert "timed out" in rows(r)[0]["reason"] and rows(r)[0]["cleanup"] == "removed"
+    assert "collection timed out" in rows(r)[0]["reason"] and rows(r)[0]["cleanup"] == "removed"
 
 
 def test_an_unreadable_junit_file_is_an_error_not_a_crash(
@@ -469,6 +470,22 @@ def test_catalog_matches_this_checkout() -> None:
 def test_score_drift_is_invisible_to_every_platform_free_check() -> None:
     """score-drift is Linux-only because no check but the strict one may see it: the platform-free
     tests must pass with its edit applied, or a macOS SKIPPED would hide a guard that runs there."""
+    # The probe below runs today's platform-free readers of the committed files; a new reader must
+    # join it (or the edit must move), so list every function that reads them.
+    tree = ast.parse((harness.API_DIR / BENCH).read_text())
+    readers = {
+        fn.name
+        for fn in tree.body
+        if isinstance(fn, ast.FunctionDef | ast.AsyncFunctionDef)
+        and {"_committed", "result_path"}
+        & {getattr(n, "id", getattr(n, "attr", None)) for n in ast.walk(fn)}
+    }
+    assert readers == {
+        "_committed",
+        MATCHES.split("::")[-1],
+        RECONCILE.split("::")[-1],
+        "test_committed_scores_reproduce_exactly",
+    }, readers
     drift = next(m for m in MUTATIONS if m.id == "score-drift")
     probe = dataclasses.replace(
         drift, tests=(f"{MATCHES}[400-60]", f"{RECONCILE}[400-60]"), expect="x", platform=None
