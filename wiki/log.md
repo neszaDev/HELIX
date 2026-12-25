@@ -80,3 +80,6 @@ Updated `evaluations.md` (v2 traps: all three result files checked on every plat
 
 ## [2026-12-25] ingest | retrieval v2 mutation harness
 Updated `evaluations.md` (v2 traps: the `api/evals/mutation/` harness, isolated copies, CAUGHT needs an assertion matching `expect`, `score-drift` SKIPPED off Linux aarch64, whole-value asserts) from `api/evals/mutation/{harness,mutations}.py`, `api/tests/test_mutation_harness.py` and the PROGRESS entry "Retrieval v2 mutation harness".
+
+## [2026-12-25] ingest | retrieval v2 integration review
+Updated `evaluations.md` (drift is 29–30 of 178 rankings; a Linux-only mutation must be invisible to every platform-free test, so `score-drift` moved from rank 1 to rank 10) from `api/evals/mutation/mutations.py`, `api/tests/test_mutation_harness.py` and the PROGRESS entry "Retrieval v2 integration review"; report in `docs/reviews/retrieval-v2-integration-2026-12-25.md`.

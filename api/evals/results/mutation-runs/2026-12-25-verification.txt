@@ -50,3 +50,8 @@ Paths below are written relative to api/. Local temp and home paths are omitted.
    Linux, first run: CAUGHT 18 of 18, under the pre-review classification.
    Host, before review fixes: CAUGHT 17, SKIPPED 1, under the pre-review classification.
    Break-check run 1: 11 of 11; run 2: 17 of 17 (baseline 30 self-tests).
+
+Superseded (integration review, 2026-12-25): the score-drift edit in these runs shifted rank 1, which
+the reconcile test also sees on macOS; it now shifts rank 10. The current runs are
+20261225T074434Z-Darwin-arm64 and 20261225T074118Z-Linux-aarch64, on commit 3cb28e9; see
+docs/reviews/retrieval-v2-integration-2026-12-25.md.

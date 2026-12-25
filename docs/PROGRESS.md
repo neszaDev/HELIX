@@ -1148,6 +1148,42 @@ Findings from the read-only discovery report of 2026-12-24 (N1–N6), fixed test
 - Limits: not in CI. Mutations run one at a time. The `expect` patterns depend on assertion text, so a reworded assertion gives UNVERIFIED, not a false CAUGHT. Baseline and mutations run in separate processes. Two runs in the same second share a run id.
 - No push, merge, deploy, DNS change, Groq or real-model call, paid service, CI change, label or dataset change, production retrieval change, change to the v2 result files, or `env/.env` access.
 
+## 2026-12-25 · Retrieval v2 integration review: two harness fixes, re-verified on both platforms (branch `product-retrieval-dataset-v2`)
+
+- Request: an evidence-based integration review of retrieval dataset v2 and its mutation harness against `m9-deploy-readiness`. No merge, push or deploy. Full report: `docs/reviews/retrieval-v2-integration-2026-12-25.md`.
+- Decision: `READY_WITH_DOCUMENTED_LIMITATIONS`. The merge waits for the author's approval.
+- Git: target `m9-deploy-readiness` is still `71436b1`, which is the merge base, so a merge is a fast-forward. A merge simulated in a throwaway worktree had 0 conflicts and gave a tree identical to the branch. No lockfile, CI, docker or `env/` file changes.
+- Verified independently (status: tested):
+  - Production retrieval is unchanged: only additive helpers, an optional `CorpusIndex` argument, and type widening in `metrics.py`.
+  - Labels and corpus are unchanged since `aa1ba43`.
+  - A standalone script with no app imports recomputed the case metrics and summaries of all three committed files: 0 mismatches. 168 numbers in `docs/EVAL_REPORT.md` §4.3 match the JSON.
+  - Host drift measured again: up to 1.3e-3 per score, top-10 order changed in 30/30/29 cases. Code and model fingerprints equal the Linux ones.
+  - gitleaks over the branch's commit range (read from the main repository object store, 5 commits and 2.01 MB before this review's commits) and over each staged tree: no leaks.
+- Fixed (status: implemented and tested, each with a test that failed first):
+  - `score-drift` shifted the rank-1 score of a case. `test_committed_summaries_reconcile_with_their_cases` cross-checks rank 1 against `best_score` on every platform. So the macOS SKIPPED hid a guard that runs there, and the real Linux-only gap (a score below rank 1) went unprobed. The historical record already showed the reconcile test catching it on macOS. The edit now shifts rank 10. `test_score_drift_is_invisible_to_every_platform_free_check` runs the platform-free readers with the edit applied: it was UNVERIFIED before the fix and is NOT_CAUGHT after. It also lists every function that reads the committed files, so a new reader fails it. Linux catches the new edit through the strict test.
+  - A collect-only timeout, or a junit file cut short, aborted the whole run with no report. Both are now ERROR for that mutation, with two new self-tests.
+  - Docs: the "at most 0.017 on any recall" claim (also in the 2026-12-24 entry above) holds only for the tabled recalls. Off the table: doc recall@3 0.0213, evidence recall@3 0.0376, evidence recall@1 0.02. Readable Thai queries rank on digits and Latin-script words, not Thai. The corpus byte count, the drift wording, the harness limits and the catalog docstring were also corrected.
+  - The 2026-12-25 entry above says the Linux run caught 18 of 18 "`score-drift` included". That run used the rank-1 edit, so it is superseded by the runs below.
+- Results on the final code commit `3cb28e9`, exported in `api/evals/results/mutation-runs/`:
+  - macOS host `20261225T074434Z-Darwin-arm64`: baseline PASS (13 tests, 13.0 s). CAUGHT 17, SKIPPED 1 (`score-drift`, Linux only), every other status 0. 86.8 s. Tree clean; file hashes and git status unchanged.
+  - Linux aarch64 `20261225T074118Z-Linux-aarch64` (`devagent-gates:5a027a17db8a6bf9`, no network, worktree read-only): baseline PASS (14 tests, 9.3 s). CAUGHT 18 of 18. 97.9 s. File hashes unchanged; git status unavailable there.
+  - Both reports give `source_digest` `acecb20b41a5…`, which `git archive 3cb28e9 api` reproduces. That fixes the earlier exports, whose digest no commit reproduces.
+- Verification on `3cb28e9`:
+  - Host, helix-e2e Postgres on :15432 (not the user's containers): 425 tests, 422 passed, 0 failed, 3 skipped (`test_committed_scores_reproduce_exactly[*]`, Linux only). ruff, format (155 files), mypy (`app` 102 files; harness and self-tests 3 files): exit 0.
+  - Sandbox gates: api-pytest exit 0, 425 passed, 0 skipped. api-ruff, api-format, api-mypy: exit 0. Harness self-tests: 35 passed on both platforms.
+  - Not run: e2e (no web, route or infrastructure change) and GitHub CI (no push), so CI is UNVERIFIED.
+- Reviews: two fresh reviewers. Whole branch: 0 critical, 0 high, 1 medium, 8 low, 7 informational. Fix commit: 0 critical, 0 high, 1 medium, 3 low, 2 informational. Both mediums and all fixable lows are resolved.
+- Rulings (reversible):
+  - Accepted LOWs:
+    - stale-file `expect` patterns do not pin the metric;
+    - off Linux, per-row MRR, nDCG and precision are not recomputed from rankings;
+    - the benchmark reads with the platform default encoding (a fix changes the code fingerprint and forces regenerating all three result files);
+    - signal cleanup is untested.
+  - The integration report and these exports go in an evidence commit on top of `3cb28e9`, so each report's digest names a commit that exists.
+  - Earlier exports and `2026-12-25-verification.txt` are kept as history.
+- Risks: CI downloads the model at its current upstream revision, so the every-platform `model_sha256` check fails CI if upstream moves. On x86_64 the strict score check is skipped, not passed.
+- No push, merge, deploy, DNS change, Groq or real-model call, paid service, CI change, label or dataset change, production retrieval change, change to the committed v2 result files, or `env/.env` access.
+
 ## Definition of Done (master prompt §11)
 
 - [x] Product documentation exists (`PRODUCT.md`, `docs/PRD.md`)
