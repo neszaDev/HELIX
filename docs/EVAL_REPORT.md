@@ -98,7 +98,7 @@ Readable answerable cases by chunking (top 10 ranked, product `top_k` = 5):
 | **400 / 60 (default)** | 53 | 0.6554 | 0.9261 | 0.9925 | 0.9173 | 0.7682 | 0.8438 | 0.8407 | 0.3383 | 0.2925 | 0.797 |
 | 700 / 100 | 51 | 0.6554 | 0.9223 | 0.9962 | 0.9135 | 0.7719 | 0.8485 | 0.8422 | 0.3263 | 0.2837 | 0.8045 |
 
-A random ranking would score doc recall@1 ≈ 0.057 and @5 ≈ 0.27 (`chance_doc_recall@k`, every setting). The three settings differ by at most 0.017 on any recall: one or two cases. That is not enough to rank them, so the default stays 400/60. They are close by construction: 33 of 35 documents chunk identically at 400/60 and 700/100 (only documents 26 and 27 differ), 22 of 35 at 200/30 and 400/60, and each Kanok document is a single chunk in all three.
+A random ranking would score doc recall@1 ≈ 0.057 and @5 ≈ 0.27 (`chance_doc_recall@k`, every setting). The three settings differ by at most 0.017 on the recalls in the table (one or two cases); off the table the spread is larger at @3 (doc recall 0.0213, evidence recall 0.0376: three to five cases) and evidence recall@1 (0.02). That is not enough to rank them, so the default stays 400/60. They are close by construction: 33 of 35 documents chunk identically at 400/60 and 700/100 (only documents 26 and 27 differ), 22 of 35 at 200/30 and 400/60, and each Kanok document is a single chunk in all three.
 
 doc recall@1 has a ceiling below 1: 28 of the 133 readable answerable cases have more than one relevant document, and one rank can hold only one of them, so the best possible doc recall@1 is 0.8885. At least one relevant document is first in 0.7594 of cases.
 
@@ -128,7 +128,7 @@ By category at 400/60 (answerable cases only):
 | thai (readable) | 6 | 0.75 | 1.0 | 1.0 | 0.5 | 0.9167 | 0.871 |
 | boundary | 13 | 0.4231 | 0.9231 | 0.9231 | 0.3846 | 0.6585 | 0.7186 |
 
-By tenant at 400/60: bricklore (116 answerable) doc recall@5 0.9411, kept 0.829, MRR 0.8583; kanok (17 readable answerable) 0.8235, kept 0.3529, MRR 0.7451. Kanok has only 8 chunks, fewer than the 10 ranked, so its chance recall@5 is 0.625: its numbers are weak evidence. By query language: en 126 answerable (recall@5 0.922), mixed 5 (1.0), th 2 readable (1.0).
+By tenant at 400/60: bricklore (116 answerable) doc recall@5 0.9411, kept 0.829, MRR 0.8583; kanok (17 readable answerable) 0.8235, kept 0.3529, MRR 0.7451. Kanok has only 8 chunks, fewer than the 10 ranked, so its chance recall@5 is 0.625: its numbers are weak evidence. By query language: en 126 answerable (recall@5 0.922), mixed 5 (1.0), th 2 readable (1.0). "Readable" means at least one known token: the readable Thai-language queries keep only digits or punctuation (`v2-me-011` `20`, `v2-th-007` `3 , 000`, `v2-na-014` `0 %`), and the readable `thai`-category cases rank on Latin SKUs such as `kn-fc12`. Their Thai words are still `[UNK]`, so these numbers do not show Thai being understood.
 
 Threshold sweep at 400/60 (readable answerable cases grounded vs. readable no-answer and hidden-answer cases rejected):
 

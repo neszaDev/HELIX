@@ -255,10 +255,15 @@ def run_targets(ctx: Ctx, nodes: Sequence[str]) -> dict[str, Any]:
         done = ctx.run([*PYTEST, ctx.basetemp, f"--junitxml={xml}", *nodes])
     except subprocess.TimeoutExpired:
         return {"timeout": True, "duration_s": round(time.monotonic() - start, 1)}
-    outcomes = parse_junit(xml, nodes) if xml.exists() else {}
+    junit_error = ""
+    try:
+        outcomes = parse_junit(xml, nodes) if xml.exists() else {}
+    except ET.ParseError as e:  # a child cut short mid-write: nothing in it is attributable
+        outcomes, junit_error = {}, f"junit report unreadable: {e}"
     xml.unlink(missing_ok=True)
     return {
         "timeout": False,
+        "junit_error": junit_error,
         "exit_code": done.returncode,
         "duration_s": round(time.monotonic() - start, 1),
         "outcomes": outcomes,
@@ -335,6 +340,8 @@ def _check_baseline(
     report["outcomes"] = _summary(result.get("outcomes", {}), ctx.scrub)
     if result["timeout"]:
         report["problems"].append("baseline run timed out")
+    if result.get("junit_error"):
+        report["problems"].append(result["junit_error"])
     bad = [n for n, o in result.get("outcomes", {}).items() if o["state"] != "passed"]
     if bad:
         report["problems"].append(f"not passing on the unmodified copy: {bad}")
@@ -365,12 +372,17 @@ def _mutate_copy(ctx: Ctx, m: Mutation) -> dict[str, Any]:
             "status": "ERROR",
             "reason": f"edit changed {changed}, expected {sorted(m.files)}",
         }
-    code, collected = collect(ctx, sorted({n.split("::")[0] for n in m.tests}))
+    try:
+        code, collected = collect(ctx, sorted({n.split("::")[0] for n in m.tests}))
+    except subprocess.TimeoutExpired:
+        return out | {"status": "ERROR", "reason": f"collection timed out after {ctx.timeout:g}s"}
     out["collect_check"] = {"exit_code": code, "collected": len(collected)}
     result = run_targets(ctx, m.tests)
     out |= {k: v for k, v in result.items() if k != "outcomes"}
     if result["timeout"]:
         return out | {"status": "ERROR", "reason": f"timed out after {ctx.timeout:g}s"}
+    if result["junit_error"]:
+        return out | {"status": "ERROR", "reason": result["junit_error"]}
     out["outcomes"] = _summary(result["outcomes"], ctx.scrub)
     files = {n.split("::")[0] for n in m.tests}
     status, reason = classify(result["outcomes"], m.expect, result["exit_code"], files)

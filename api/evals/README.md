@@ -66,7 +66,7 @@ any real enterprise workload and its numbers are not a claim about one.
 | `bricklore` (European building-materials retailer, EUR) | 27 (01–08 are copies of the demo docs) | en | 25 `READY`, 1 `FAILED`, 1 `PROCESSING` |
 | `kanok` (Thai building-materials retailer, THB) | 8 | 6 th, 2 en | 8 `READY` |
 
-36 files (35 documents + manifest), 57,788 bytes of text. `*.pdf.txt` files are rendered to PDF
+36 files: 35 documents (57,788 bytes of text) and the manifest (6,815 bytes). `*.pdf.txt` files are rendered to PDF
 by `app.cli.pdf.text_pdf` before extraction, so they go through the PDF path. Every Kanok document
 starts with the synthetic-document disclaimer in English and Thai. Documents 26 and 27 are long
 so that chunk sizes of 400 and 700 tokens give different chunk sets

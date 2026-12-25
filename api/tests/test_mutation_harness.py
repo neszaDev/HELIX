@@ -1,8 +1,10 @@
 """Self-tests for the retrieval mutation harness (evals/mutation), on a tiny fixture project."""
 
+import dataclasses
 import json
 import re
 import tempfile
+import xml.etree.ElementTree as ET
 from collections import Counter
 from pathlib import Path
 from typing import Any
@@ -14,7 +16,9 @@ from evals.mutation import harness
 from evals.mutation.mutations import (
     BENCH,
     LINUX,
+    MATCHES,
     MUTATIONS,
+    RECONCILE,
     EditJson,
     Mutation,
     MutationError,
@@ -281,6 +285,29 @@ def test_a_timeout_is_an_error(project: Path) -> None:
     assert row["cleanup"] == "removed"
 
 
+def test_a_module_that_hangs_on_import_is_an_error_and_still_reported(project: Path) -> None:
+    hang = Sub("app/calc.py", "LIMIT = 10", "LIMIT = __import__('time').sleep(120) or 10")
+    r = go(project, [mut("hang", hang), mut("gt", GT)], timeout=15)
+    assert [row["status"] for row in rows(r)] == ["ERROR", "CAUGHT"], rows(r)
+    assert "timed out" in rows(r)[0]["reason"] and rows(r)[0]["cleanup"] == "removed"
+
+
+def test_an_unreadable_junit_file_is_an_error_not_a_crash(
+    project: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    real, calls = harness.parse_junit, []
+
+    def truncated(xml: Path, nodes: Any) -> dict[str, dict[str, str]]:
+        calls.append(xml)
+        if len(calls) > 1:  # the baseline reads its file; the mutation's is cut short
+            raise ET.ParseError("no element found: line 1, column 0")
+        return real(xml, nodes)
+
+    monkeypatch.setattr(harness, "parse_junit", truncated)
+    row = rows(go(project, [mut("gt", GT)]))[0]
+    assert row["status"] == "ERROR" and "junit" in row["reason"], row
+
+
 def test_a_failing_baseline_stops_every_mutation(project: Path) -> None:
     (project / "tests" / "test_calc.py").write_text(TESTS.replace("not over(9)", "over(9)"))
     applied: list[Path] = []
@@ -437,3 +464,14 @@ def test_catalog_matches_this_checkout() -> None:
     assert [m.id for m in MUTATIONS if m.platform] == ["score-drift"]
     assert LINUX == benchmark.RESULTS_PLATFORM
     assert harness.platform_tag() == benchmark.platform_tag()
+
+
+def test_score_drift_is_invisible_to_every_platform_free_check() -> None:
+    """score-drift is Linux-only because no check but the strict one may see it: the platform-free
+    tests must pass with its edit applied, or a macOS SKIPPED would hide a guard that runs there."""
+    drift = next(m for m in MUTATIONS if m.id == "score-drift")
+    probe = dataclasses.replace(
+        drift, tests=(f"{MATCHES}[400-60]", f"{RECONCILE}[400-60]"), expect="x", platform=None
+    )
+    row = rows(harness.run(harness.API_DIR, [probe], extra=(), facts=None))[0]
+    assert row["status"] == "NOT_CAUGHT", row

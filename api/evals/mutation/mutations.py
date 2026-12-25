@@ -138,7 +138,8 @@ def flip_case_metric(d: dict[str, Any]) -> None:
 
 
 def shift_score(d: dict[str, Any]) -> None:
-    hit = d["cases"][0]["retrieved"][0]
+    # The last hit: rank 1 is cross-checked by best_score on every platform; rank 10 by nothing.
+    hit = d["cases"][0]["retrieved"][-1]
     hit["score"] = round(hit["score"] + 1e-4, 4)
 
 
@@ -307,11 +308,12 @@ MUTATIONS: tuple[Mutation, ...] = (
     ),
     Mutation(
         "score-drift",
-        "one committed retrieved score shifted by 1e-4 (only the strict test sees it)",
-        "committed scores that the model no longer produces would pass; only the strict "
-        "byte-for-byte test can see it, and it runs on Linux aarch64 only",
+        "the rank-10 committed score of one case shifted by 1e-4 (only the strict test sees it)",
+        "committed scores that the model no longer produces would pass; below rank 1 no "
+        "platform-free check reads a score, so only the strict byte-for-byte test, which runs "
+        "on Linux aarch64 only, can see it",
         (result_rel("c400-o60"),),
-        EditJson("c400-o60", shift_score, "cases[0].retrieved[0].score + 0.0001"),
+        EditJson("c400-o60", shift_score, "cases[0].retrieved[-1].score + 0.0001"),
         (f"{BENCH}::test_committed_scores_reproduce_exactly[400-60]",),
         r"400/60: committed file differs",
         platform=LINUX,

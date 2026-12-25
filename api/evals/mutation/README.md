@@ -78,9 +78,14 @@ assertion diffs short.
 
 ## Platforms
 
-`score-drift` shifts one committed score by 1e-4. Only
+`score-drift` shifts the rank-10 committed score of one case by 1e-4. Only
 `test_committed_scores_reproduce_exactly` can see that change, and that test runs on Linux
-aarch64 only, where the committed scores were made. Elsewhere the mutation is reported as
+aarch64 only, where the committed scores were made. Rank 1 would not do: every platform checks
+each row's `best_score` against its rank-1 score, so a rank-1 shift fails
+`test_committed_summaries_reconcile_with_their_cases` on macOS too.
+`test_score_drift_is_invisible_to_every_platform_free_check` keeps it that way. (Until
+2026-12-25 the edit shifted rank 1; the historical record shows the reconcile test catching it
+on macOS.) Elsewhere the mutation is reported as
 `SKIPPED`, with its reason. A macOS run therefore shows 17 `CAUGHT` and 1 `SKIPPED`, never 18
 `CAUGHT`.
 
@@ -186,3 +191,10 @@ Then confirm that the report shows `CAUGHT`, and run the self-tests:
   earlier.
 - The model cache (`MODELS_DIR`) is shared read-only by every copy and is not hashed. The model
   loads with `local_files_only`.
+- SIGTERM and SIGHUP exit through the copy's `finally`, but no self-test sends a signal. An
+  interrupt during `rmtree` itself can leave a `helix-mutation-*` directory in the temp dir.
+- The child environment has no `LANG` or `LC_*`. The benchmark reads its Thai dataset with the
+  platform default encoding, which is UTF-8 on macOS and in the image (Python 3.12).
+- `source_digest` hashes every file under `api/`, the exported reports in
+  `evals/results/mutation-runs/` included, so it matches the tree of the commit the run was made
+  on, not a later commit that adds the export.
