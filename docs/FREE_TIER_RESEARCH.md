@@ -1,5 +1,43 @@
 # HELIX AI: free-tier hosting research
 
+## Reassessment (2026-12-30)
+
+This current summary supersedes the provider recommendations in the historical 2026-12-21 research below. It is a feasibility review only; no service was provisioned.
+
+### Measured HELIX footprint and requirements
+
+- The warmed local API used about **312 MiB RSS** during E2E activity. This is one local sample, not a peak-load measurement.
+- The production API container held about **354 MiB** of Python environment and **65 MiB** of embedding model files. A Vercel bundle therefore starts around **419 MiB before application/runtime packaging**; its 500 MB uncompressed Python function limit must be verified with an actual deployment build.
+- Uploaded files and vectors currently live in PostgreSQL. Ingestion runs synchronously within the upload request; the code has no queue or background worker.
+- The fake provider remains the zero-key default. It is deterministic and does not provide general-purpose language generation.
+
+### Current options
+
+| Provider path | Current published allowance | HELIX fit and failure mode |
+| --- | --- | --- |
+| **Vercel Hobby + Supabase Free** | Vercel: 4 active CPU-hours, 360 GB-hours memory, 1M function invocations, 100 GB fast transfer; Python functions 2 GB / 1 vCPU, max 300 seconds, 500 MB uncompressed. Supabase: 500 MB database, 500 MB shared RAM, 5 GB egress; inactive projects may pause after a week. | Closest managed match for Next.js + Python API, but Services are Beta and Python package size is close to the limit. Supabase data persists through normal inactivity pausing, but the project may need waking. A durable worker still needs implementation and a compatible free execution service. Exceeding Hobby allowances can pause Vercel features; no usage overage should be assumed safe. |
+| **Render Free + PostgreSQL elsewhere** | Web: 512 MB RAM, 0.1 CPU, 750 free instance-hours per workspace monthly; sleeps after 15 minutes idle and typically takes about one minute to wake. Free local filesystem is ephemeral. Free Render Postgres: 1 GB, expires after 30 days, no backups. | Not suitable for durable demo data or a background worker. The measured API already uses about 312 MiB after warm activity, leaving limited headroom on 512 MB. Render has no free background worker plan. |
+| **OCI Always Free VM running Compose** | 2 OCPU and 12 GB RAM total (1,500 OCPU-hours and 9,000 GB-hours monthly), 200 GB combined boot/block storage, five volume backups, and 10 TB outbound data per month. | Can host current containers and PostgreSQL/pgvector on persistent disk, and has room for a worker after a design change. Oracle may reclaim instances under its seven-day idle criteria; host capacity is not guaranteed. Signup requires card-based identity verification, and the VM has no production SLA. It is the closest technical match but carries infrastructure and reliability work. |
+| **Hugging Face Spaces Docker** | CPU Basic is listed as 2 vCPU / 16 GB RAM / 50 GB non-persistent disk, but current docs say Docker or Gradio compute Spaces require a paid plan to create. | Not a zero-dollar option for this Docker app under current account terms. The instance sleeps after about 48 hours of inactivity on free CPU hardware, and disk is not persistent. |
+
+The OCI allowance above is enough for one 2-OCPU, 12-GB VM for a 30-day month (about 1,440 OCPU-hours and 8,640 GB-hours), with little allowance left. Its idle-reclamation policy, home-region availability, and manual operations make it a prototype candidate rather than a production recommendation. Oracle states that signup uses a payment card for identity checks; it may place a temporary authorization hold.
+
+### Recommendation
+
+No managed free-tier combination has been verified to satisfy the current requirements together: reliable public availability, persistent PostgreSQL data, current Python/embedding packaging, and durable background ingestion. Do not deploy yet. First decide and approve a durable worker/queue architecture; then prototype OCI Compose or verify Vercel/Supabase package limits without creating billable resources.
+
+### Official sources checked
+
+- [Vercel Hobby allowances](https://vercel.com/docs/plans/hobby), [Function limits](https://vercel.com/docs/functions/limitations), [Services](https://vercel.com/docs/services), [Services pricing and limits](https://vercel.com/docs/services/pricing)
+- [Supabase pricing](https://supabase.com/pricing), [Free project pause policy](https://supabase.com/docs/guides/platform/free-project-pausing), [pgvector extension](https://supabase.com/docs/guides/database/extensions/pgvector)
+- [Render free services and Postgres limits](https://render.com/docs/free), [Render compute plans](https://render.com/docs/compute-plans)
+- [OCI Always Free resources](https://docs.oracle.com/en-us/iaas/Content/FreeTier/freetier_topic-Always_Free_Resources.htm), [OCI signup FAQ](https://www.oracle.com/cloud/free/faq/)
+- [Hugging Face Spaces overview](https://huggingface.co/docs/hub/spaces-overview), [Spaces pricing](https://huggingface.co/pricing)
+
+---
+
+## Historical research (2026-12-21; superseded above)
+
 Researched 2026-12-21 from official provider pages only. Every number links to the page it came from. Pages change without notice: re-check before launch.
 
 **Hard rule: $0/month.** Categories used below:

@@ -148,6 +148,8 @@ docs/                Product, architecture, development, evaluation, and roadmap
 - [Architecture](docs/ARCHITECTURE.md)
 - [Development](docs/DEVELOPMENT.md)
 - [Roadmap and status](docs/ROADMAP.md)
+- [Deployment feasibility](docs/DEPLOYMENT.md)
+- [Free-tier research](docs/FREE_TIER_RESEARCH.md)
 - [Database design](docs/DATABASE.md)
 - [API design](docs/API.md)
 - [Evaluation report](docs/EVAL_REPORT.md)

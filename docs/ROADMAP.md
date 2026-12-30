@@ -21,11 +21,13 @@ This is the current implementation status for the public portfolio documentation
 - Evaluation results are limited by synthetic corpora, provider quotas, and incomplete real-model suite coverage. See the evaluation report before drawing conclusions from scores.
 - No license has been selected. Public visibility does not grant reuse rights.
 - No independent security review, certification, or production operations exercise has been completed.
+- No verified zero-cost deployment path currently satisfies persistent data, reliable API access, and background ingestion together. See [deployment feasibility](DEPLOYMENT.md) and [free-tier research](FREE_TIER_RESEARCH.md).
 
 ## Next engineering milestones
 
 ### In progress / next
 
+- Design a durable ingestion queue and worker lifecycle. This is the first architectural decision needed before a public deployment can meet the background-processing requirement.
 - Improve retrieval behavior on harder no-answer and cross-tenant cases, then add a broader multilingual embedding strategy.
 - Expand reproducible answer and agent evaluations, including a complete run of approval cases with a configured real model.
 - Improve chat answer rendering and make retrieval limitations clearer in the user experience.

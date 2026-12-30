@@ -1,6 +1,40 @@
-# HELIX AI — Deployment Strategy
+# HELIX deployment feasibility
 
-The budget is **$0/month** with no card, no trials and no credits. The provider comparison, with official sources and every limit, is in [FREE_TIER_RESEARCH.md](FREE_TIER_RESEARCH.md); this file keeps only the decision and the runbook. Nothing here is provisioned without the author's approval (master prompt rule 15).
+## Current status (2026-12-30)
+
+HELIX has **no public deployment**. No provider has been selected or provisioned. The previous sections of this document are a preserved planning draft; they are not a current runbook and must not be used to create services. The free-tier assessment below replaces its earlier Vercel/Neon/Render recommendations.
+
+### Product requirements versus current implementation
+
+- The default `fake` model is offline and usable without an AI key. It produces deterministic test/demo responses, not general-purpose generative answers.
+- Files and vectors currently live in PostgreSQL. Document extraction, chunking, and embedding run inside the upload request; there is **no background job queue or worker** yet.
+- A warmed API process used about 312 MiB RSS in the local E2E stack. Its production Python environment occupied about 354 MiB and bundled embedding weights about 65 MiB. Those local measurements are indicative, not host load tests.
+- Registration defaults to enabled, and the default session secret and cookie settings are development values. Any public instance needs explicit production values, registration/quota policy, HTTPS cookie configuration, and a reviewed secret rotation and backup plan.
+
+### Free hosting assessment
+
+| Option | Actual fit for HELIX | Key constraints |
+| --- | --- | --- |
+| Vercel Hobby + Supabase Free | Best managed candidate for the current Next.js + FastAPI shape, but not ready to deploy | Vercel Services are still Beta; Hobby includes 4 active CPU-hours, 360 GB-hours provisioned memory, 1M invocations, and 100 GB fast transfer. Function limits include 2 GB / 1 vCPU, 300 seconds, and a 500 MB uncompressed Python bundle. The measured API dependencies plus model already occupy roughly 419 MiB before application code/runtime packaging, so the bundle needs a real build-size check. Supabase Free offers 500 MB database, 500 MB shared RAM, 5 GB egress, and pauses inactive projects after a week. There is no current durable ingestion worker. |
+| Render Free + external PostgreSQL | Not suitable for persistent public demo data | Free web compute is 512 MB and 0.1 CPU, sleeps after 15 idle minutes and takes about a minute to wake. Filesystem is ephemeral; free Postgres is 1 GB but expires after 30 days, has no backups, and there is no free background worker plan. |
+| OCI Always Free VM | Closest technical match for the existing Compose topology, with operational/reliability caveats | Current allowance is 2 OCPU and 12 GB RAM (1,500 OCPU-hours and 9,000 GB-hours per month), 200 GB total block storage including boot disks, and 10 TB monthly outbound transfer. It can host Docker, PostgreSQL/pgvector, web/API, and a future worker on persistent disk. Oracle can reclaim an Always Free VM after seven days below its CPU/network/memory thresholds; regional capacity can be unavailable. Signup requires payment-card identity verification. It has no production SLA and requires host hardening, TLS, backups, monitoring, and maintenance. |
+
+**Decision:** there is no currently verified managed free plan that meets all requirements, especially durable background processing and persistent data without operational risk. Do not deploy from this repository yet. The least disruptive candidate to prototype later is OCI Always Free running Compose, after an approved durable worker design and a measured ARM deployment test. Vercel + Supabase remains a possible managed alternative only if a Vercel Services build proves the Python bundle fits and ingestion gets a durable background execution path.
+
+Current provider sources: [Vercel Hobby](https://vercel.com/docs/plans/hobby), [Vercel Function limits](https://vercel.com/docs/functions/limitations), [Vercel Services](https://vercel.com/docs/services), [Supabase pricing](https://supabase.com/pricing), [Supabase pause policy](https://supabase.com/docs/guides/platform/free-project-pausing), [Render free limits](https://render.com/docs/free), and [OCI Always Free resources](https://docs.oracle.com/en-us/iaas/Content/FreeTier/freetier_topic-Always_Free_Resources.htm).
+
+### Release blockers
+
+1. A durable document-processing job/worker path is not implemented. Choosing its queue and worker lifecycle changes the architecture, so it needs an explicit design approval before code changes.
+2. Production environment values and controls must be selected and verified. Do not expose the app with development defaults.
+3. A deployment target must pass a build/package-size test, persistence/restore exercise, cold-start test, and public workflow verification. None has run.
+4. The CI workflow now watches pushes to both the default branch `m9-deploy-readiness` and `main`. Production deployment remains restricted to CI completions from `main` and is not configured.
+
+---
+
+## Historical planning draft (superseded; do not provision from below)
+
+The original planning draft below used provider limits and deployment assumptions collected on 2026-12-21. It remains for history; those limits, features, and proposed steps have not all been revalidated.
 
 ## 1. Decision summary
 
