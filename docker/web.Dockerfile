@@ -7,6 +7,8 @@ RUN pnpm install --frozen-lockfile
 
 FROM deps AS build
 COPY . .
+# Keep the runtime image copy valid when the app has no static public assets.
+RUN mkdir -p public
 # Rewrites are resolved at build time (next.config.ts), so the API origin is a build arg.
 ARG API_ORIGIN
 ENV API_ORIGIN=$API_ORIGIN NEXT_TELEMETRY_DISABLED=1

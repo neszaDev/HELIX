@@ -52,7 +52,7 @@ jobs:
       PACE_S: ${{ inputs.pace_s }}
     steps:
       - uses: actions/checkout@v7
-      - uses: astral-sh/setup-uv@v10
+      - uses: astral-sh/setup-uv@v10.4.2
       - run: uv sync --frozen
       - uses: actions/cache@v6
         with:
