@@ -1,113 +1,153 @@
-# HELIX AI
+# HELIX
 
-**A support-agent workspace that answers from company documents with page-level citations, looks up orders with allowlisted tools, and cannot create a ticket until a human signs it off.**
+**An AI support workspace that grounds answers in company documents, records agent actions, and requires human approval before creating a ticket.**
 
-HELIX AI is a portfolio project. It shows how to build a production-minded AI system on a $0 budget: a retrieval-augmented agent you can audit step by step, with a human approval gate, evaluations that are measured rather than claimed, and tenant isolation enforced on the server.
+HELIX is an engineering portfolio project exploring how retrieval, tool-using agents, and operational controls fit into a full-stack product. It uses a fictional retailer and synthetic demo data. It is not a hosted service or a production readiness claim.
 
-![Chat with the live permit: the agent has asked to create a ticket and waits at the sign-off gate](docs/screenshots/chat-approval-1440.png)
+> **Demo:** Coming soon. HELIX has no verified public deployment. Run the application locally with Docker Compose.
 
-<sub>Screenshots come from the local Docker Compose stack with the offline `fake` model. The fake model answers by echoing the retrieved passage, which is why answers read like the source document. Real-model runs use Groq's free tier (see [Evaluation](#measured-quality)).</sub>
+## Product tour
 
-## What it does
+The screenshots below show the current local implementation using synthetic demo data. Model output depends on the configured provider; the default `fake` provider is deterministic and offline. Some chat and approval screens show recorded demo runs.
 
-- **Answers with verified citations.** Policy PDFs are parsed, chunked and embedded locally. Retrieval is pgvector similarity, with a threshold measured on a labelled set. Every citation code (`DOC-01 p.1`) is checked against the passages actually retrieved, and opens the exact passage. If nothing clears the threshold, the agent says the knowledge base doesn't cover the question instead of guessing.
-- **An agent you can audit.** The agent is a LangGraph graph with an allowlist of tools: `search_knowledge`, `lookup_product`, `get_order_status` and `create_support_ticket`. Arguments are validated and permission-checked. Every step, tool call, token count and latency is persisted and shown live as a "permit" beside the chat.
-- **Human approval for writes.** Creating a ticket interrupts the graph (state is checkpointed in Postgres) and opens a sign-off gate. Approve or reject, with an optional note. Decisions are idempotent: approving twice returns the same ticket.
-- **Evaluations.** There are retrieval, answer and agent suites, with an LLM judge for faithfulness. The scoreboard compares each run with its baseline. A partial run stops honestly on quota and never invents a score.
-- **Operations.** A dashboard shows runs, success rate, p95 latency, tokens and pending approvals. Per-user and global quotas apply. When the live model is unavailable, visitors can replay recorded runs, clearly labelled as recordings.
+| Overview and run analytics | Knowledge management |
+| --- | --- |
+| ![Dashboard with run activity, latency and knowledge health](docs/assets/screenshots/dashboard-1440.png) | ![Knowledge documents with ingestion status](docs/assets/screenshots/knowledge-1440.png) |
 
-| Cited answer and passage viewer | Run trace | Evaluation scoreboard |
-|---|---|---|
-| ![](docs/screenshots/citation-1440.png) | ![](docs/screenshots/run-1440.png) | ![](docs/screenshots/evaluation-1440.png) |
-| **Dashboard** | **Knowledge base** | **Approval at 390 px** |
-| ![](docs/screenshots/dashboard-1440.png) | ![](docs/screenshots/knowledge-1440.png) | ![](docs/screenshots/chat-approval-390.png) |
+| Chat answer and citations | Agent run trace |
+| --- | --- |
+| ![Chat answer with source citations](docs/assets/screenshots/chat-answer-1440.png) | ![Agent run details and tool trace](docs/assets/screenshots/run-1440.png) |
+
+| Human approval | Evaluation details |
+| --- | --- |
+| ![Ticket proposal waiting for human approval](docs/assets/screenshots/chat-approval-1440.png) | ![Retrieval evaluation metrics](docs/assets/screenshots/evaluation-1440.png) |
+
+![Account and AI configuration settings](docs/assets/screenshots/settings-1440.png)
+
+## What HELIX does
+
+- **Document-grounded chat:** accepts PDF and TXT files, extracts text by page, chunks and embeds it, then retrieves tenant-scoped passages with pgvector.
+- **Citations:** answers can cite document codes and pages. A deterministic validator removes references that were not in the retrieved set.
+- **Auditable agent workflow:** a LangGraph agent can search knowledge, look up products or orders, and propose a support ticket through an allowlisted tool registry.
+- **Human approval for writes:** ticket creation pauses for a user decision. The graph checkpoint is stored in PostgreSQL and an approved write is idempotent.
+- **Evaluation and operations:** retrieval and answer/agent evaluation flows, run traces, provider usage, approval state, and dashboard activity metrics are persisted.
+- **Administration:** session-based sign-in, organization scoping, roles, quotas, AI settings, and a read-only seeded demo workspace.
 
 ## Architecture
 
 ```mermaid
 flowchart LR
-  B[Browser] -->|same origin /api| W[Next.js 16 App Router]
-  W -->|rewrite /api/*| A[FastAPI]
-  A --> G[LangGraph agent]
-  G -->|allowlisted tools| T[(Postgres 17 + pgvector)]
-  G -->|checkpoints| T
-  A -->|fastembed bge-small, in-process| E[Embeddings]
-  G -->|provider abstraction| L{LLM}
-  L --> Q[Groq free tier]
-  L --> O[Ollama, local]
-  L --> F[Fake, offline and tests]
+  U[Browser] -->|same-origin requests| W[Next.js 16 frontend]
+  W -->|/api rewrite| A[FastAPI API]
+  A -->|session and role checks; org-scoped services| M[Application modules]
+  M --> I[Ingestion and embeddings]
+  M --> R[RAG retrieval and citations]
+  M --> G[LangGraph agent and allowlisted tools]
+  I --> DB[(PostgreSQL 17 + pgvector)]
+  R --> DB
+  G --> DB
+  G --> L{LLM provider}
+  L --> F[Fake: offline default]
+  L --> O[Ollama: optional local]
+  L --> Q[Groq: optional external API]
 ```
 
-- **Frontend:** Next.js 16 (App Router, Cache Components), React 19, Tailwind 4, shadcn/Radix. A streaming SSE client resumes by polling if the connection drops.
-- **Backend:** FastAPI, SQLAlchemy 2 (async), Alembic, Pydantic. Agent orchestration is LangGraph with a Postgres checkpointer.
-- **Data:** Postgres 17 with pgvector. Uploaded files live in Postgres too, so there is no extra storage provider.
-- **Design:** a "Permit to Work" interface language. ISO 7010-style signs mark state: a square for reads, a triangle for approvals, a circle-slash for failures. See [DESIGN.md](DESIGN.md).
+The current local runtime is Docker Compose: web, API, and PostgreSQL with pgvector. Ollama is optional. Model providers are configurable; Groq requires the developer to supply a key. See [architecture details](docs/ARCHITECTURE.md) and the [RAG flow](docs/ARCHITECTURE.md#rag-pipeline).
 
-Further documents: [PRD](docs/PRD.md), [architecture](docs/ARCHITECTURE.md), [database](docs/DATABASE.md), [API](docs/API.md), [ADRs](docs/ADR.md) and [progress log with evidence](docs/PROGRESS.md).
+### RAG in brief
 
-## Security model
+1. Validate a PDF or TXT upload and extract text, preserving PDF page numbers.
+2. Normalize and split text into token-bounded chunks, then embed with FastEmbed `BAAI/bge-small-en-v1.5` (384 dimensions).
+3. Store chunk text and vectors in PostgreSQL. At query time, embed the question and retrieve top-k ready chunks scoped to the caller’s organization.
+4. Pass qualifying passages as untrusted context to the configured chat model.
+5. Validate citations against the retrieved passage set before persisting the answer.
 
-- Organisation, user and role come from the server session only. Any ID from another organisation returns 404.
-- The LLM never writes SQL. Tools are allowlisted, schema-validated, scoped to the organisation and time-limited. Writes require human approval.
-- Session cookies are `HttpOnly` and `SameSite=Lax` (and `Secure` in production). Unsafe requests also need a CSRF token. Passwords are hashed with Argon2.
-- Uploads are checked by their content, not their extension: a renamed executable is rejected. Size and page limits apply.
-- Instructions injected inside a document cannot bypass approval (tested).
-- Logs carry no secrets and no document text. CI runs gitleaks, and a script checks the production client bundle for secret patterns.
+### Agent workflow
 
-## Measured quality
+The LangGraph state machine chooses from four tools: `search_knowledge`, `lookup_product`, `get_order_status`, and `create_support_ticket`. Tool arguments are schema-validated and permissions are checked using server-derived user and organization context. A ticket write interrupts the graph for approval; read tools do not. Run and tool-call records make the path inspectable in the UI.
 
-Every figure comes from a committed results file or a recorded run. The full method and limits are in **[docs/EVAL_REPORT.md](docs/EVAL_REPORT.md)**.
+## Technology
 
-- **Retrieval** (60 labelled questions, deterministic): recall@5 1.0, MRR 0.925. At the chosen similarity threshold of 0.60, 98% of answerable questions are grounded and 90% of unanswerable ones are rejected (balanced 0.94, against 0.5 for the untuned 0.35).
-- **Agent suite** (22 cases, Groq `openai/gpt-oss-20b`, one stored run): tool selection accuracy 1.0, tool execution success 1.0, approval gate compliance 1.0.
-- **Answers** (all 24 cases, run `df57d3a6`, committed): citation correctness 0.9583 (23 of 24; the miss is a run that failed with no answer), faithfulness 1.0 over the 19 judged answerable cases. Most calls went to the fallback `openai/gpt-oss-120b`.
-- **Not yet measured:** one complete real-model run of every suite. The free quota has stopped each attempt so far; the latest reached 8 of the 22 agent cases.
+| Area | Implementation |
+| --- | --- |
+| Web | Next.js 16 App Router, React 19, TypeScript, Tailwind CSS 4 |
+| API | FastAPI, Python 3.12, Pydantic, SQLAlchemy async |
+| Agent | LangGraph with persisted PostgreSQL checkpoints |
+| Database | PostgreSQL 17, pgvector, Alembic migrations |
+| Embeddings | FastEmbed, `BAAI/bge-small-en-v1.5` |
+| Providers | Offline fake provider by default; optional local Ollama or Groq |
+| Tests | Vitest, Playwright, pytest, Ruff, mypy, ESLint, TypeScript |
 
-## Run it locally
+## Run locally
 
-Requirements: Docker. No API key is needed.
+Prerequisites: Docker with Compose, Git, and (for frontend tests or direct development) Node.js 22 with pnpm 11. For backend tests or direct API development, install `uv`.
 
 ```bash
-docker compose up --build        # web on http://localhost:3000, API on :8000
+git clone https://github.com/neszaDev/HELIX.git
+cd HELIX
+cp env/.env.example env/.env
+docker compose up --build
 ```
 
-Sign in with **Demo employee** or **Demo admin**, or register your own workspace. The default model is the offline `fake` provider. Two other options:
+Open [http://localhost:3000](http://localhost:3000). The API is on port 8000 and PostgreSQL is on port 5432, bound to loopback. The API container applies Alembic migrations and seeds the fictional demo workspace at startup. Choose **Demo employee** or **Demo admin** on the sign-in page. The default model provider is `fake`, so no API key is needed.
 
-- A local model: `docker compose --profile local-llm up --build`, with `LLM_PROVIDER=ollama`.
-- Groq's free tier: put `GROQ_API_KEY` in `env/.env` (see `env/.env.example`) and set `LLM_PROVIDER=groq`.
+`env/.env` is local configuration and is ignored by Git. The tracked `env/.env.example` contains placeholders and development defaults only. For a local Ollama provider, use the `local-llm` Compose profile and configure `LLM_PROVIDER=ollama`. To use Groq, set `LLM_PROVIDER=groq` and provide `GROQ_API_KEY` in your local `env/.env`.
 
-## Tests
+See [Development](docs/DEVELOPMENT.md) for setup variants, commands, tests, and troubleshooting.
 
-| Layer | Command | Count (2026-12-22) |
-|---|---|---|
-| API unit and integration (Postgres) | `cd api && TEST_PG=postgresql+psycopg://helix:helix@localhost:15432 uv run pytest` (an isolated Postgres; the suite refuses the default :5432) | 268 |
-| Web unit (Vitest + Testing Library) | `pnpm test` | 180 |
-| End to end (Playwright, against Compose): journey, auth, knowledge, runs, evaluations, SSE reconnect, axe on every route | `pnpm e2e` | 30 |
-| Compose smoke | `scripts/smoke_compose.sh` | 16 checks |
+## Tests and checks
 
-Linting and types: `ruff`, `mypy`, `eslint` and `tsc`. CI ([ci.yml](.github/workflows/ci.yml)) runs all of the above, plus gitleaks, behind one gate job.
+```bash
+pnpm install --frozen-lockfile
+pnpm test
+pnpm lint
+pnpm typecheck
+pnpm e2e
 
-## Deployment
+cd api
+uv sync --frozen
+uv run pytest
+uv run ruff check .
+uv run ruff format --check .
+uv run mypy app
+```
 
-The planned hosting is **$0 a month, with no card on file**: Vercel Hobby (Next.js plus FastAPI as Vercel Services), Neon Free (Postgres with pgvector) and Groq Free. The runbook, environment variables, CI/CD workflows, custom-domain steps and rollback are in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
+End-to-end tests and the API integration suite expect the configured local test services; read [Development](docs/DEVELOPMENT.md) before running them. CI configuration is in [`.github/workflows/ci.yml`](.github/workflows/ci.yml).
 
-**Status: not deployed yet.** Provisioning waits for the author's approval. There is no public URL.
+## Current limitations
+
+- There is no public hosted demo or deployment.
+- The included retail policies, products, and orders are fictional demonstration data.
+- The offline fake model is useful for local flows, but it is not a real language model. Optional external providers have their own availability and quota limits.
+- The retrieval-v2 benchmark is synthetic and exposes weaknesses: multilingual Thai queries are not represented well by the current English embedding model, and the similarity threshold does not reliably reject all no-answer cases. See the limitations and full methods in [the evaluation report](docs/EVAL_REPORT.md).
+- Product and order tools use simulated database tables, not a live business system. Ingestion runs in the request and files are stored in PostgreSQL; object storage and background workers are future work.
+- The repository includes engineering controls and tests, not a security certification or independent production audit.
+
+## Roadmap
+
+The current status and next milestones are in [docs/ROADMAP.md](docs/ROADMAP.md). Existing design history is preserved in [docs/PRODUCT_ROADMAP.md](docs/PRODUCT_ROADMAP.md) and [docs/PROGRESS.md](docs/PROGRESS.md).
+
+## License
+
+No license has been selected. Public visibility on GitHub does not grant permission to reuse, modify, or redistribute the code. A license can be added after the owner chooses one; see the [GitHub license guidance](https://choosealicense.com/).
 
 ## Repository map
 
-```
-src/           Next.js app (App Router): pages, components, SSE client
-api/           FastAPI service: modules (auth, documents, ingestion, rag, agent, tools, evaluations, …), CLIs, tests
-api/evals/     datasets (retrieval, answer, agent) and committed results
-tests/e2e/     Playwright specs
-docker/        Dockerfiles and DB init
-scripts/       smoke test, screenshots, bundle secret check, API type generation
-docs/          product, architecture, API, ADRs, deployment, evaluation report, progress log
+```text
+src/                 Next.js application
+api/app/             FastAPI modules, agent, RAG, ingestion, and persistence
+api/migrations/      Alembic migrations
+api/evals/           Evaluation datasets, corpora, and recorded results
+tests/e2e/           Playwright end-to-end coverage
+docker/              Production Dockerfiles and database initialization
+docs/                Product, architecture, development, evaluation, and roadmap docs
 ```
 
-## Limits and next steps
+## Documentation
 
-- Run the full evaluation on a day with fresh free quota, and recapture the screenshots against the real model.
-- Add a harder dataset (v2): the current pages are short enough to saturate recall@5.
-- Render model markdown in the chat thread. Answers currently show raw `**bold**` markers.
-- Deploy per the runbook once approved.
+- [Architecture](docs/ARCHITECTURE.md)
+- [Development](docs/DEVELOPMENT.md)
+- [Roadmap and status](docs/ROADMAP.md)
+- [Database design](docs/DATABASE.md)
+- [API design](docs/API.md)
+- [Evaluation report](docs/EVAL_REPORT.md)

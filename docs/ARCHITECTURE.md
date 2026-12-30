@@ -1,174 +1,126 @@
-# HELIX AI — System Architecture
+# HELIX architecture
 
-Read with [ADR.md](ADR.md), [DATABASE.md](DATABASE.md) and [API.md](API.md).
+This document describes the implementation in this repository. The supported local topology is Docker Compose; the deployment diagrams from earlier planning have been removed because no public deployment is configured. See [database design](DATABASE.md), [API design](API.md), and [development instructions](DEVELOPMENT.md) for details.
 
-## 1. High-level architecture
-
-```mermaid
-flowchart LR
-  B[Browser] -->|HTTPS, one origin| E{{Vercel edge routing}}
-  E -->|/*| W[Next.js 16 app<br/>RSC pages, shadcn UI]
-  E -->|/api/*| A[FastAPI service<br/>Python 3.12]
-  W -->|server fetch with session cookie| A
-  A --> P[(Neon Postgres 17<br/>+ pgvector)]
-  A --> M[[fastembed bge-small<br/>in-process]]
-  A -->|HTTPS| G[Groq API<br/>free tier]
-  GH[GitHub Actions] -->|CI, eval, cron: reset / keep-alive / backup| P
-  GH -->|deploy| E
-```
-
-Locally, Docker Compose runs `web` (Next.js), `api` (FastAPI), `db` (`pgvector/pgvector:pg17`) and optionally `ollama` (profile `local-llm`). Next.js rewrites `/api/*` to `api:8000`, so the browser still sees one origin.
-
-## 2. Module boundaries (FastAPI, `api/app/modules`)
-
-```mermaid
-flowchart TB
-  subgraph core[core]
-    cfg[config] --- sec[security: sessions, csrf, argon2] --- deps[deps: current_user, require_admin] --- err[errors: problem+json] --- log[logging + request id]
-  end
-  auth --> core
-  documents --> ingestion
-  ingestion --> emb[infrastructure/embeddings]
-  ingestion --> store[infrastructure/storage]
-  rag --> emb
-  tools --> rag
-  tools --> biz[business data: products, orders, tickets repos]
-  agent --> tools
-  agent --> llm[infrastructure/llm: factory, circuit breaker, usage]
-  conversations --> agent
-  evaluations --> rag
-  evaluations --> agent
-  metrics --> obs[(agent_runs, tool_calls, llm_calls)]
-  showcase --> obs
-```
-
-| Module | Owns | Exposes |
-|---|---|---|
-| auth | users, sessions | `register, login, logout, current_user` |
-| documents | documents, document_files | CRUD, `get_file` |
-| ingestion | document_chunks | `ingest(doc_id)`: extract → normalise → chunk → embed → store |
-| rag | (read only) | `retrieve(org, query, k) -> list[Chunk]`, `build_context`, `validate_citations` |
-| tools | products, orders, support_tickets | the tool registry: four tools with schemas, permissions, timeouts |
-| agent | agent_runs, tool_calls, checkpoints | `run(conversation, message) -> AsyncIterator[Event]`, `resume(run, decision)` |
-| conversations | conversations, messages | the chat endpoints; delegates to agent |
-| evaluations | evaluation_runs/results | `run_suite(dataset, config)` |
-| metrics | (read only) | overview aggregates |
-| showcase | (read only) | replay of recorded runs as SSE |
-
-Rule: a module reads and writes its own tables. Others call its service functions. Infrastructure has no knowledge of modules.
-
-## 3. RAG pipeline
+## Runtime and trust boundaries
 
 ```mermaid
 flowchart LR
-  subgraph Ingestion [Ingestion, in the upload request]
-    U[Upload ≤4 MB] --> V[Validate: size, magic bytes, encrypted?, page cap]
-    V --> X[pypdf per-page text / UTF-8 decode]
-    X --> N[Normalise: NFKC, de-hyphenate, collapse whitespace, strip headers repeated on ≥50% of pages]
-    N --> C[Chunk: token windows, CHUNK_TOKENS / CHUNK_OVERLAP, split on paragraph then sentence, page kept per chunk]
-    C --> EM[Embed passages in batches of 32]
-    EM --> S[(document_chunks)]
-  end
-  subgraph Retrieval [search_knowledge tool]
-    Q[Question] --> QV[Validate 3–1000 chars] --> QE[Embed query] --> VS[pgvector top-k, org-scoped, READY docs]
-    VS --> TH{best score ≥ threshold?}
-    TH -- no --> IC[insufficient_context result]
-    TH -- yes --> CB[Context block: numbered sources with codes DOC-xx p.n]
-  end
-  CB --> GEN[LLM answer citing codes like DOC-04 p.3]
-  GEN --> CV[Citation validator: keep only codes present in retrieved set, drop the rest, flag answer if none remain]
-  CV --> OUT[Answer + citations]
+  B[Browser] -->|same origin| N[Next.js 16 App Router]
+  N -->|/api/* rewrite| F[FastAPI]
+  F --> S[Session, CSRF, role and organization checks]
+  S --> MOD[Application modules]
+  MOD --> PG[(PostgreSQL 17 + pgvector)]
+  MOD --> EMB[FastEmbed in-process]
+  MOD --> AG[LangGraph agent]
+  AG --> TOOLS[Allowlisted tools]
+  AG --> PG
+  AG --> MODEL{Configured provider}
+  MODEL --> FAKE[Fake provider: default]
+  MODEL --> OLLAMA[Ollama: optional local]
+  MODEL --> GROQ[Groq: optional external API]
 ```
 
-Grounding rules (from PRD AC3–AC4):
-- The context block marks retrieved text as untrusted data.
-- The system prompt requires citing a code for every claim taken from the documents, and an explicit "not in the knowledge base" when retrieval comes back empty.
-- The validator is deterministic. Model-written citations to anything outside the retrieved set are removed, and the event is counted in `metadata.dropped_citations`, which the eval reports.
+Compose starts `web`, `api`, and `db`; all published ports bind to loopback. The optional `ollama` service is enabled with the `local-llm` profile. Next.js rewrites `/api/*` to FastAPI so browser requests stay same-origin. `API_ORIGIN` is read by Next.js configuration when the server starts in development or when a production image is built.
 
-## 4. Agent architecture (LangGraph)
+The browser is untrusted. FastAPI validates request schemas, session and CSRF state, role requirements, and organization ownership before calling application services. Tenant IDs used by services come from the authenticated session, not from agent arguments or request-selected organization IDs. Foreign-organization resources return 404.
 
-```mermaid
-stateDiagram-v2
-  [*] --> agent
-  agent --> route
-  route --> tools: tool calls and iterations < max
-  route --> finalize: no tool calls
-  route --> finalize: iteration or token budget hit
-  tools --> approval: write tool (create_support_ticket)
-  tools --> agent: read tools done
-  approval --> execute_write: approved (resume)
-  approval --> agent: rejected (resume, tool result is "rejected by user")
-  execute_write --> agent
-  finalize --> [*]
-```
+## Frontend
 
-- **State:** `messages`, `iterations`, `token_usage`, `citations`, `run_id`, `org_id`, `user_id`, `role` (the last three come from the session and are never model-editable).
-- **agent node:** the chat model with `bind_tools(ALLOWLIST)` and a system prompt containing the tool rules and an org-specific glossary.
-- **tools node:** for each call: look the name up in the allowlist, validate the arguments with Pydantic (on failure, return the error to the model as the tool result and mark the call FAILED), check permissions, run with `asyncio.timeout(TOOL_TIMEOUT_S)`, persist the `tool_calls` row, and emit the `step` and `step_result` events.
-- **approval node:** persists the call as AWAITING_APPROVAL with an idempotency key, then calls `interrupt(payload)`. The Postgres checkpointer saves the graph, the request ends, and the run status becomes AWAITING_APPROVAL. `POST /approve` resumes with `Command(resume={"decision": "approve", ...})` on the same `thread_id`, which may run on a different serverless instance.
-- **execute_write:** `INSERT … ON CONFLICT (organization_id, idempotency_key) DO NOTHING RETURNING`, then a select. A repeated approval or a retry yields the same ticket.
-- **finalize:** citation validation, the assistant message row, `agent_runs` totals, and a **reasoning summary built deterministically from the steps** ("Searched knowledge (3 sources) → looked up ORD-1042 → proposed ticket → approved"). No hidden chain-of-thought is stored or shown, and no extra LLM call is spent.
-- **Limits:** `AGENT_MAX_ITERATIONS=6`, `AGENT_MAX_TOKENS_PER_RUN=12000`, `TOOL_TIMEOUT_S=10`, `RUN_TIMEOUT_S=120` (under the 300 s function cap and the 120 s fallback proxy cap).
+`src/app` uses the Next.js App Router. The authenticated app layout provides shared navigation and page chrome; route groups separate authenticated product pages from sign-in and registration. Current product routes include dashboard, knowledge, chat, agent runs, evaluations, and settings. UI data access uses typed API clients and server-side proxy helpers; chat consumes a streamed event response from the API.
 
-Tools:
+The frontend does not connect to PostgreSQL. Its same-origin `/api/*` calls are rewritten to FastAPI. The API schema is available at `/api/v1/openapi.json`; generated web types are maintained through the repository's API type generation script.
 
-| Tool | Args (Pydantic) | Class | Behaviour |
-|---|---|---|---|
-| `search_knowledge` | `query: str (3–500)` | read | Runs §3 retrieval; returns sources with codes |
-| `lookup_product` | `sku: str` pattern, or `query: str` | read | Exact SKU match, or name ILIKE search, top 5 |
-| `get_order_status` | `order_number: str` pattern `^ORD-\d{4}$` | read | Order, lines, delivered vs ordered, promised date |
-| `create_support_ticket` | `title, description, category (enum), priority (enum), order_number?` | write, approval | Proposal → approval → idempotent insert |
+## Backend modules
 
-The LLM never sees SQL or table names. Tools call repository functions that take `org_id` from the injected context.
+FastAPI is organized under `api/app/modules/` around capabilities:
 
-## 5. Integration architecture
+| Module | Responsibility |
+| --- | --- |
+| `auth` | Registration, login, logout, server-side sessions and current-user data |
+| `documents` | Upload validation, document records and file/chunk read endpoints |
+| `ingestion` | Text extraction, normalization, chunking and embedding pipeline |
+| `rag` | Organization-scoped vector retrieval, context assembly and citation validation |
+| `conversations` | Chat persistence and SSE entry point into the agent |
+| `agent` | LangGraph state, run lifecycle, tool execution and approval resume |
+| `tools` | Schemas and repository functions for knowledge, product, order and ticket tools |
+| `evaluations` | Retrieval, answer and agent suites, case results and baseline comparisons |
+| `metrics` | Dashboard aggregates over run, usage and knowledge records |
+| `settings` | Admin-facing provider and retrieval configuration information |
+| `showcase` | Read-only replay of selected persisted demonstration runs |
 
-- **LLM:** `infrastructure/llm/factory.py` builds a LangChain chat model for `LLM_PROVIDER ∈ {groq, ollama, fake}`. It is wrapped by `GuardedModel`, which checks the circuit breaker and the daily counter before each call, records an `llm_calls` row after it, and rotates to the next model in `LLM_FALLBACK_MODELS` on a 429. Paid providers don't exist in code.
-- **Embeddings:** `infrastructure/embeddings` loads fastembed once per process (module-level, lazy) from bundled files.
-- **Storage:** `infrastructure/storage` provides `put(doc_id, bytes)`, `get(doc_id)` and `delete(doc_id)`, with a Postgres backend.
-- **Business systems:** products, orders and tickets are simulated tables behind repository interfaces, so a real OMS adapter could replace them later without touching tools.
+`api/app/core` owns settings, security dependencies, request/error handling, rate limiting, pagination, and streaming helpers. `api/app/infrastructure` owns the async database engine, embeddings, storage abstraction, and model-provider wrappers. SQLAlchemy models are imported through `api/app/models.py`; Alembic migrations live in `api/migrations/versions/`.
 
-## 6. Streaming path
+## Database and tenant boundaries
 
-`POST /conversations/{id}/messages` → FastAPI `StreamingResponse` over an async generator → `graph.astream(..., stream_mode=["messages", "custom"])`. Token chunks become `token` events and custom writes from nodes become `step`, `approval_required` and the other events. On Vercel, Services streams the function response straight through. In the fallback, Next.js rewrites proxy the stream (120 s cap, enforced by `RUN_TIMEOUT_S`). The browser consumes it with `fetch` plus a `ReadableStream` SSE parser, not `EventSource`, because the endpoint is a POST.
+PostgreSQL 17 runs with the pgvector extension. Alembic owns schema changes. UUIDs identify records; tenant-owned rows include `organization_id` so application queries can filter directly. Database entities include organizations, users, sessions, documents and chunks, conversations and messages, agent runs, tool calls, provider-call telemetry, evaluations, simulated products/orders, and support tickets. See [DATABASE.md](DATABASE.md) for the schema and constraints.
 
-## 7. Deployment architecture
+Sessions use random browser tokens; only HMAC digests are stored. Passwords use Argon2id. Unsafe authenticated requests require a session-bound CSRF token. Authentication and organization scoping are enforced in FastAPI dependencies and repository/service queries. PostgreSQL fixed-window counters back quotas and rate limits across processes.
 
-```mermaid
-flowchart TB
-  subgraph Vercel[Vercel Hobby project: helix-ai]
-    NX[Next.js service: root]:::svc
-    PY[FastAPI service: api/]:::svc
-  end
-  CF[Cloudflare DNS, when the domain exists] -.CNAME.-> Vercel
-  Vercel --> NE[(Neon Free: main branch)]
-  PY --> GQ[Groq]
-  GHA[GitHub Actions] -->|migrate, then deploy| Vercel
-  GHA -->|cron| NE
-  classDef svc fill:#fff,stroke:#16191c
-```
+Uploaded file bytes are stored in the `document_files` table. This keeps list queries separate from payload reads, but it is not an object-storage implementation. The demo organization and its content are fictional; seeded demo documents are read-only to demo users.
 
-Fallback: the FastAPI Docker image on Render Free with `API_ORIGIN` set; Next.js rewrites `/api/*` to it. Details are in [DEPLOYMENT.md](DEPLOYMENT.md).
-
-## 8. Security boundaries
+## Document ingestion
 
 ```mermaid
 flowchart LR
-  U((Untrusted:<br/>browser input, uploaded files,<br/>retrieved document text,<br/>LLM output)) --> B1[Boundary 1: FastAPI validation<br/>Pydantic extra=forbid, size caps, CSRF, session]
-  B1 --> B2[Boundary 2: authorization<br/>role deps + org-scoped repositories]
-  B2 --> B3[Boundary 3: tool gate<br/>allowlist, arg schema, injected context, approval for writes]
-  B3 --> D[(Postgres)]
+  UP[PDF or TXT upload] --> V[Validate type, bytes, size and page limit]
+  V --> EX[Extract text per PDF page or decode TXT]
+  EX --> NO[Normalize text]
+  NO --> CH[Token-aware overlapping chunks]
+  CH --> EM[FastEmbed bge-small-en-v1.5, 384 dimensions]
+  EM --> STORE[(document_chunks: text, page, vector, metadata)]
 ```
 
-LLM output is treated exactly like user input: it can request a tool but never chooses org, user, SQL or permissions. Document text can't grant capabilities, because the tool gate ignores what the model claims.
+The upload endpoint validates file content and limits before ingestion. PDF extraction keeps page numbers; TXT chunks have no page number. Text normalization handles Unicode normalization, line-break hyphenation, whitespace, and repeated page-edge headers/footers. Chunking uses the embedding model tokenizer and configurable token size/overlap. Embeddings are generated locally with FastEmbed and stored alongside chunk text, document identity, organization, and page metadata.
 
-## 9. Scalability considerations
+Ingestion currently happens within the upload request. The service places bounds on upload size, PDF pages, extracted text, and chunk count. A failed ingestion is recorded on the document and can be retried by an authorized admin. A background queue and object storage are not implemented.
 
-| Concern | MVP | Scale-up path |
-|---|---|---|
-| Inference | Free Groq quotas, about 100–150 turns/day | A paid provider behind the same factory (needs an explicit decision) |
-| Ingestion | In-request, ≤ 4 MB | Blob client uploads plus a queue worker |
-| Vector search | HNSW, < 50k chunks | Partition by org, hybrid search, reranker |
-| Rate limits | Postgres fixed windows | Redis or Upstash |
-| Tenancy | App-level scoping | RLS as defence in depth |
-| Observability | DB tables and Vercel logs | OpenTelemetry export, LangSmith or Langfuse |
+## Retrieval and answer generation
+
+```mermaid
+flowchart TD
+  Q[User question] --> AUTH[Authenticated conversation and organization]
+  AUTH --> QE[Embed query with same FastEmbed model]
+  QE --> SEARCH[pgvector cosine search: READY documents, same organization, top-k]
+  SEARCH --> TH{Pass similarity threshold?}
+  TH -->|No qualifying passages| EMPTY[Return insufficient-context result]
+  TH -->|Qualifying passages| CTX[Build numbered context with document code and page]
+  CTX --> PROMPT[Model receives question and untrusted retrieved context]
+  PROMPT --> GEN[Generate answer]
+  GEN --> VALIDATE[Keep only citation markers matching retrieved passages]
+  VALIDATE --> OUT[Persist answer, citations and run telemetry]
+```
+
+Retrieval is initiated through `search_knowledge`, not directly by the model against the database. The query is embedded, then pgvector returns a top-k set filtered to ready documents belonging to the authenticated organization. Results below the configured similarity threshold are removed. If no result remains, the tool returns an insufficient-context response.
+
+The agent receives the retrieved context as untrusted data. The citation validator only accepts document/page references in the retrieved set, canonicalizes accepted references, and drops unknown citations. This is a consistency control; it does not prove that every natural-language claim is entailed by a cited passage. The answer evaluation suite includes a model judge for faithfulness, with limitations documented in [EVAL_REPORT.md](EVAL_REPORT.md).
+
+## Agent orchestration and approvals
+
+The graph in `api/app/modules/agent/graph.py` loops between the model and tool node until it completes or reaches an iteration/token/time limit. Its context includes user, organization, and role from the authenticated server request. The model can request only registered tools with Pydantic argument schemas:
+
+| Tool | Operation | Write behavior |
+| --- | --- | --- |
+| `search_knowledge` | Retrieve document passages | Read only |
+| `lookup_product` | Search the fictional product catalog | Read only |
+| `get_order_status` | Read a fictional order and its lines | Read only |
+| `create_support_ticket` | Prepare a support ticket | Requires human approval |
+
+The model cannot choose an organization, execute SQL, or bypass repository authorization. A proposed ticket creates an awaiting-approval tool call and interrupts the graph. LangGraph checkpoint state is stored in PostgreSQL; the approval endpoint resumes the same run. Only the approved branch executes the ticket insert, which uses an organization-scoped idempotency key. A rejection resumes without creating a ticket.
+
+Runs, tool calls, and model-call metadata are persisted for the trace UI. The public reasoning summary is assembled from action steps; hidden model chain-of-thought is not stored or shown. Provider usage records include model, token counts, latency, and status, not prompt or response contents.
+
+## Model providers
+
+`api/app/infrastructure/llm/factory.py` supports `fake`, `ollama`, and `groq`. The default is `fake`; it allows local application flow without network access but is not generative AI. Ollama is an optional local service. Groq is an optional external provider that requires a locally supplied API key and is subject to that provider's availability and quotas. FastEmbed embeddings run locally and do not use the chat provider.
+
+The provider wrapper records usage and applies a PostgreSQL-backed circuit breaker and configured quota. Provider behavior and test/evaluation evidence are described in [EVAL_REPORT.md](EVAL_REPORT.md); no full production workload or service-level performance has been measured.
+
+## Security and implementation limits
+
+- Authorization is enforced in the API from server-side session identity and organization scope.
+- CSRF protection applies to unsafe authenticated requests; session cookies are HttpOnly and SameSite, with Secure enabled in production configuration.
+- Uploads are type/content checked and bounded. Document content and model output are treated as untrusted input.
+- The tool registry limits agent capabilities, and write tools pause at an explicit human approval boundary.
+- The demo is not a production deployment, and this repository has no external security audit or certification.
+- Product/order integrations are simulated. Retrieval quality has documented shortcomings, including English-focused embeddings and imperfect no-answer rejection on the synthetic v2 benchmark.
