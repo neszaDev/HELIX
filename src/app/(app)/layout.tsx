@@ -45,7 +45,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
         <Suspense fallback={<TopBarSkeleton />}>
           <SessionBar />
         </Suspense>
-        <main id="main" tabIndex={-1} className="flex-1 px-4 py-6 outline-none! md:px-8">{children}</main>
+        <main id="main" tabIndex={-1} className="flex-1 px-4 py-6 outline-none! md:px-6 xl:px-8">{children}</main>
       </div>
     </div>
   );

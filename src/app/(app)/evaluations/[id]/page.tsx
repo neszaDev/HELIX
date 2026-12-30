@@ -7,6 +7,7 @@ import { formatDate } from "@/components/documents/format";
 import { type CaseResult, CaseTable } from "@/components/eval/CaseTable";
 import { EvalScoreboard, METRICS, type Scores } from "@/components/eval/EvalScoreboard";
 import { MetricDeltaChart } from "@/components/eval/MetricDeltaChart";
+import { PageContainer } from "@/components/shell/PageContainer";
 import { MarkBaselineButton } from "@/components/eval/RunEvalButton";
 import { Forbidden, unlessForbidden } from "@/components/Forbidden";
 import { ApiError } from "@/lib/api/problem";
@@ -43,7 +44,7 @@ export default async function EvaluationPage({ params }: { params: Promise<{ id:
   const stopped = typeof run.summary.stopped === "string" ? run.summary.stopped : null;
   const demo = user.is_demo || organization.is_demo;
   return (
-    <div className="grid max-w-6xl gap-8">
+    <PageContainer className="gap-8">
       <header className="grid gap-2">
         <Link href="/evaluations" className="w-fit text-sm text-mandatory underline underline-offset-4">
           Evaluations
@@ -77,6 +78,6 @@ export default async function EvaluationPage({ params }: { params: Promise<{ id:
         <h2 className="text-base font-bold">Cases</h2>
         <CaseTable results={run.results} threshold={typeof run.config.threshold === "number" ? run.config.threshold : null} />
       </section>
-    </div>
+    </PageContainer>
   );
 }

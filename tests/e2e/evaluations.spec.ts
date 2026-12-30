@@ -8,12 +8,18 @@ test("dashboard figures, runs chart table and range tabs", async ({ page }) => {
   await page.goto("/dashboard");
   await v(page.getByText("Success rate")).waitFor();
   await expect(v(page.getByText("p95 latency"))).toHaveCount(1);
+  await v(page.getByText("View chart data")).click();
   const chartTable = page.getByRole("table", { name: /Runs per (day|hour)/ });
   await expect(chartTable.getByRole("row")).toHaveCount(8);
-  await v(page.getByRole("button", { name: "Show table" })).click();
   await expect(chartTable).toBeVisible();
   await v(page.getByRole("link", { name: "24h" })).click();
   await page.waitForURL(/\/dashboard\?range=24h$/);
+  const hourly = await (await page.request.get("/api/v1/metrics/overview?range=24h")).json();
+  if (hourly.runs > 0) {
+    await expect(page.getByRole("img", { name: /total, .* successful, .* failed/ })).toHaveCount(24);
+  } else {
+    await expect(v(page.getByText(/No runs in this range/))).toHaveCount(1);
+  }
   await expect(v(page.getByRole("heading", { name: "Latest evaluation" }))).toHaveCount(1);
 });
 

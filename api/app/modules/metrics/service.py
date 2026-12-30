@@ -56,18 +56,26 @@ async def overview(db: AsyncSession, ctx: AuthContext, range_: Range) -> dict[st
             func.count(),
             func.count().filter(AgentRun.status == "FAILED"),
             func.coalesce(func.sum(AgentRun.input_tokens + AgentRun.output_tokens), 0),
+            func.count().filter(AgentRun.status == "COMPLETED"),
         )
         .where(*where)
         .group_by(bucket)
     )
-    by_start = {b: (n, e, t) for b, n, e, t in rows}
+    by_start = {b: (n, e, t, c) for b, n, e, t, c in rows}
     pending = await db.scalar(
         select(func.count()).where(*visible_runs(ctx), AgentRun.status == "AWAITING_APPROVAL")
     )
-    ready = await db.scalar(
-        select(func.count()).where(
-            Document.organization_id == ctx.org_id, Document.status == "READY"
+    ready, processing, failed_docs = (
+        await db.execute(
+            select(
+                func.count().filter(Document.status == "READY"),
+                func.count().filter(Document.status.in_(("PENDING", "PROCESSING"))),
+                func.count().filter(Document.status == "FAILED"),
+            ).where(Document.organization_id == ctx.org_id)
         )
+    ).one()
+    recent = await db.execute(
+        select(AgentRun).where(*visible_runs(ctx)).order_by(AgentRun.started_at.desc()).limit(5)
     )
     latest = None
     if ctx.role == "ADMIN":
@@ -95,15 +103,28 @@ async def overview(db: AsyncSession, ctx: AuthContext, range_: Range) -> dict[st
         "tokens_out": tokens_out,
         "errors": errors,
         "pending_approvals": pending or 0,
-        "documents_ready": ready or 0,
+        "documents_ready": ready,
+        "documents_processing": processing,
+        "documents_failed": failed_docs,
         "latest_eval": latest,
         "series": [
             {
                 "bucket": s.replace(tzinfo=UTC).isoformat(),
-                "runs": by_start.get(s, (0, 0, 0))[0],
-                "errors": by_start.get(s, (0, 0, 0))[1],
-                "tokens": by_start.get(s, (0, 0, 0))[2],
+                "runs": by_start.get(s, (0, 0, 0, 0))[0],
+                "errors": by_start.get(s, (0, 0, 0, 0))[1],
+                "tokens": by_start.get(s, (0, 0, 0, 0))[2],
+                "completed": by_start.get(s, (0, 0, 0, 0))[3],
             }
             for s in starts
+        ],
+        "recent_runs": [
+            {
+                "id": str(run.id),
+                "run_code": f"RUN-{run.run_number:04d}",
+                "status": run.status,
+                "input": run.input,
+                "started_at": run.started_at.isoformat(),
+            }
+            for run in recent.scalars()
         ],
     }

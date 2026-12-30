@@ -6,6 +6,7 @@ import { notFound } from "next/navigation";
 import { BudgetStrip } from "@/components/agent/BudgetStrip";
 import { RunDecision } from "@/components/agent/RunDecision";
 import { RunSign } from "@/components/agent/RunSign";
+import { PageContainer } from "@/components/shell/PageContainer";
 import { runFromDetail } from "@/components/agent/run-state";
 import { formatDate } from "@/components/documents/format";
 import { ApiError } from "@/lib/api/problem";
@@ -34,7 +35,7 @@ export default async function RunPage({ params }: { params: Promise<{ id: string
   }
 
   return (
-    <div className="grid max-w-4xl gap-8">
+    <PageContainer className="max-w-4xl gap-8">
       <Link href="/agent-runs" className="inline-flex w-fit items-center gap-1 text-sm text-mandatory hover:underline">
         <ArrowLeft className="size-4" aria-hidden /> Agent runs
       </Link>
@@ -108,6 +109,6 @@ export default async function RunPage({ params }: { params: Promise<{ id: string
           </div>
         )}
       </section>
-    </div>
+    </PageContainer>
   );
 }

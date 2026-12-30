@@ -14,6 +14,9 @@ const square = <rect x="2" y="2" width="12" height="12" className="fill-safe" />
 const hollow = (
   <rect x="2.75" y="2.75" width="10.5" height="10.5" className="fill-none stroke-ink-muted" strokeWidth="1.5" />
 );
+const processingSign = (
+  <rect x="2.75" y="2.75" width="10.5" height="10.5" className="fill-none stroke-mandatory" strokeWidth="1.5" />
+);
 const slashed = (
   <g className="stroke-prohibition" strokeWidth="2" fill="none">
     <circle cx="8" cy="8" r="6" />
@@ -33,7 +36,7 @@ const SIGNS: Record<SignKind, { label: string; shape: React.ReactNode; pulse?: b
   denied: { label: "Rejected", shape: slashed },
   failed: { label: "Failed", shape: slashed },
   running: { label: "Running", shape: hollow, pulse: true },
-  processing: { label: "Processing", shape: hollow, pulse: true },
+  processing: { label: "Processing", shape: processingSign, pulse: true },
 };
 
 export function Sign({

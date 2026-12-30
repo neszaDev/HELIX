@@ -7,6 +7,7 @@ import { ChunkList } from "@/components/documents/ChunkList";
 import { STATUS } from "@/components/documents/DocumentTable";
 import { formatBytes, formatDate } from "@/components/documents/format";
 import { Sign } from "@/components/signs/Sign";
+import { PageContainer } from "@/components/shell/PageContainer";
 import type { components } from "@/lib/api/schema";
 import { ApiError } from "@/lib/api/problem";
 import { serverApi } from "@/lib/api/server";
@@ -50,7 +51,7 @@ export default async function DocumentPage({
     );
 
   return (
-    <div className="grid max-w-6xl gap-8">
+    <PageContainer className="gap-8">
       <Link href="/knowledge" className="inline-flex w-fit items-center gap-1 text-sm text-mandatory hover:underline">
         <ArrowLeft className="size-4" aria-hidden /> Documents
       </Link>
@@ -126,6 +127,6 @@ export default async function DocumentPage({
           <ChunkList code={doc.code} chunks={chunks} />
         )}
       </section>
-    </div>
+    </PageContainer>
   );
 }

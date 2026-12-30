@@ -4,6 +4,7 @@ import Link from "next/link";
 import { RunSign } from "@/components/agent/RunSign";
 import { keyMetric } from "@/components/eval/EvalScoreboard";
 import { RunEvalButton } from "@/components/eval/RunEvalButton";
+import { PageContainer } from "@/components/shell/PageContainer";
 import { Forbidden, unlessForbidden } from "@/components/Forbidden";
 import { serverApi } from "@/lib/api/server";
 import { getSession } from "@/lib/session";
@@ -50,7 +51,7 @@ export default async function EvaluationsPage() {
   const page = user.role === "ADMIN" ? await unlessForbidden(serverApi<{ items: EvalRun[] }>("/evaluations")) : null;
   if (!page) return <Forbidden />;
   return (
-    <div className="grid max-w-6xl gap-6">
+    <PageContainer className="gap-6">
       <header className="grid gap-1">
         <h1 className="text-2xl font-bold">Evaluations</h1>
         <p className="max-w-prose text-sm text-ink-muted">
@@ -108,6 +109,6 @@ export default async function EvaluationsPage() {
           </ul>
         </>
       )}
-    </div>
+    </PageContainer>
   );
 }

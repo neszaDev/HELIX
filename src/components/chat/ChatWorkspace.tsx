@@ -145,10 +145,10 @@ export function ChatWorkspace({
   const empty = messages.length === 0 && !streaming?.question && !streaming?.answer;
 
   return (
-    <div className="-mx-4 -my-6 grid h-[calc(100dvh-56px-64px)] md:-mx-8 md:h-[calc(100dvh-56px)] min-[1200px]:grid-cols-[minmax(0,1fr)_380px]">
+    <div className="-mx-4 -my-6 grid h-[calc(100dvh-56px-64px)] md:-mx-6 md:h-[calc(100dvh-56px)] xl:-mx-8 min-[1200px]:grid-cols-[minmax(0,1fr)_380px]">
       <section aria-label="Chat" className="grid min-h-0 grid-rows-[auto_minmax(0,1fr)_auto] min-[1200px]:grid-rows-[minmax(0,1fr)_auto]">
         <h1 className="sr-only">Chat</h1>
-        <div className="border-b border-rule px-4 py-2 md:px-8 min-[1200px]:hidden">
+        <div className="border-b border-rule px-4 py-2 md:px-6 xl:px-8 min-[1200px]:hidden">
           <Sheet open={open} onOpenChange={setOpen}>
             <SheetTrigger asChild>
               <button
@@ -174,7 +174,7 @@ export function ChatWorkspace({
             </SheetContent>
           </Sheet>
         </div>
-        <div className="overflow-y-auto px-4 py-6 md:px-8">
+        <div className="overflow-y-auto px-4 py-6 md:px-6 xl:px-8">
           {empty ? (
             <div className="grid max-w-[72ch] grid-cols-1 gap-4">
               <p className="text-lg">Ask about a policy, an order or a product. Each step the agent takes appears in the permit.</p>
@@ -210,7 +210,7 @@ export function ChatWorkspace({
             </p>
           ) : null}
         </div>
-        <div className="border-t border-rule bg-ground px-4 pt-3 pb-2 md:px-8">
+        <div className="border-t border-rule bg-ground px-4 pt-3 pb-2 md:px-6 xl:px-8">
           <Composer key={fill.n} initial={fill.text || undefined} disabledReason={disabledReason} onSend={onSend} draftKey={`draft:${convId ?? "new"}`} />
         </div>
       </section>

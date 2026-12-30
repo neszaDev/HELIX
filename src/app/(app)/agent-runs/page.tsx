@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 
 import { type Run, RunTable } from "@/components/agent/RunTable";
+import { PageContainer } from "@/components/shell/PageContainer";
 import { serverApi } from "@/lib/api/server";
 import { getSession } from "@/lib/session";
 import { cn } from "@/lib/utils";
@@ -39,7 +40,7 @@ export default async function AgentRunsPage({ searchParams }: { searchParams: Pr
     cn("inline-flex h-11 items-center px-3 text-sm snap", active ? "bg-ink font-semibold text-surface" : "hover:bg-wash");
 
   return (
-    <div className="grid max-w-6xl gap-6">
+    <PageContainer className="gap-6">
       <header className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
         <h1 className="text-2xl font-bold">Agent runs</h1>
         <p className="text-sm text-ink-muted">Every request the agent handled, step by step.</p>
@@ -70,6 +71,6 @@ export default async function AgentRunsPage({ searchParams }: { searchParams: Pr
           Older runs
         </Link>
       ) : null}
-    </div>
+    </PageContainer>
   );
 }

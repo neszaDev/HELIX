@@ -8,9 +8,9 @@ import { MetricFigure } from "./MetricFigure";
 import { RunsChart } from "./RunsChart";
 
 const series = [
-  { bucket: "2026-12-20T00:00:00+00:00", runs: 4, errors: 1, tokens: 900 },
-  { bucket: "2026-12-21T00:00:00+00:00", runs: 0, errors: 0, tokens: 0 },
-  { bucket: "2026-12-22T00:00:00+00:00", runs: 2, errors: 0, tokens: 300 },
+  { bucket: "2026-12-20T00:00:00+00:00", runs: 4, completed: 3, errors: 1, tokens: 900 },
+  { bucket: "2026-12-21T00:00:00+00:00", runs: 0, completed: 0, errors: 0, tokens: 0 },
+  { bucket: "2026-12-22T00:00:00+00:00", runs: 2, completed: 2, errors: 0, tokens: 300 },
 ];
 const overview: Overview = {
   range: "7d",
@@ -23,6 +23,8 @@ const overview: Overview = {
   errors: 1,
   pending_approvals: 1,
   documents_ready: 12,
+  documents_processing: 2,
+  documents_failed: 1,
   latest_eval: {
     id: "e1",
     dataset: "helix-full",
@@ -30,6 +32,7 @@ const overview: Overview = {
     summary: { faithfulness: 0.9, citation_correctness: 0.875, tool_selection_accuracy: 0.68, recall_at_k: 0.95 },
   },
   series,
+  recent_runs: [{ id: "r1", run_code: "RUN-0007", status: "COMPLETED", input: "Check delivery status", started_at: "2026-12-22T09:00:00+00:00" }],
 };
 const approvals = [
   { tool_call_id: "t1", run_id: "r1", run_code: "RUN-0007", tool: "create_support_ticket", created_at: "2026-12-22T09:00:00+00:00" },
@@ -59,8 +62,16 @@ describe("RunsChart", () => {
     const table = screen.getByRole("table", { name: /Runs per day/ });
     expect(within(table).getAllByRole("row")).toHaveLength(series.length + 1);
     expect(within(table).getByText("20 Dec")).toBeInTheDocument();
-    await userEvent.setup().click(screen.getByRole("button", { name: "Show table" }));
-    expect(screen.getByRole("button", { name: "Hide table" })).toBeInTheDocument();
+    await userEvent.setup().click(screen.getByText("View chart data"));
+    expect(screen.getByText("View chart data").closest("details")).toHaveAttribute("open");
+  });
+
+  it("shows successful, failed, and total activity and exposes a point on keyboard focus", async () => {
+    render(<RunsChart series={series} range="7d" />);
+    expect(screen.getByText("5 completed · 1 failed · 6 total")).toBeInTheDocument();
+    await userEvent.setup().tab();
+    expect(screen.getByRole("img", { name: /20 Dec: 4 total, 3 successful, 1 failed/ })).toHaveFocus();
+    expect(screen.getByText("Tokens: 900")).toBeInTheDocument();
   });
 });
 
@@ -68,7 +79,9 @@ describe("Dashboard", () => {
   it("shows figures, pending approvals and the latest eval to admins", () => {
     render(<Dashboard data={overview} approvals={approvals} quota={null} admin />);
     expect(screen.getByText("83 %")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /RUN-0007/ })).toHaveAttribute("href", "/agent-runs/r1");
+    expect(screen.getByRole("heading", { name: "Knowledge health" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Recent activity" })).toBeInTheDocument();
+    expect(screen.getAllByRole("link", { name: /RUN-0007/ })).toHaveLength(2);
     expect(screen.getByRole("heading", { name: "Latest evaluation" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "All evaluations" })).toHaveAttribute("href", "/evaluations");
   });
@@ -87,9 +100,9 @@ describe("Dashboard", () => {
   });
 
   it("says so when the range has no runs", () => {
-    const empty = { ...overview, runs: 0, series: series.map((s) => ({ ...s, runs: 0, errors: 0 })) };
+    const empty = { ...overview, runs: 0, series: series.map((s) => ({ ...s, runs: 0, completed: 0, errors: 0 })) };
     render(<Dashboard data={empty} approvals={[]} quota={null} admin={false} />);
-    expect(screen.getByText("No runs in this range.")).toBeInTheDocument();
+    expect(screen.getByText(/No runs in this range/)).toBeInTheDocument();
     expect(screen.queryByRole("table", { name: /Runs per day/ })).toBeNull();
   });
 });

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { File, FileText } from "lucide-react";
 
 import { Sign, type SignKind } from "@/components/signs/Sign";
 import type { components } from "@/lib/api/schema";
@@ -54,7 +55,10 @@ export function DocumentTable({ docs, canManage }: { docs: Doc[]; canManage: boo
                   </Link>
                 </td>
                 <td className={`${TD} max-md:min-w-0 max-md:flex-1 max-md:break-words md:w-full md:max-w-0 md:truncate`} title={d.filename}>
-                  {d.filename}
+                  <span className="inline-flex min-w-0 items-center gap-2">
+                    {d.filename.toLowerCase().endsWith(".pdf") ? <FileText className="size-4 shrink-0 text-ink-muted" aria-hidden /> : <File className="size-4 shrink-0 text-ink-muted" aria-hidden />}
+                    <span className="truncate">{d.filename}</span>
+                  </span>
                 </td>
                 <td className={`${TD} max-md:basis-full`}>
                   <Sign kind={status.kind} label={status.label} className="whitespace-nowrap" />

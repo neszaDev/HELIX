@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { type AiConfig, AiSettings } from "@/components/settings/AiSettings";
 import { PasswordForm } from "@/components/settings/PasswordForm";
 import { ProfileForm } from "@/components/settings/ProfileForm";
+import { PageContainer } from "@/components/shell/PageContainer";
 import { serverApi } from "@/lib/api/server";
 import { getSession } from "@/lib/session";
 
@@ -25,7 +26,7 @@ export default async function SettingsPage() {
   const demo = user.is_demo || organization.is_demo;
   const ai = admin ? await serverApi<AiConfig>("/settings/ai") : null;
   return (
-    <div className="grid max-w-3xl gap-8">
+    <PageContainer className="max-w-3xl gap-8">
       <header className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
         <h1 className="text-2xl font-bold">Settings</h1>
         <p className="text-sm text-ink-muted">Your account{admin ? " and how the agent is configured" : ""}.</p>
@@ -41,6 +42,6 @@ export default async function SettingsPage() {
           <AiSettings config={ai} />
         </Section>
       )}
-    </div>
+    </PageContainer>
   );
 }

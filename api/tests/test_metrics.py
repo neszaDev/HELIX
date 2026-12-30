@@ -56,6 +56,12 @@ async def test_overview_scoped_to_org(
     assert (body["tokens_in"], body["tokens_out"]) == (300, 30)
     assert body["p50_latency_ms"] == 1000
     assert len(body["series"]) == 7
+    assert sum(b["completed"] for b in body["series"]) == 2
+    assert len(body["recent_runs"]) == 3
+    assert all(
+        {"id", "run_code", "status", "input", "started_at"} <= run.keys()
+        for run in body["recent_runs"]
+    )
 
 
 async def test_overview_employee_sees_own_runs(
@@ -84,7 +90,7 @@ async def test_overview_series_fills_empty_buckets(
     assert len(series) == 24 and body["runs"] == 1
     assert sum(b["runs"] for b in series) == 1
     hit = [b for b in series if b["runs"]]
-    assert hit[0]["errors"] == 1 and hit[0]["tokens"] == 110
+    assert hit[0]["errors"] == 1 and hit[0]["completed"] == 0 and hit[0]["tokens"] == 110
     assert series == sorted(series, key=lambda b: b["bucket"])
 
 

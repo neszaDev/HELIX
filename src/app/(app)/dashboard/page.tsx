@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 
 import { type Approval, Dashboard, type Overview, type Quota } from "@/components/dashboard/Dashboard";
 import { type Range, RANGES, RangeTabs } from "@/components/dashboard/RangeTabs";
+import { PageContainer } from "@/components/shell/PageContainer";
 import { serverApi } from "@/lib/api/server";
 import { getSession } from "@/lib/session";
 
@@ -17,7 +18,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
     serverApi<Quota>("/quota").catch(() => null),
   ]);
   return (
-    <div className="grid max-w-6xl gap-6">
+    <PageContainer className="gap-8">
       <header className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
           <h1 className="text-2xl font-bold">Dashboard</h1>
@@ -28,6 +29,6 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
         <RangeTabs range={range} />
       </header>
       <Dashboard data={data} approvals={approvals} quota={quota} admin={session.user.role === "ADMIN"} />
-    </div>
+    </PageContainer>
   );
 }

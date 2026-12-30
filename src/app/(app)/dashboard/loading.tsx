@@ -3,7 +3,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 
 export default function Loading() {
   return (
-    <div aria-busy="true" aria-label="Loading dashboard" className="grid max-w-6xl gap-6">
+    <div aria-busy="true" aria-label="Loading dashboard" className="mx-auto grid w-full max-w-[1440px] gap-6">
       <SlowNotice />
       <Skeleton className="h-8 w-40" />
       <div className="grid grid-cols-2 gap-6 sm:grid-cols-4">
